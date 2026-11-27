@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://b4vxa05bdi08c"
+
+[deps]
+
+files=["res://STEAM_ACHIEVEMENTS.title.translation", "res://STEAM_ACHIEVEMENTS.description.translation", "res://STEAM_ACHIEVEMENTS.icon.translation"]
+
+source_file="res://STEAM_ACHIEVEMENTS.csv"
+dest_files=["res://STEAM_ACHIEVEMENTS.title.translation", "res://STEAM_ACHIEVEMENTS.description.translation", "res://STEAM_ACHIEVEMENTS.icon.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

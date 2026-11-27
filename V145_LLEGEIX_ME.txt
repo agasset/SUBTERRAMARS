@@ -1,0 +1,19 @@
+SUBTERRA: MARS · V145 · GENERACIO INCREMENTAL
+
+Instal·lacio: descomprimeix a Projectes, sobre V144.
+Substitueix nomes SubterraMars/scripts/world_generator.gd.
+
+CANVIS
+- Construccio de la xarxa de 20 sales sense fixar previament les 19 connexions.
+- Cada galeria valida incorpora una sala a la xarxa connectada.
+- Proves de parelles de sales i boques alternatives.
+- Recol·locacio limitada de sales encara no connectades si no existeix cap ruta viable.
+- No es modifiquen galeries ja validades en recol·locar una sala.
+- Les 9 galeries opcionals s'intenten despres; un fracàs no invalida la xarxa principal.
+- Barra de progres actualitzada amb sales connectades i galeries obligatories.
+- Conserva boques, il·luminacio i textures de la V144.
+
+LIMITS
+No s'ha executat Godot en aquest entorn. Encara pot fallar la generacio
+si no hi ha una xarxa geomètricament valida després dels intents limitats.
+La partida existent es conserva segons el mecanisme de la V135/V144.

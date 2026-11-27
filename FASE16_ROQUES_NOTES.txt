@@ -1,0 +1,6 @@
+SUBTERRA: MARS — Roques per bioma (Fase 16)
+80 sprites PNG RGBA (10 per zona).
+Modificació a scripts/main.gd de la funció _draw_biome_rock_sprite() i dels obstacles petits.
+Els barrancs i el generador procedural/collisions es mantenen sense canvis.
+Extreu el contingut a C:\projectes SOBRE la fase 15.
+Cal provar la mida relativa, la superposició amb el jugador i els obstacles a Godot.

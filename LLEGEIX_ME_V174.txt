@@ -1,0 +1,12 @@
+SUBTERRA MARS - V174 - F3 / F4 (basada en V173)
+
+Descomprimeix a la carpeta que conte SubterraMars i sobreescriu scripts/main.gd.
+
+F3: mostra trajectoria central de galeries, boques i dues fletxes: verda cap a DINS de la sala; taronja cap a FORA cap a la galeria (vectors oposats). Numeracio de galeria i sala a zoom suficient.
+F4: mostra la mascara transitable, verd en sales i blau en galeries, amb projeccio isometrica correcta.
+F3 i F4 es poden activar alhora i es poden desactivar amb la mateixa tecla.
+
+No es modifica el generador de la V170/V171, ni les sales pixel art, ni la navegacio, ni els objectes.
+La mascara F4 es mostra per mostreig a zooms grans, i no modifica les col.lisions.
+
+PENDENT: validacio en Godot (no instal.lat a l'entorn de preparacio).

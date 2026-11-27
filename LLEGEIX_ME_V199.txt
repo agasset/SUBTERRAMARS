@@ -1,0 +1,2 @@
+V199: restaura els indicadors originals de les boques (? cian i cadenat taronja).
+Manté els arcs V197 i la capa UI V198. Aplicar sobre V198.

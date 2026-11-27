@@ -1,0 +1,6 @@
+SUBTERRA: MARS V150 — Transicio progressiva del player a les boques
+Basat en V149. Només actualitza scripts/main.gd.
+En moure's: fade out a l'entrada de la boca i fade in a l'altre costat,
+tant de sala cap a galeria com de galeria cap a sala.
+El player continua visible a la resta del recorregut per la galeria.
+No modifica generacio, boira, controls ni textures.

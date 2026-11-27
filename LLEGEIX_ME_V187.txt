@@ -1,0 +1,16 @@
+SUBTERRA: MARS - V187 EXPERIMENTAL - BOCA ESQUERRA ORIENTADA
+
+BASE: V186 instal·lada.
+CANVI ÚNIC: scripts/main.gd. La boca pixel art esquerra de la base
+manté la posició i mida de V186; ara gira el seu eix de profunditat
+per coincidir amb la fletxa EXTERIOR F3, projectada en isomètric.
+No es modifiquen les galeries, la navegació, la llavor, les altres boques
+ni els desaments. Només es dibuixa la boca esquerra de la base.
+
+INSTAL·LACIÓ:
+Descomprimeix el ZIP a la carpeta QUE CONTÉ SubterraMars/.
+Accepta sobreescriure SubterraMars/scripts/main.gd.
+Prova la sala base amb F3 i comprova la boca esquerra.
+
+La correcció no s'ha pogut validar executant Godot; és experimental.
+Per retornar, aplica SubterraMars_V187_TORNAR_A_V186.zip.

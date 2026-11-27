@@ -1,0 +1,11 @@
+SUBTERRA: MARS — FASE 45
+
+Instal·lacio: tanca Godot, extreu aquest ZIP a C:\projectes i substitueix els fitxers.
+
+Inclou:
+- SubterraMars/scripts/main.gd: marca visual FASE 45, mantenint els dibuixos de parets de Fase 44.
+- SubterraMars/scripts/cave_lighting.gd: mascara visual ampliada per no retallar les parets i eliminar la boira DELS PASSADISSOS QUE JA ES DIBUIXEN, al bioma oxidat.
+
+No modifica la mascara d'exploracio (revealed_mask), la generacio procedural, els desaments, les connexions ni les col·lisions. Les entrades decoratives romanen desactivades.
+
+ATENCIO: la solucio s'ha revisat estaticament, pero no s'ha executat a Godot en aquest entorn. Entra en una sala del nivell 1 i comprova la marca FASE 45 - SENSE RETALLS.

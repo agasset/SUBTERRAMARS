@@ -1,0 +1,13 @@
+SUBTERRA MARS - FASE 61 - 2 A 4 PARETS HD AUTOMATIQUES
+
+Instal.lacio: tanca Godot, fes copia de seguretat de scripts/main.gd i extreu aquest ZIP a C:\projectes.
+La carpeta SubterraMars ja es l'arrel del ZIP. Substitueix els fitxers i executa F5.
+
+Manté les dues parets de Fase 60 exactament al mateix lloc.
+Afegeix una tercera i una quarta nomes si hi ha contorn recte compatible a la dreta.
+Si no hi ha espai, el nombre de peces pot ser 2 o 3.
+F9 activa/desactiva la prova. Els objectes es dibuixen al davant.
+La paret antiga nomes s'amaga als trams ocupats per les peces HD.
+
+Aquesta es una prova local: no canvia topologia, guardats, boira ni entrances decoratives.
+No s'ha pogut executar Godot en aquest entorn: cal validar visualment.

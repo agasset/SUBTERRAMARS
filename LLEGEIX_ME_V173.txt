@@ -1,0 +1,12 @@
+SUBTERRA: MARS — V173 EXPERIMENTAL
+
+Instal·lació: descomprimeix a la carpeta que CONTÉ SubterraMars i substitueix main.gd.
+Base: V172 (conserva els assets originals, inclòs parets_sortints_v35.png).
+
+Canvia exclusivament les sales del bioma oxidat: terra original de les sales, parets amb peces del mateix atlas de roca i boques PNG extretes del model aprovat.
+Generació, llavor, galeries, col·lisions, navegació, fauna i objectes sense canvis.
+No substitueix cap sala PNG completa.
+
+Per tornar a la V172: aplica el ZIP de retorn adjunt a la resposta.
+
+Validació: revisió estàtica i estructura ZIP. No s'ha executat Godot.

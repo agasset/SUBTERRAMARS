@@ -48,6 +48,7 @@ func _run() -> void:
 		game._focus_cave(room,3.5 if iso else 0.62)
 		game._update_view_mode_ui()
 		game._layout_panels()
+		assert(game.fit_map_button.visible)
 		var empty := Vector2.INF
 		var view: Rect2=game._view_rect()
 		for y in range(int(view.position.y)+210,int(view.end.y)-180,35):
@@ -68,7 +69,7 @@ func _run() -> void:
 		press.position=empty
 		press.pressed=true
 		game._input(press)
-		assert(game.dragging)
+		assert(not game.dragging)
 		var motion := InputEventMouseMotion.new()
 		motion.position=empty+Vector2(28,16)
 		motion.relative=Vector2(28,16)
@@ -76,6 +77,21 @@ func _run() -> void:
 		assert(game.camera_offset==before+Vector2(28,16))
 		press.pressed=false
 		game._input(press)
+		assert(not game.dragging)
+		assert(state==var_to_bytes([game.world,game.unit_position,game.revealed_mask]))
+		var left_before: Vector2=game.camera_offset
+		var left_press := InputEventMouseButton.new()
+		left_press.button_index=MOUSE_BUTTON_LEFT
+		left_press.position=empty
+		left_press.pressed=true
+		game._input(left_press)
+		var left_motion := InputEventMouseMotion.new()
+		left_motion.position=empty+Vector2(-24,18)
+		left_motion.relative=Vector2(-24,18)
+		game._input(left_motion)
+		assert(game.camera_offset==left_before+Vector2(-24,18))
+		left_press.pressed=false
+		game._input(left_press)
 		assert(not game.dragging)
 		assert(state==var_to_bytes([game.world,game.unit_position,game.revealed_mask]))
 	game.analysis_mode=true
@@ -108,6 +124,7 @@ func _run() -> void:
 	modifier_button.pressed.emit()
 	assert(game.owned_modifiers.has("boots_magma"))
 	assert(game.equipped_modifiers.botes=="boots_magma")
+	assert(game.expedition_record.milestones.back().title=="Modificador · Sola tèrmica · Botes d’exploració")
 	assert(game.materials_in_pack==iron-game.MODIFIER_MATERIAL_COST)
 	modifier_button.pressed.emit()
 	assert(not game.equipped_modifiers.has("botes"))
@@ -122,7 +139,7 @@ func _run() -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://reports/opcions_desencalla.png")
-	print("SERVICE_PAN_OK warnings_clear=true right_drag_map_and_iso=true world_unchanged=true")
+	print("SERVICE_PAN_OK left_right_drag_map_and_iso=true fit_map_visible=true world_unchanged=true")
 	game.queue_free()
 	await process_frame
 	await process_frame

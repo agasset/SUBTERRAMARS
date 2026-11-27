@@ -1,0 +1,16 @@
+SUBTERRA: MARS V152 - NOMES CANVIS
+
+Aquest ZIP conte nomes scripts/main.gd, sobre la base V151.
+
+INSTAL·LACIO
+Descomprimeix el ZIP a la carpeta PARE de SubterraMars i accepta substituir el fitxer existent.
+
+CANVIS
+- Eliminat l'art antic de llum de galeria (llum_galeria.png) del render de galeries. No s'esborra l'asset perquè altres sistemes podrien utilitzar-lo.
+- Llums de terra nous fets per codi: plaques petites de pixels quadrats amb marc rovellat i emissio ambre, sense halos circulars.
+- Només s'encenen quan la galeria consta com a travessada (completed_gallery_traces), no en descobrir-ne una part.
+- Estat persistent dins del sistema de desament ja existent per a galeries completades.
+- No altera el render del terra V151, les boques ni el moviment.
+
+VALIDACIO
+Revisio estatica completada. No s'ha executat a Godot en aquest entorn.

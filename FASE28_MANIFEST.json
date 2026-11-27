@@ -1,0 +1,482 @@
+[
+  {
+    "biome": "oxidized",
+    "category": "rock",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/oxidized/rock_01.png",
+    "size": [
+      605,
+      466
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master"
+  },
+  {
+    "biome": "oxidized",
+    "category": "ore",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/oxidized/ore_01.png",
+    "size": [
+      614,
+      439
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master"
+  },
+  {
+    "biome": "oxidized",
+    "category": "gem",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/oxidized/gem_01.png",
+    "size": [
+      509,
+      476
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master"
+  },
+  {
+    "biome": "oxidized",
+    "category": "crack",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/oxidized/crack_01.png",
+    "size": [
+      818,
+      462
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master"
+  },
+  {
+    "biome": "oxidized",
+    "category": "ravine",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/oxidized/ravine_01.png",
+    "size": [
+      784,
+      496
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master"
+  },
+  {
+    "biome": "crystalline",
+    "category": "rock",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/crystalline/rock_01.png",
+    "size": [
+      605,
+      466
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "crystalline",
+    "category": "ore",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/crystalline/ore_01.png",
+    "size": [
+      614,
+      439
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "crystalline",
+    "category": "gem",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/crystalline/gem_01.png",
+    "size": [
+      509,
+      476
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "crystalline",
+    "category": "crack",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/crystalline/crack_01.png",
+    "size": [
+      818,
+      462
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "crystalline",
+    "category": "ravine",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/crystalline/ravine_01.png",
+    "size": [
+      784,
+      496
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "glacial",
+    "category": "rock",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/glacial/rock_01.png",
+    "size": [
+      605,
+      466
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "glacial",
+    "category": "ore",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/glacial/ore_01.png",
+    "size": [
+      614,
+      439
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "glacial",
+    "category": "gem",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/glacial/gem_01.png",
+    "size": [
+      509,
+      476
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "glacial",
+    "category": "crack",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/glacial/crack_01.png",
+    "size": [
+      818,
+      462
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "glacial",
+    "category": "ravine",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/glacial/ravine_01.png",
+    "size": [
+      784,
+      496
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "gardens",
+    "category": "rock",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/gardens/rock_01.png",
+    "size": [
+      605,
+      466
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "gardens",
+    "category": "ore",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/gardens/ore_01.png",
+    "size": [
+      614,
+      439
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "gardens",
+    "category": "gem",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/gardens/gem_01.png",
+    "size": [
+      509,
+      476
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "gardens",
+    "category": "crack",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/gardens/crack_01.png",
+    "size": [
+      818,
+      462
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "gardens",
+    "category": "ravine",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/gardens/ravine_01.png",
+    "size": [
+      784,
+      496
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "geothermal",
+    "category": "rock",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/geothermal/rock_01.png",
+    "size": [
+      605,
+      466
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "geothermal",
+    "category": "ore",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/geothermal/ore_01.png",
+    "size": [
+      614,
+      439
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "geothermal",
+    "category": "gem",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/geothermal/gem_01.png",
+    "size": [
+      509,
+      476
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "geothermal",
+    "category": "crack",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/geothermal/crack_01.png",
+    "size": [
+      818,
+      462
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "geothermal",
+    "category": "ravine",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/geothermal/ravine_01.png",
+    "size": [
+      784,
+      496
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "biological",
+    "category": "rock",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/biological/rock_01.png",
+    "size": [
+      605,
+      466
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "biological",
+    "category": "ore",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/biological/ore_01.png",
+    "size": [
+      614,
+      439
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "biological",
+    "category": "gem",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/biological/gem_01.png",
+    "size": [
+      509,
+      476
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "biological",
+    "category": "crack",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/biological/crack_01.png",
+    "size": [
+      818,
+      462
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "biological",
+    "category": "ravine",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/biological/ravine_01.png",
+    "size": [
+      784,
+      496
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "threshold",
+    "category": "rock",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/threshold/rock_01.png",
+    "size": [
+      605,
+      466
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "threshold",
+    "category": "ore",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/threshold/ore_01.png",
+    "size": [
+      614,
+      439
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "threshold",
+    "category": "gem",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/threshold/gem_01.png",
+    "size": [
+      509,
+      476
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "threshold",
+    "category": "crack",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/threshold/crack_01.png",
+    "size": [
+      818,
+      462
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "threshold",
+    "category": "ravine",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/threshold/ravine_01.png",
+    "size": [
+      784,
+      496
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "core",
+    "category": "rock",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/core/rock_01.png",
+    "size": [
+      605,
+      466
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "core",
+    "category": "ore",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/core/ore_01.png",
+    "size": [
+      614,
+      439
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "core",
+    "category": "gem",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/core/gem_01.png",
+    "size": [
+      509,
+      476
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "core",
+    "category": "crack",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/core/crack_01.png",
+    "size": [
+      818,
+      462
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  },
+  {
+    "biome": "core",
+    "category": "ravine",
+    "variant": 1,
+    "path": "SubterraMars/assets/sprites/environment_hd/core/ravine_01.png",
+    "size": [
+      784,
+      496
+    ],
+    "alpha_margin": 48,
+    "origin": "Approved high-res master; palette-adapted"
+  }
+]

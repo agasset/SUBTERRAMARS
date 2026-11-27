@@ -1,0 +1,18 @@
+SUBTERRA: MARS — PARETS PROCEDURALS OXIDADES V1 (24-11-2026)
+
+CANVIS
+- Ara al bioma oxidat es mostra per defecte la malla procedural que ja tenia el joc, en lloc de la prova experimental de sprites HD que l'ocultava.
+- Relleu cromatic de la malla ajustat amb facetes d'oxidacio ancorades a coordenades del mon (deterministes).
+- No es modifica el generador de coves, les boques de les galeries, la topologia, les col.lisions ni els assets decoratius existents.
+- Tecla F9 durant l'exploracio: compara entre la paret procedural V1 i l'experiment HD anterior. En iniciar, la V1 es l'activa.
+
+PROVA
+1. Obre project.godot amb Godot compatible amb el projecte (configurat amb funcions 4.7).
+2. Executa el projecte, entra al bioma oxidat (nivells 1-3) i explora una cova irregular.
+3. Verifica perimetre, unions, boques de galeries, ordre de profunditat i decoracions.
+4. Prem F9 per alternar i comparar amb el prototip HD anterior.
+
+LIMITACIONS
+- Proposta de codi, NO comprovada en execucio: en aquest entorn no hi ha un executable Godot instal.lat.
+- La V1 reutilitza el material paret_gruta existent: encara no reprodueix al 100% la imatge conceptual aprovada.
+- No s'han afegit assets nous. La nova textura artistica de paret continua pendent de validacio dins del joc.

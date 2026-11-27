@@ -1,0 +1,12 @@
+SUBTERRA: MARS — V181 | CORRECCIÓ REAL DE BOQUES
+
+Instal·lació: descomprimeix aquest ZIP a la carpeta que CONTÉ SubterraMars/ i substitueix scripts/main.gd.
+Base requerida: V180 (i els assets de boca instal·lats de V178/V179).
+
+Error confirmat: la V170 força _v46_art_biome() a false quan V169_PROCEDURAL_ROOMS_TEST és true, de manera que a V175–V180 mai s'executava el dibuix de les boques ni el diagnòstic V179.
+
+Solució: activar les boques al bioma oxidat en mode procedural, sense demanar _v46_art_biome(). No es canvia la llavor, les rutes, la geometria ni la navegació.
+
+Prova: entra a una sala del bioma oxidat, activa F3, verifica el text V179 BOQUES i les boques dibuixades. La col·locació i l'escala encara requereixen una prova visual a Godot.
+
+Tornada a V180: reinstal·la el main.gd del ZIP V180.

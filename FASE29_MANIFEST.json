@@ -1,0 +1,1282 @@
+[
+  {
+    "biome": "oxidized",
+    "type": "gem",
+    "variant": 1,
+    "file": "assets/sprites/environment_hires_v2/oxidized/gem_01.png",
+    "size": [
+      337,
+      348
+    ],
+    "source_bbox": [
+      32,
+      92,
+      325,
+      396
+    ]
+  },
+  {
+    "biome": "oxidized",
+    "type": "gem",
+    "variant": 2,
+    "file": "assets/sprites/environment_hires_v2/oxidized/gem_02.png",
+    "size": [
+      272,
+      327
+    ],
+    "source_bbox": [
+      368,
+      102,
+      596,
+      385
+    ]
+  },
+  {
+    "biome": "oxidized",
+    "type": "gem",
+    "variant": 3,
+    "file": "assets/sprites/environment_hires_v2/oxidized/gem_03.png",
+    "size": [
+      280,
+      286
+    ],
+    "source_bbox": [
+      631,
+      142,
+      867,
+      384
+    ]
+  },
+  {
+    "biome": "oxidized",
+    "type": "gem",
+    "variant": 4,
+    "file": "assets/sprites/environment_hires_v2/oxidized/gem_04.png",
+    "size": [
+      285,
+      272
+    ],
+    "source_bbox": [
+      902,
+      149,
+      1143,
+      377
+    ]
+  },
+  {
+    "biome": "oxidized",
+    "type": "gem",
+    "variant": 5,
+    "file": "assets/sprites/environment_hires_v2/oxidized/gem_05.png",
+    "size": [
+      287,
+      261
+    ],
+    "source_bbox": [
+      1179,
+      159,
+      1422,
+      376
+    ]
+  },
+  {
+    "biome": "oxidized",
+    "type": "ore",
+    "variant": 1,
+    "file": "assets/sprites/environment_hires_v2/oxidized/ore_01.png",
+    "size": [
+      442,
+      296
+    ],
+    "source_bbox": [
+      70,
+      472,
+      468,
+      724
+    ]
+  },
+  {
+    "biome": "oxidized",
+    "type": "ore",
+    "variant": 2,
+    "file": "assets/sprites/environment_hires_v2/oxidized/ore_02.png",
+    "size": [
+      382,
+      305
+    ],
+    "source_bbox": [
+      549,
+      463,
+      887,
+      724
+    ]
+  },
+  {
+    "biome": "oxidized",
+    "type": "ore",
+    "variant": 3,
+    "file": "assets/sprites/environment_hires_v2/oxidized/ore_03.png",
+    "size": [
+      432,
+      294
+    ],
+    "source_bbox": [
+      984,
+      469,
+      1372,
+      719
+    ]
+  },
+  {
+    "biome": "oxidized",
+    "type": "ore",
+    "variant": 4,
+    "file": "assets/sprites/environment_hires_v2/oxidized/ore_04.png",
+    "size": [
+      407,
+      297
+    ],
+    "source_bbox": [
+      549,
+      763,
+      912,
+      1016
+    ]
+  },
+  {
+    "biome": "oxidized",
+    "type": "ore",
+    "variant": 5,
+    "file": "assets/sprites/environment_hires_v2/oxidized/ore_05.png",
+    "size": [
+      427,
+      274
+    ],
+    "source_bbox": [
+      1016,
+      776,
+      1399,
+      1006
+    ]
+  },
+  {
+    "biome": "crystalline",
+    "type": "gem",
+    "variant": 1,
+    "file": "assets/sprites/environment_hires_v2/crystalline/gem_01.png",
+    "size": [
+      326,
+      348
+    ],
+    "source_bbox": [
+      23,
+      192,
+      305,
+      496
+    ]
+  },
+  {
+    "biome": "crystalline",
+    "type": "gem",
+    "variant": 2,
+    "file": "assets/sprites/environment_hires_v2/crystalline/gem_02.png",
+    "size": [
+      281,
+      317
+    ],
+    "source_bbox": [
+      339,
+      214,
+      576,
+      487
+    ]
+  },
+  {
+    "biome": "crystalline",
+    "type": "gem",
+    "variant": 3,
+    "file": "assets/sprites/environment_hires_v2/crystalline/gem_03.png",
+    "size": [
+      298,
+      326
+    ],
+    "source_bbox": [
+      605,
+      210,
+      859,
+      492
+    ]
+  },
+  {
+    "biome": "crystalline",
+    "type": "gem",
+    "variant": 4,
+    "file": "assets/sprites/environment_hires_v2/crystalline/gem_04.png",
+    "size": [
+      296,
+      303
+    ],
+    "source_bbox": [
+      894,
+      231,
+      1146,
+      490
+    ]
+  },
+  {
+    "biome": "crystalline",
+    "type": "gem",
+    "variant": 5,
+    "file": "assets/sprites/environment_hires_v2/crystalline/gem_05.png",
+    "size": [
+      283,
+      355
+    ],
+    "source_bbox": [
+      1182,
+      189,
+      1421,
+      500
+    ]
+  },
+  {
+    "biome": "crystalline",
+    "type": "ore",
+    "variant": 1,
+    "file": "assets/sprites/environment_hires_v2/crystalline/ore_01.png",
+    "size": [
+      362,
+      282
+    ],
+    "source_bbox": [
+      6,
+      620,
+      324,
+      858
+    ]
+  },
+  {
+    "biome": "crystalline",
+    "type": "ore",
+    "variant": 2,
+    "file": "assets/sprites/environment_hires_v2/crystalline/ore_02.png",
+    "size": [
+      301,
+      272
+    ],
+    "source_bbox": [
+      337,
+      624,
+      594,
+      852
+    ]
+  },
+  {
+    "biome": "crystalline",
+    "type": "ore",
+    "variant": 3,
+    "file": "assets/sprites/environment_hires_v2/crystalline/ore_03.png",
+    "size": [
+      315,
+      241
+    ],
+    "source_bbox": [
+      606,
+      653,
+      877,
+      850
+    ]
+  },
+  {
+    "biome": "crystalline",
+    "type": "ore",
+    "variant": 4,
+    "file": "assets/sprites/environment_hires_v2/crystalline/ore_04.png",
+    "size": [
+      318,
+      293
+    ],
+    "source_bbox": [
+      888,
+      611,
+      1162,
+      860
+    ]
+  },
+  {
+    "biome": "crystalline",
+    "type": "ore",
+    "variant": 5,
+    "file": "assets/sprites/environment_hires_v2/crystalline/ore_05.png",
+    "size": [
+      312,
+      280
+    ],
+    "source_bbox": [
+      1174,
+      620,
+      1442,
+      856
+    ]
+  },
+  {
+    "biome": "glacial",
+    "type": "gem",
+    "variant": 1,
+    "file": "assets/sprites/environment_hires_v2/glacial/gem_01.png",
+    "size": [
+      360,
+      373
+    ],
+    "source_bbox": [
+      18,
+      181,
+      334,
+      510
+    ]
+  },
+  {
+    "biome": "glacial",
+    "type": "gem",
+    "variant": 2,
+    "file": "assets/sprites/environment_hires_v2/glacial/gem_02.png",
+    "size": [
+      272,
+      310
+    ],
+    "source_bbox": [
+      368,
+      227,
+      596,
+      493
+    ]
+  },
+  {
+    "biome": "glacial",
+    "type": "gem",
+    "variant": 3,
+    "file": "assets/sprites/environment_hires_v2/glacial/gem_03.png",
+    "size": [
+      317,
+      267
+    ],
+    "source_bbox": [
+      622,
+      268,
+      895,
+      491
+    ]
+  },
+  {
+    "biome": "glacial",
+    "type": "gem",
+    "variant": 4,
+    "file": "assets/sprites/environment_hires_v2/glacial/gem_04.png",
+    "size": [
+      275,
+      299
+    ],
+    "source_bbox": [
+      923,
+      237,
+      1154,
+      492
+    ]
+  },
+  {
+    "biome": "glacial",
+    "type": "gem",
+    "variant": 5,
+    "file": "assets/sprites/environment_hires_v2/glacial/gem_05.png",
+    "size": [
+      289,
+      240
+    ],
+    "source_bbox": [
+      1180,
+      296,
+      1425,
+      492
+    ]
+  },
+  {
+    "biome": "glacial",
+    "type": "ore",
+    "variant": 1,
+    "file": "assets/sprites/environment_hires_v2/glacial/ore_01.png",
+    "size": [
+      349,
+      284
+    ],
+    "source_bbox": [
+      14,
+      659,
+      319,
+      899
+    ]
+  },
+  {
+    "biome": "glacial",
+    "type": "ore",
+    "variant": 2,
+    "file": "assets/sprites/environment_hires_v2/glacial/ore_02.png",
+    "size": [
+      306,
+      275
+    ],
+    "source_bbox": [
+      335,
+      663,
+      597,
+      894
+    ]
+  },
+  {
+    "biome": "glacial",
+    "type": "ore",
+    "variant": 3,
+    "file": "assets/sprites/environment_hires_v2/glacial/ore_03.png",
+    "size": [
+      314,
+      268
+    ],
+    "source_bbox": [
+      615,
+      669,
+      885,
+      893
+    ]
+  },
+  {
+    "biome": "glacial",
+    "type": "ore",
+    "variant": 4,
+    "file": "assets/sprites/environment_hires_v2/glacial/ore_04.png",
+    "size": [
+      300,
+      270
+    ],
+    "source_bbox": [
+      905,
+      669,
+      1161,
+      895
+    ]
+  },
+  {
+    "biome": "glacial",
+    "type": "ore",
+    "variant": 5,
+    "file": "assets/sprites/environment_hires_v2/glacial/ore_05.png",
+    "size": [
+      300,
+      265
+    ],
+    "source_bbox": [
+      1181,
+      673,
+      1437,
+      894
+    ]
+  },
+  {
+    "biome": "gardens",
+    "type": "gem",
+    "variant": 1,
+    "file": "assets/sprites/environment_hires_v2/gardens/gem_01.png",
+    "size": [
+      331,
+      326
+    ],
+    "source_bbox": [
+      18,
+      228,
+      305,
+      510
+    ]
+  },
+  {
+    "biome": "gardens",
+    "type": "gem",
+    "variant": 2,
+    "file": "assets/sprites/environment_hires_v2/gardens/gem_02.png",
+    "size": [
+      268,
+      318
+    ],
+    "source_bbox": [
+      342,
+      236,
+      566,
+      510
+    ]
+  },
+  {
+    "biome": "gardens",
+    "type": "gem",
+    "variant": 3,
+    "file": "assets/sprites/environment_hires_v2/gardens/gem_03.png",
+    "size": [
+      278,
+      271
+    ],
+    "source_bbox": [
+      612,
+      279,
+      846,
+      506
+    ]
+  },
+  {
+    "biome": "gardens",
+    "type": "gem",
+    "variant": 4,
+    "file": "assets/sprites/environment_hires_v2/gardens/gem_04.png",
+    "size": [
+      274,
+      291
+    ],
+    "source_bbox": [
+      893,
+      263,
+      1123,
+      510
+    ]
+  },
+  {
+    "biome": "gardens",
+    "type": "gem",
+    "variant": 5,
+    "file": "assets/sprites/environment_hires_v2/gardens/gem_05.png",
+    "size": [
+      292,
+      273
+    ],
+    "source_bbox": [
+      1175,
+      277,
+      1423,
+      506
+    ]
+  },
+  {
+    "biome": "gardens",
+    "type": "ore",
+    "variant": 1,
+    "file": "assets/sprites/environment_hires_v2/gardens/ore_01.png",
+    "size": [
+      332,
+      255
+    ],
+    "source_bbox": [
+      7,
+      621,
+      295,
+      832
+    ]
+  },
+  {
+    "biome": "gardens",
+    "type": "ore",
+    "variant": 2,
+    "file": "assets/sprites/environment_hires_v2/gardens/ore_02.png",
+    "size": [
+      313,
+      266
+    ],
+    "source_bbox": [
+      317,
+      610,
+      586,
+      832
+    ]
+  },
+  {
+    "biome": "gardens",
+    "type": "ore",
+    "variant": 3,
+    "file": "assets/sprites/environment_hires_v2/gardens/ore_03.png",
+    "size": [
+      303,
+      250
+    ],
+    "source_bbox": [
+      603,
+      623,
+      862,
+      829
+    ]
+  },
+  {
+    "biome": "gardens",
+    "type": "ore",
+    "variant": 4,
+    "file": "assets/sprites/environment_hires_v2/gardens/ore_04.png",
+    "size": [
+      315,
+      248
+    ],
+    "source_bbox": [
+      875,
+      623,
+      1146,
+      827
+    ]
+  },
+  {
+    "biome": "gardens",
+    "type": "ore",
+    "variant": 5,
+    "file": "assets/sprites/environment_hires_v2/gardens/ore_05.png",
+    "size": [
+      321,
+      265
+    ],
+    "source_bbox": [
+      1164,
+      612,
+      1441,
+      833
+    ]
+  },
+  {
+    "biome": "geothermal",
+    "type": "gem",
+    "variant": 1,
+    "file": "assets/sprites/environment_hires_v2/geothermal/gem_01.png",
+    "size": [
+      348,
+      321
+    ],
+    "source_bbox": [
+      103,
+      12,
+      407,
+      289
+    ]
+  },
+  {
+    "biome": "geothermal",
+    "type": "gem",
+    "variant": 2,
+    "file": "assets/sprites/environment_hires_v2/geothermal/gem_02.png",
+    "size": [
+      352,
+      299
+    ],
+    "source_bbox": [
+      307,
+      269,
+      615,
+      524
+    ]
+  },
+  {
+    "biome": "geothermal",
+    "type": "gem",
+    "variant": 3,
+    "file": "assets/sprites/environment_hires_v2/geothermal/gem_03.png",
+    "size": [
+      339,
+      326
+    ],
+    "source_bbox": [
+      574,
+      10,
+      869,
+      292
+    ]
+  },
+  {
+    "biome": "geothermal",
+    "type": "gem",
+    "variant": 4,
+    "file": "assets/sprites/environment_hires_v2/geothermal/gem_04.png",
+    "size": [
+      399,
+      299
+    ],
+    "source_bbox": [
+      779,
+      274,
+      1134,
+      529
+    ]
+  },
+  {
+    "biome": "geothermal",
+    "type": "gem",
+    "variant": 5,
+    "file": "assets/sprites/environment_hires_v2/geothermal/gem_05.png",
+    "size": [
+      352,
+      317
+    ],
+    "source_bbox": [
+      1034,
+      16,
+      1342,
+      289
+    ]
+  },
+  {
+    "biome": "geothermal",
+    "type": "ore",
+    "variant": 1,
+    "file": "assets/sprites/environment_hires_v2/geothermal/ore_01.png",
+    "size": [
+      439,
+      290
+    ],
+    "source_bbox": [
+      71,
+      538,
+      466,
+      784
+    ]
+  },
+  {
+    "biome": "geothermal",
+    "type": "ore",
+    "variant": 2,
+    "file": "assets/sprites/environment_hires_v2/geothermal/ore_02.png",
+    "size": [
+      462,
+      272
+    ],
+    "source_bbox": [
+      213,
+      821,
+      631,
+      1049
+    ]
+  },
+  {
+    "biome": "geothermal",
+    "type": "ore",
+    "variant": 3,
+    "file": "assets/sprites/environment_hires_v2/geothermal/ore_03.png",
+    "size": [
+      412,
+      267
+    ],
+    "source_bbox": [
+      548,
+      550,
+      916,
+      773
+    ]
+  },
+  {
+    "biome": "geothermal",
+    "type": "ore",
+    "variant": 4,
+    "file": "assets/sprites/environment_hires_v2/geothermal/ore_04.png",
+    "size": [
+      495,
+      286
+    ],
+    "source_bbox": [
+      771,
+      806,
+      1222,
+      1048
+    ]
+  },
+  {
+    "biome": "geothermal",
+    "type": "ore",
+    "variant": 5,
+    "file": "assets/sprites/environment_hires_v2/geothermal/ore_05.png",
+    "size": [
+      417,
+      288
+    ],
+    "source_bbox": [
+      1009,
+      535,
+      1382,
+      779
+    ]
+  },
+  {
+    "biome": "biological",
+    "type": "gem",
+    "variant": 1,
+    "file": "assets/sprites/environment_hires_v2/biological/gem_01.png",
+    "size": [
+      297,
+      362
+    ],
+    "source_bbox": [
+      32,
+      180,
+      285,
+      498
+    ]
+  },
+  {
+    "biome": "biological",
+    "type": "gem",
+    "variant": 2,
+    "file": "assets/sprites/environment_hires_v2/biological/gem_02.png",
+    "size": [
+      284,
+      333
+    ],
+    "source_bbox": [
+      316,
+      200,
+      556,
+      489
+    ]
+  },
+  {
+    "biome": "biological",
+    "type": "gem",
+    "variant": 3,
+    "file": "assets/sprites/environment_hires_v2/biological/gem_03.png",
+    "size": [
+      304,
+      372
+    ],
+    "source_bbox": [
+      580,
+      175,
+      840,
+      503
+    ]
+  },
+  {
+    "biome": "biological",
+    "type": "gem",
+    "variant": 4,
+    "file": "assets/sprites/environment_hires_v2/biological/gem_04.png",
+    "size": [
+      301,
+      337
+    ],
+    "source_bbox": [
+      866,
+      200,
+      1123,
+      493
+    ]
+  },
+  {
+    "biome": "biological",
+    "type": "gem",
+    "variant": 5,
+    "file": "assets/sprites/environment_hires_v2/biological/gem_05.png",
+    "size": [
+      309,
+      350
+    ],
+    "source_bbox": [
+      1150,
+      188,
+      1415,
+      494
+    ]
+  },
+  {
+    "biome": "biological",
+    "type": "ore",
+    "variant": 1,
+    "file": "assets/sprites/environment_hires_v2/biological/ore_01.png",
+    "size": [
+      336,
+      280
+    ],
+    "source_bbox": [
+      12,
+      642,
+      304,
+      878
+    ]
+  },
+  {
+    "biome": "biological",
+    "type": "ore",
+    "variant": 2,
+    "file": "assets/sprites/environment_hires_v2/biological/ore_02.png",
+    "size": [
+      328,
+      283
+    ],
+    "source_bbox": [
+      310,
+      638,
+      594,
+      877
+    ]
+  },
+  {
+    "biome": "biological",
+    "type": "ore",
+    "variant": 3,
+    "file": "assets/sprites/environment_hires_v2/biological/ore_03.png",
+    "size": [
+      322,
+      286
+    ],
+    "source_bbox": [
+      595,
+      638,
+      873,
+      880
+    ]
+  },
+  {
+    "biome": "biological",
+    "type": "ore",
+    "variant": 4,
+    "file": "assets/sprites/environment_hires_v2/biological/ore_04.png",
+    "size": [
+      330,
+      287
+    ],
+    "source_bbox": [
+      879,
+      635,
+      1165,
+      878
+    ]
+  },
+  {
+    "biome": "biological",
+    "type": "ore",
+    "variant": 5,
+    "file": "assets/sprites/environment_hires_v2/biological/ore_05.png",
+    "size": [
+      314,
+      281
+    ],
+    "source_bbox": [
+      1166,
+      642,
+      1436,
+      879
+    ]
+  },
+  {
+    "biome": "threshold",
+    "type": "gem",
+    "variant": 1,
+    "file": "assets/sprites/environment_hires_v2/threshold/gem_01.png",
+    "size": [
+      315,
+      345
+    ],
+    "source_bbox": [
+      18,
+      188,
+      289,
+      489
+    ]
+  },
+  {
+    "biome": "threshold",
+    "type": "gem",
+    "variant": 2,
+    "file": "assets/sprites/environment_hires_v2/threshold/gem_02.png",
+    "size": [
+      306,
+      285
+    ],
+    "source_bbox": [
+      311,
+      239,
+      573,
+      480
+    ]
+  },
+  {
+    "biome": "threshold",
+    "type": "gem",
+    "variant": 3,
+    "file": "assets/sprites/environment_hires_v2/threshold/gem_03.png",
+    "size": [
+      296,
+      347
+    ],
+    "source_bbox": [
+      598,
+      188,
+      850,
+      491
+    ]
+  },
+  {
+    "biome": "threshold",
+    "type": "gem",
+    "variant": 4,
+    "file": "assets/sprites/environment_hires_v2/threshold/gem_04.png",
+    "size": [
+      312,
+      327
+    ],
+    "source_bbox": [
+      877,
+      199,
+      1145,
+      482
+    ]
+  },
+  {
+    "biome": "threshold",
+    "type": "gem",
+    "variant": 5,
+    "file": "assets/sprites/environment_hires_v2/threshold/gem_05.png",
+    "size": [
+      299,
+      320
+    ],
+    "source_bbox": [
+      1172,
+      211,
+      1427,
+      487
+    ]
+  },
+  {
+    "biome": "threshold",
+    "type": "ore",
+    "variant": 1,
+    "file": "assets/sprites/environment_hires_v2/threshold/ore_01.png",
+    "size": [
+      337,
+      269
+    ],
+    "source_bbox": [
+      13,
+      637,
+      306,
+      862
+    ]
+  },
+  {
+    "biome": "threshold",
+    "type": "ore",
+    "variant": 2,
+    "file": "assets/sprites/environment_hires_v2/threshold/ore_02.png",
+    "size": [
+      299,
+      246
+    ],
+    "source_bbox": [
+      321,
+      647,
+      576,
+      849
+    ]
+  },
+  {
+    "biome": "threshold",
+    "type": "ore",
+    "variant": 3,
+    "file": "assets/sprites/environment_hires_v2/threshold/ore_03.png",
+    "size": [
+      312,
+      255
+    ],
+    "source_bbox": [
+      592,
+      642,
+      860,
+      853
+    ]
+  },
+  {
+    "biome": "threshold",
+    "type": "ore",
+    "variant": 4,
+    "file": "assets/sprites/environment_hires_v2/threshold/ore_04.png",
+    "size": [
+      309,
+      269
+    ],
+    "source_bbox": [
+      881,
+      635,
+      1146,
+      860
+    ]
+  },
+  {
+    "biome": "threshold",
+    "type": "ore",
+    "variant": 5,
+    "file": "assets/sprites/environment_hires_v2/threshold/ore_05.png",
+    "size": [
+      316,
+      251
+    ],
+    "source_bbox": [
+      1166,
+      643,
+      1438,
+      850
+    ]
+  },
+  {
+    "biome": "core",
+    "type": "gem",
+    "variant": 1,
+    "file": "assets/sprites/environment_hires_v2/core/gem_01.png",
+    "size": [
+      314,
+      326
+    ],
+    "source_bbox": [
+      22,
+      226,
+      292,
+      508
+    ]
+  },
+  {
+    "biome": "core",
+    "type": "gem",
+    "variant": 2,
+    "file": "assets/sprites/environment_hires_v2/core/gem_02.png",
+    "size": [
+      304,
+      324
+    ],
+    "source_bbox": [
+      322,
+      234,
+      582,
+      514
+    ]
+  },
+  {
+    "biome": "core",
+    "type": "gem",
+    "variant": 3,
+    "file": "assets/sprites/environment_hires_v2/core/gem_03.png",
+    "size": [
+      304,
+      354
+    ],
+    "source_bbox": [
+      606,
+      202,
+      866,
+      512
+    ]
+  },
+  {
+    "biome": "core",
+    "type": "gem",
+    "variant": 4,
+    "file": "assets/sprites/environment_hires_v2/core/gem_04.png",
+    "size": [
+      297,
+      334
+    ],
+    "source_bbox": [
+      887,
+      223,
+      1140,
+      513
+    ]
+  },
+  {
+    "biome": "core",
+    "type": "gem",
+    "variant": 5,
+    "file": "assets/sprites/environment_hires_v2/core/gem_05.png",
+    "size": [
+      300,
+      293
+    ],
+    "source_bbox": [
+      1167,
+      259,
+      1423,
+      508
+    ]
+  },
+  {
+    "biome": "core",
+    "type": "ore",
+    "variant": 1,
+    "file": "assets/sprites/environment_hires_v2/core/ore_01.png",
+    "size": [
+      320,
+      246
+    ],
+    "source_bbox": [
+      18,
+      661,
+      294,
+      863
+    ]
+  },
+  {
+    "biome": "core",
+    "type": "ore",
+    "variant": 2,
+    "file": "assets/sprites/environment_hires_v2/core/ore_02.png",
+    "size": [
+      300,
+      258
+    ],
+    "source_bbox": [
+      325,
+      653,
+      581,
+      867
+    ]
+  },
+  {
+    "biome": "core",
+    "type": "ore",
+    "variant": 3,
+    "file": "assets/sprites/environment_hires_v2/core/ore_03.png",
+    "size": [
+      322,
+      244
+    ],
+    "source_bbox": [
+      598,
+      665,
+      876,
+      865
+    ]
+  },
+  {
+    "biome": "core",
+    "type": "ore",
+    "variant": 4,
+    "file": "assets/sprites/environment_hires_v2/core/ore_04.png",
+    "size": [
+      297,
+      259
+    ],
+    "source_bbox": [
+      887,
+      650,
+      1140,
+      865
+    ]
+  },
+  {
+    "biome": "core",
+    "type": "ore",
+    "variant": 5,
+    "file": "assets/sprites/environment_hires_v2/core/ore_05.png",
+    "size": [
+      317,
+      249
+    ],
+    "source_bbox": [
+      1159,
+      661,
+      1432,
+      866
+    ]
+  }
+]

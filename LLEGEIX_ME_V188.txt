@@ -1,0 +1,5 @@
+SUBTERRA: MARS V188 — CLIC A LA BOCA ESQUERRA
+
+Instal·la sobre V187. Descomprimeix a la carpeta que CONTÉ SubterraMars.
+El clic esquerre sobre el PNG de la boca esquerra de la base es vincula a la sortida procedural existent. No es modifiquen la llavor, les galeries, les col·lisions o el dibuix.
+Quan el pas està bloquejat es mostra un missatge.

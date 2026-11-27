@@ -1,0 +1,13 @@
+SUBTERRA: MARS — V161 (sobre V160)
+
+Instal·lar: descomprimeix a la carpeta PARE de SubterraMars i accepta substituir.
+
+Canvis:
+- Gir de cada llum D calculat per tangent suavitzada de la galeria.
+- 52 unitats de marge a l'inici i al final (sense llums sobre les boques).
+- Il·luminació real visual: textura de resplendor ambre transparent dibuixada
+  sobre el terra, sota cada llum encesa.
+- Apagades fins travessar tota la galeria, tal com estava establert.
+- Sprites de llum D conservats sense substituir-ne el disseny.
+
+Validacio: estructura ZIP i sintaxi bàsica; no s'ha executat Godot.

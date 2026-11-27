@@ -1,0 +1,3 @@
+V197 - Tots els arcs procedurals
+
+Aplica sobre V196. Dibuixa amb el mateix algorisme geometric V196 totes les boques descobertes de les sales visibles, amb una volta per cada extrem de galeria. Els marcadors van per sobre, sense duplicar-los. No modifica generador, col.lisions ni moviment.

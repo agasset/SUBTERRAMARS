@@ -1,0 +1,6 @@
+SUBTERRA: MARS - V193
+
+Correccio: arc de la boca esquerra escalat amb l'amplada real de la galeria en pantalla, sense limits fixos en pixels.
+Conserva la forma visual V190/V192, el centre, les galeries, el clic i les col·lisions.
+
+Base: V192. Substituir el fitxer SubterraMars/scripts/main.gd.

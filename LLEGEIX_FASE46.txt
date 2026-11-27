@@ -1,0 +1,18 @@
+SUBTERRA: MARS - FASE 46 (PROVA) - PARETS OXIDADES MODULARS
+
+Descomprimeix el ZIP a C:\projectes (arrel del ZIP: SubterraMars/).
+Fes copia de seguretat del projecte abans de substituir scripts/main.gd.
+
+CANVIS:
+- Textura modular repetida en funcio de la distancia real del contorn.
+- No es comprimeix una textura completa dins de cada fragment procedural.
+- La malla de parets i les connexions son les originals.
+- Nomes nivell 1-3 (bioma 1).
+- Es conserva cave_lighting.gd de Fase 45 (sense boira als passadissos descoberts).
+- Es mantenen desactivades les entrades decoratives anteriors.
+- Text de diagnostc FASE 46 - PARETS MODULARS.
+
+LIMITACIONS: aquesta prova empra 5 materials HD com a patrons repetibles.
+Les 26 peces organiques individuals aprovades encara NO estan integrades
+com a sprites modulars orientats. El resultat pot mostrar unions
+o un estil que calgui ajustar; no s'ha validat executant Godot.

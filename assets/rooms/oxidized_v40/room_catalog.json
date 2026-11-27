@@ -1,0 +1,367 @@
+{
+  "pack": "oxidized_rooms_v40_art_assets",
+  "status": "VISUAL_ASSETS_ONLY_NOT_CONNECTED_TO_WORLD_GENERATOR",
+  "rooms": [
+    {
+      "id": "NEW_01",
+      "file": "room_01.png",
+      "class": "varied_room",
+      "source_filename": "cámara_de_cueva_marciana_iluminada.png",
+      "size_px": [
+        1254,
+        1254
+      ],
+      "exit_count": "manual_validation_required",
+      "socket_positions": "manual_validation_required"
+    },
+    {
+      "id": "NEW_02",
+      "file": "room_02.png",
+      "class": "varied_room",
+      "source_filename": "caverna_isométrica_de_tres_túneles.png",
+      "size_px": [
+        1254,
+        1254
+      ],
+      "exit_count": "manual_validation_required",
+      "socket_positions": "manual_validation_required"
+    },
+    {
+      "id": "NEW_03",
+      "file": "room_03.png",
+      "class": "varied_room",
+      "source_filename": "caverna_isométrica_de_cristal_y_fuego.png",
+      "size_px": [
+        1254,
+        1254
+      ],
+      "exit_count": "manual_validation_required",
+      "socket_positions": "manual_validation_required"
+    },
+    {
+      "id": "NEW_04",
+      "file": "room_04.png",
+      "class": "varied_room",
+      "source_filename": "caverna_pixelada_con_túneles_turquesa.png",
+      "size_px": [
+        1254,
+        1133
+      ],
+      "exit_count": "manual_validation_required",
+      "socket_positions": "manual_validation_required"
+    },
+    {
+      "id": "NEW_05",
+      "file": "room_05.png",
+      "class": "varied_room",
+      "source_filename": "cámara_cavernosa_con_túneles_cian.png",
+      "size_px": [
+        1209,
+        1254
+      ],
+      "exit_count": "manual_validation_required",
+      "socket_positions": "manual_validation_required"
+    },
+    {
+      "id": "NEW_06",
+      "file": "room_06.png",
+      "class": "varied_room",
+      "source_filename": "cámara_cavernaria_de_cuatro_túneles.png",
+      "size_px": [
+        1254,
+        1243
+      ],
+      "exit_count": "manual_validation_required",
+      "socket_positions": "manual_validation_required"
+    },
+    {
+      "id": "NEW_07",
+      "file": "room_07.png",
+      "class": "varied_room",
+      "source_filename": "caverna_isométrica_de_roca_y_túneles_luminosos.png",
+      "size_px": [
+        1254,
+        1210
+      ],
+      "exit_count": "manual_validation_required",
+      "socket_positions": "manual_validation_required"
+    },
+    {
+      "id": "NEW_08",
+      "file": "room_08.png",
+      "class": "varied_room",
+      "source_filename": "caverna_de_mineral_oxidado_y_túneles_luminosos.png",
+      "size_px": [
+        1254,
+        1215
+      ],
+      "exit_count": "manual_validation_required",
+      "socket_positions": "manual_validation_required"
+    },
+    {
+      "id": "NEW_09",
+      "file": "room_09.png",
+      "class": "varied_room",
+      "source_filename": "cámara_de_cueva_isométrica_con_cuatro_túneles.png",
+      "size_px": [
+        1254,
+        1233
+      ],
+      "exit_count": "manual_validation_required",
+      "socket_positions": "manual_validation_required"
+    },
+    {
+      "id": "NEW_10",
+      "file": "room_10.png",
+      "class": "varied_room",
+      "source_filename": "cámara_de_cueva_isométrica_con_túneles_luminosos.png",
+      "size_px": [
+        1254,
+        1242
+      ],
+      "exit_count": "manual_validation_required",
+      "socket_positions": "manual_validation_required"
+    },
+    {
+      "id": "NEW_11",
+      "file": "room_11.png",
+      "class": "varied_room",
+      "source_filename": "a_high_detail_isometric_top_down_game_map_tile_a.png",
+      "size_px": [
+        1749,
+        887
+      ],
+      "exit_count": "manual_validation_required",
+      "socket_positions": "manual_validation_required"
+    },
+    {
+      "id": "NEW_12",
+      "file": "room_12.png",
+      "class": "varied_room",
+      "source_filename": "a_detailed_top_down_game_map_illustration_a_narro.png",
+      "size_px": [
+        2171,
+        724
+      ],
+      "exit_count": "manual_validation_required",
+      "socket_positions": "manual_validation_required"
+    },
+    {
+      "id": "NEW_13",
+      "file": "room_13.png",
+      "class": "varied_room",
+      "source_filename": "a_detailed_top_down_game_map_illustration_an_oval.png",
+      "size_px": [
+        1536,
+        1024
+      ],
+      "exit_count": "manual_validation_required",
+      "socket_positions": "manual_validation_required"
+    },
+    {
+      "id": "NEW_14",
+      "file": "room_14.png",
+      "class": "varied_room",
+      "source_filename": "a_high_detail_top_down_isometric_style_game_map_a.png",
+      "size_px": [
+        1536,
+        1024
+      ],
+      "exit_count": "manual_validation_required",
+      "socket_positions": "manual_validation_required"
+    },
+    {
+      "id": "NEW_15",
+      "file": "room_15.png",
+      "class": "varied_room",
+      "source_filename": "a_top_down_highly_detailed_game_asset_map_of_a_ca.png",
+      "size_px": [
+        1347,
+        1168
+      ],
+      "exit_count": "manual_validation_required",
+      "socket_positions": "manual_validation_required"
+    },
+    {
+      "id": "NEW_16",
+      "file": "room_16.png",
+      "class": "varied_room",
+      "source_filename": "a_high_detail_top_down_game_map_tile_a_circular_r.png",
+      "size_px": [
+        1312,
+        1199
+      ],
+      "exit_count": "manual_validation_required",
+      "socket_positions": "manual_validation_required"
+    },
+    {
+      "id": "NEW_17",
+      "file": "room_17.png",
+      "class": "varied_room",
+      "source_filename": "a_detailed_top_down_isometric_game_art_style_a_si.png",
+      "size_px": [
+        1642,
+        906
+      ],
+      "exit_count": "manual_validation_required",
+      "socket_positions": "manual_validation_required"
+    },
+    {
+      "id": "NEW_18",
+      "file": "room_18.png",
+      "class": "varied_room",
+      "source_filename": "a_high_detail_top_down_game_map_room_tile_an_isol.png",
+      "size_px": [
+        1472,
+        983
+      ],
+      "exit_count": "manual_validation_required",
+      "socket_positions": "manual_validation_required"
+    },
+    {
+      "id": "NEW_19",
+      "file": "room_19.png",
+      "class": "varied_room",
+      "source_filename": "a_detailed_high_resolution_top_down_dungeon_cave.png",
+      "size_px": [
+        1522,
+        1024
+      ],
+      "exit_count": "manual_validation_required",
+      "socket_positions": "manual_validation_required"
+    },
+    {
+      "id": "NEW_20",
+      "file": "room_20.png",
+      "class": "varied_room",
+      "source_filename": "a_detailed_top_down_high_resolution_tile_room_ill.png",
+      "size_px": [
+        1518,
+        1024
+      ],
+      "exit_count": "manual_validation_required",
+      "socket_positions": "manual_validation_required"
+    },
+    {
+      "id": "DEAD_END_01",
+      "file": "room_21.png",
+      "class": "single_exit",
+      "size_px": [
+        252,
+        239
+      ],
+      "exit_count": 1,
+      "socket_positions": "manual_validation_required",
+      "resolution_note": "sheet_crop_not_original_full_resolution"
+    },
+    {
+      "id": "DEAD_END_02",
+      "file": "room_22.png",
+      "class": "single_exit",
+      "size_px": [
+        415,
+        269
+      ],
+      "exit_count": 1,
+      "socket_positions": "manual_validation_required",
+      "resolution_note": "sheet_crop_not_original_full_resolution"
+    },
+    {
+      "id": "DEAD_END_03",
+      "file": "room_23.png",
+      "class": "single_exit",
+      "size_px": [
+        256,
+        335
+      ],
+      "exit_count": 1,
+      "socket_positions": "manual_validation_required",
+      "resolution_note": "sheet_crop_not_original_full_resolution"
+    },
+    {
+      "id": "DEAD_END_04",
+      "file": "room_24.png",
+      "class": "single_exit",
+      "size_px": [
+        490,
+        175
+      ],
+      "exit_count": 1,
+      "socket_positions": "manual_validation_required",
+      "resolution_note": "sheet_crop_not_original_full_resolution"
+    },
+    {
+      "id": "DEAD_END_05",
+      "file": "room_25.png",
+      "class": "single_exit",
+      "size_px": [
+        382,
+        275
+      ],
+      "exit_count": 1,
+      "socket_positions": "manual_validation_required",
+      "resolution_note": "sheet_crop_not_original_full_resolution"
+    },
+    {
+      "id": "DEAD_END_06",
+      "file": "room_26.png",
+      "class": "single_exit",
+      "size_px": [
+        428,
+        266
+      ],
+      "exit_count": 1,
+      "socket_positions": "manual_validation_required",
+      "resolution_note": "sheet_crop_not_original_full_resolution"
+    },
+    {
+      "id": "DEAD_END_07",
+      "file": "room_27.png",
+      "class": "single_exit",
+      "size_px": [
+        487,
+        243
+      ],
+      "exit_count": 1,
+      "socket_positions": "manual_validation_required",
+      "resolution_note": "sheet_crop_not_original_full_resolution"
+    },
+    {
+      "id": "DEAD_END_08",
+      "file": "room_28.png",
+      "class": "single_exit",
+      "size_px": [
+        332,
+        381
+      ],
+      "exit_count": 1,
+      "socket_positions": "manual_validation_required",
+      "resolution_note": "sheet_crop_not_original_full_resolution"
+    },
+    {
+      "id": "DEAD_END_09",
+      "file": "room_29.png",
+      "class": "single_exit",
+      "size_px": [
+        427,
+        334
+      ],
+      "exit_count": 1,
+      "socket_positions": "manual_validation_required",
+      "resolution_note": "sheet_crop_not_original_full_resolution"
+    },
+    {
+      "id": "DEAD_END_10",
+      "file": "room_30.png",
+      "class": "single_exit",
+      "size_px": [
+        494,
+        418
+      ],
+      "exit_count": 1,
+      "socket_positions": "manual_validation_required",
+      "resolution_note": "sheet_crop_not_original_full_resolution"
+    }
+  ],
+  "instructions": "Rooms require authoring exact socket coordinates, matching corridor widths, walk masks, visual placement scale and occlusion before using as traversable Godot rooms."
+}

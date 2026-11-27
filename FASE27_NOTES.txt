@@ -1,0 +1,12 @@
+SUBTERRA MARS — FASE 27: assets ambientals per bioma
+
+Inclou 640 PNG RGBA separats (8 biomes x 8 categories x 10 variants).
+Categories: crack (esquerdes), ravine (barrancs), rock (roques), ore (jaciments minerals), vein (vetes), pit (forats), gem (gemes) i spike (estalagmites).
+Scripts actualitzats: main.gd de FASE 26 i cave_ambience.gd de FASE 24 (versio visual recuperada).
+
+IMPORTANT: el nou art de mineria és específic de bioma però no diferencia visualment els tres tipus de mineral per color; el tipus i els requisits continuen regits pel joc.
+No es modifica la distribucio procedural, les col.lisions, la mineria o els desaments.
+Els nous PNG no han estat validats en execucio Godot. Es recomana copia de seguretat.
+Els sprites de les lamines tenen alguns reflexos/halos incrustats que cal revisar visualment al joc.
+
+Instal.lacio: extreure el ZIP a C:\projectes, sobre FASE 26.

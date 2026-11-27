@@ -1,0 +1,10 @@
+SUBTERRA: MARS – FASE 21 / FORATS, GEMES I FORMACIONS (8 BIOMES)
+
+Instal·lació: extreu aquest ZIP sobre C:\projectes, amb el projecte actualitzat com a mínim fins a la fase 20. Fes una còpia de seguretat abans.
+
+Inclou 240 PNG RGBA individuals: 10 forats (pit), 10 gemes/formacions (gem), 10 estalagmites/formacions (spike) per cadascun dels 8 biomes.
+Substitueix el dibuix dels sprites antics al fitxer scripts/cave_ambience.gd. Conserva la generació original d'ubicacions i les cel·les bloquejades; no afecta els jaciments minables, ni les coves procedurals, ni els barrancs.
+Per als elements de degoteig (kind 3) es conserva el comportament original.
+Les 8 làmines han estat tallades per cel·les 5 x 6 i s'han eliminat els píxels vermells de fons clarament espuris. El contingut dels sprites pot tenir restes de halos que s'han de revisar en joc.
+
+No s'ha executat Godot dins d'aquest entorn. Comprova els elements visibles i les col·lisions en una run nova (o una partida desada on hi hagi aquests objectes).

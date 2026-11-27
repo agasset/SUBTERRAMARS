@@ -1,0 +1,6 @@
+V224: ajust de la zona de seguretat d'objectes a les boques.
+Aplicar sobre V223.
+La reserva de pas interior es redueix del mínim de 34 unitats (o 1.75 amplades) a 13–23 unitats (0.75 amplades); el marge de la banda també baixa del mínim de 7 a 3 unitats.
+Es manté el radi real dels objectes i el mig ample del terra transitable del túnel.
+No altera la generació de sales, camins, col·lisions ni quantitat d'objectes.
+S'aplica en properes generacions/col·locacions; dades guardades poden requerir nova partida.

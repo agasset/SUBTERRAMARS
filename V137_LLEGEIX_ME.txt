@@ -1,0 +1,13 @@
+SUBTERRA: MARS — V137 — Boques vinculades i boques sense connexio identificades
+
+Instal·lacio: descomprimeix aquest ZIP dins de Projectes, sobre V136 (amb V135 instal·lada).
+Substitueix nomes scripts/world_generator.gd.
+
+Canvis:
+- Identificadors persistents sala/socket en cada connexio (v137).
+- Les boques sense galeria queden marcades per al renderitzador existent com a segellades (sealed_sockets_v50), en lloc de semblar transitables.
+- La cerca de galeries opcionals prioritza sales amb boques lliures i prova fins a tres parelles de boques abans de descartar una connexio.
+- Preserva l'arbre de 19 connexions obligatories, amb fins a 9 alternatives opcionals; no inventa galeries ni obliga a completar les 28.
+
+Limitacio: NO garanteix que totes les 4 boques rebin una galeria. Quan una boca no es pot connectar, es mostra segellada. Una partida nova es necessaria per recalcular el mapa.
+No s'ha executat Godot; validar en joc i amb F3.

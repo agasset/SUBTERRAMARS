@@ -108,16 +108,23 @@ static func _near_patch(point: Vector2, polygon: PackedVector2Array, margin: flo
 
 static func draw_drip(game, item: Dictionary, texture: Texture2D, profile: int) -> void:
 	if not item.has("wall_anchor"): return
-	var factor := Vector2(texture.get_size())/Vector2(1536,1024)
-	var source := Rect2(Vector2((profile%4)*384,730)*factor,Vector2(384,175)*factor)
-	var height: float = minf(36.0*175.0/384.0,float(item.wall_height)*0.90)*game.zoom_level
-	var width: float = height*384.0/175.0
-	var top: Vector2 = game._world_to_screen(item.wall_anchor)-Vector2(0,float(item.wall_height)*game.zoom_level)
-	game.draw_texture_rect_region(texture,Rect2((top-Vector2(width*0.5,0)).round(),Vector2(width,height)),source)
+	var factor := Vector2(texture.get_size()) / Vector2(1536, 1024)
+	var source := Rect2(Vector2((profile % 4) * 384, 730) * factor, Vector2(384, 175) * factor)
+	var height: float = minf(36.0 * 175.0 / 384.0, float(item.wall_height) * 0.90) * game.zoom_level
+	var width: float = height * 384.0 / 175.0
+	var raw_top: Vector2 = game._world_to_screen(item.wall_anchor) - Vector2(0.0, float(item.wall_height) * game.zoom_level)
 	var foot: Vector2 = game._world_to_screen(item.position)
-	var pool_size: Vector2 = Vector2(44,8)*game.zoom_level
-	source=Rect2(Vector2((profile%4)*384,945)*factor,Vector2(384,79)*factor)
-	game.draw_texture_rect_region(texture,Rect2((foot-pool_size*Vector2(0.5,0.65)).round(),pool_size),source)
-	var phase := fposmod(game.fauna_time*0.65+item.position.x,1.0)
-	var drop := (top+Vector2(0,height*0.78)).lerp(foot,phase)
-	game.draw_rect(Rect2(drop.round(),Vector2(0.5,1.0)*game.zoom_level),Color("9ce3f1"))
+	# Alineem la formació amb la base perquè la part superior no quedi desplaçada.
+	var top: Vector2 = Vector2(foot.x, raw_top.y)
+	var stalactite_tints := [
+		Color("d8a27d"), Color("c6b8ff"), Color("caecff"), Color("b2e6c5"),
+		Color("f0ab79"), Color("8dd8d0"), Color("e6d1ab"), Color("d9f3f7")]
+	var tint: Color = stalactite_tints[clampi(profile, 0, stalactite_tints.size() - 1)]
+	game.draw_texture_rect_region(texture, Rect2((top - Vector2(width * 0.5, 0.0)).round(), Vector2(width, height)), source, tint)
+	var pool_size: Vector2 = Vector2(44, 8) * game.zoom_level
+	source = Rect2(Vector2((profile % 4) * 384, 945) * factor, Vector2(384, 79) * factor)
+	game.draw_texture_rect_region(texture, Rect2((foot - pool_size * Vector2(0.5, 0.65)).round(), pool_size), source, tint)
+	var phase: float = fposmod(game.fauna_time * 0.65 + item.position.x, 1.0)
+	var drop_start: Vector2 = top + Vector2(0.0, height * 0.78)
+	var drop: Vector2 = drop_start.lerp(foot, phase)
+	game.draw_rect(Rect2(drop.round(), Vector2(0.7, 1.2) * game.zoom_level), tint.lightened(0.18))

@@ -1,0 +1,13 @@
+SUBTERRA: MARS V164 - GALERIES AMB UNA CORBA SIMPLE
+
+Instal·lacio: descomprimeix aquest ZIP a la carpeta PARE de SubterraMars i accepta sobreescriure.
+Fitxer modificat: scripts/gallery_geometry.gd
+Base: V163.
+
+Generacio de galeries del bioma oxidat: s'intenta primer una corba Bezier cubica unica,
+amb seccions rectes orientades a cada boca i amplada definida pel generador.
+La proposta nomes es valida si la franja completa respecta sales i galeries existents.
+Si no es viable, es conserva la ruta segura del planificador anterior (pot tenir mes girs).
+No es regeneren els estrats ja desats. Per veure la nova geometria, fes una run nova.
+
+VALIDACIO: comprovades la sintaxi textual/estructura del ZIP; NO executat a Godot.

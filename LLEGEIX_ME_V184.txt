@@ -1,0 +1,10 @@
+SUBTERRA: MARS — V184
+
+Canvis:
+- Ajust de l'orientació de les boques pixel art en sales procedurals.
+- La rotació queda quantitzada a angles isomètrics/cardinials per evitar boques tortes.
+- Afegits indicadors visibles d'estat de boca: ✓ verd per vàlida/accesssible i ✕ vermell per bloquejada/no vàlida.
+- Aquests indicadors també apareixen al diagnòstic F3 sobre cada boca.
+
+Fitxer inclòs:
+- scripts/main.gd

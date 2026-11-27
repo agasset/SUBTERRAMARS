@@ -1,0 +1,4 @@
+V214 · Galeries sense textura rocosa superposada.
+Aplicar sobre V213.
+La volta continua recupera un acabat de color pla amb tons oxidats. S'eliminen les UV i el mapeig de textura V207/V209 i es redueixen ratlles interiors.
+Es conserven boques, boira, llums, col·lisions, geometria, parets de sales i correccions de mapa V213.

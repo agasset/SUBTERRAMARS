@@ -1,0 +1,8 @@
+SUBTERRA MARS V225 — Sense exclusio d'objectes a les boques.
+Aplicar sobre la V224 de reduccio de zona d'exclusio (no sobre la V224 alternativa de distribucio).
+Retira exclusio geometrica V208/V224 per a boca de galeria.
+Ja no impedeix col.locar ni dibuixar flora, minerals, fanals o altres elements a prop de les boques.
+Manté les regles normals: estar dins la sala, distancies entre objectes, obstacles i acces d'ascensor.
+ATENCIO: algun objecte pot bloquejar l'entrada; si passa s'haura de revisar la col.lisio real i no una franja massa gran.
+No regenera objectes eliminats anteriorment en partides ja desades; per provar la poblacio d'objectes genera una expedicio nova.
+No s'ha executat en Godot.

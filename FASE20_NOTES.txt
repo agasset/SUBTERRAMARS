@@ -1,0 +1,6 @@
+FASE 20 — Integració visual de roques
+
+80 sprites RGBA: base fosca del terreny atenuada, sense canviar la roca superior; vores netes i transparència real.
+main.gd: ancoratge visual de roques ajustat de 0.86 a 0.82 de l’alçada, per recolzar el cos de la roca sobre el sòl sense mostrar-ne la base antiga.
+No canvia col·lisions, biomes ni lògica de generació.
+Instal·lar sobre la fase 19. Còpia de seguretat recomanada. Validació visual pendent a Godot.

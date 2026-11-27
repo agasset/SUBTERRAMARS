@@ -1,0 +1,10 @@
+FASE 68 CORREGIDA - corba invertida corregida
+
+Canvi principal:
+- S'ha invertit la correspondencia entre el signe del gir detectat al perimetre del terra
+  i les variants grafiques de transicio/corba.
+- Objectiu: que la corba visible de la paret segueixi la corba del terra en el mateix sentit,
+  no al reves com passava a la Fase 68 inicial.
+
+Instal·lacio:
+- Descomprimeix a C:\projectes i substitueix fitxers.

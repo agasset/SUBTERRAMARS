@@ -1,0 +1,1 @@
+V205: l'interrogant blau ja no es mostra a una galeria accessible que ja s'ha recorregut. Desapareix a les dues boques; el cadenat es mante. Aplicar sobre V204.

@@ -1,0 +1,15 @@
+SUBTERRA: MARS — FASE 70 — PROVA 3 PARETS
+
+Instal·lacio: descomprimeix directament a C:\projectes. El ZIP ja conte SubterraMars/.
+Fes copia de seguretat del fitxer scripts/main.gd abans de substituir-lo.
+
+La tercera paret, a la dreta, conserva exactament el pla visual de la Fase 69.
+La primera paret s'amplia uniformement un 11% sense deformar el sprite.
+La segona nomes pot fer servir una variant corba. Es compara la corba de la
+base del sprite amb la de la vora del terra, respectant-ne el signe.
+El sistema no canvia la geometria, les col·lisions ni el desament.
+La paret original continua invisible en aquesta prova (F9 per alternar).
+
+IMPORTANT: prova no validada dins de Godot. Si el conjunt no te cap variant
+corba compatible, el sistema conserva la seleccio anterior. No ampliem encara
+la prova a totes les parets.

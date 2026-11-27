@@ -1,0 +1,3200 @@
+{
+  "title": "SUBTERRA MARS — FASE 32, verificacio de transparencies i fallbacks",
+  "notes": [
+    "Els PNG de les fases 27, 28, 29 i 30 revisats no contenien rectangles opacs blancs en origen.",
+    "Els rectangles semblen coincidir en mida amb alguns sprites ambientals, pero la causa concreta dins de Godot encara no esta confirmada.",
+    "Es reinstal·len forats i estalagmites (fase 27), gemes i jaciments (fase 29) i cinc roques oxidades (fase 30), amb transparencies validades.",
+    "Els carregadors de main.gd i cave_ambience.gd prefereixen la imatge PNG original quan es disponible, per evitar importacions obsoletes.",
+    "Si una textura carregada presenta cantonades opaques grises o blanques, es descarta en lloc de pintar un rectangle.",
+    "No es canvien posicions, col·lisions, mineria, investigacio ni desaments.",
+    "No s’ha pogut executar Godot. Si persisteixen quadrats blancs, cal inspeccionar l’error de carrega i la versio instal·lada."
+  ],
+  "files_count": 245,
+  "files": [
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/core/pit_04.png",
+      "size": [
+        129,
+        120
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/core/pit_09.png",
+      "size": [
+        132,
+        95
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/core/spike_05.png",
+      "size": [
+        97,
+        113
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/core/spike_01.png",
+      "size": [
+        102,
+        120
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/core/pit_07.png",
+      "size": [
+        131,
+        118
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/core/spike_08.png",
+      "size": [
+        111,
+        114
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/core/pit_06.png",
+      "size": [
+        134,
+        91
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/core/spike_03.png",
+      "size": [
+        104,
+        115
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/core/pit_03.png",
+      "size": [
+        141,
+        91
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/core/pit_10.png",
+      "size": [
+        135,
+        87
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/core/spike_09.png",
+      "size": [
+        116,
+        111
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/core/pit_08.png",
+      "size": [
+        127,
+        121
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/core/pit_05.png",
+      "size": [
+        133,
+        121
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/core/spike_06.png",
+      "size": [
+        102,
+        116
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/core/spike_07.png",
+      "size": [
+        103,
+        120
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/core/spike_10.png",
+      "size": [
+        111,
+        120
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/core/pit_01.png",
+      "size": [
+        129,
+        121
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/core/pit_02.png",
+      "size": [
+        140,
+        121
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/core/spike_02.png",
+      "size": [
+        95,
+        113
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/core/spike_04.png",
+      "size": [
+        100,
+        116
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/threshold/pit_04.png",
+      "size": [
+        130,
+        129
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/threshold/pit_09.png",
+      "size": [
+        140,
+        127
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/threshold/spike_05.png",
+      "size": [
+        100,
+        116
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/threshold/spike_01.png",
+      "size": [
+        114,
+        120
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/threshold/pit_07.png",
+      "size": [
+        140,
+        126
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/threshold/spike_08.png",
+      "size": [
+        116,
+        117
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/threshold/pit_06.png",
+      "size": [
+        140,
+        122
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/threshold/spike_03.png",
+      "size": [
+        107,
+        115
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/threshold/pit_03.png",
+      "size": [
+        141,
+        122
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/threshold/pit_10.png",
+      "size": [
+        123,
+        116
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/threshold/spike_09.png",
+      "size": [
+        140,
+        112
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/threshold/pit_08.png",
+      "size": [
+        141,
+        126
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/threshold/pit_05.png",
+      "size": [
+        136,
+        124
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/threshold/spike_06.png",
+      "size": [
+        108,
+        114
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/threshold/spike_07.png",
+      "size": [
+        109,
+        119
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/threshold/spike_10.png",
+      "size": [
+        116,
+        119
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/threshold/pit_01.png",
+      "size": [
+        130,
+        124
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/threshold/pit_02.png",
+      "size": [
+        140,
+        127
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/threshold/spike_02.png",
+      "size": [
+        103,
+        115
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/threshold/spike_04.png",
+      "size": [
+        107,
+        117
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/glacial/pit_04.png",
+      "size": [
+        128,
+        93
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/glacial/pit_09.png",
+      "size": [
+        140,
+        95
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/glacial/spike_05.png",
+      "size": [
+        95,
+        117
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/glacial/spike_01.png",
+      "size": [
+        106,
+        121
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/glacial/pit_07.png",
+      "size": [
+        127,
+        84
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/glacial/spike_08.png",
+      "size": [
+        115,
+        118
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/glacial/pit_06.png",
+      "size": [
+        129,
+        88
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/glacial/spike_03.png",
+      "size": [
+        101,
+        118
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/glacial/pit_03.png",
+      "size": [
+        141,
+        89
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/glacial/pit_10.png",
+      "size": [
+        127,
+        113
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/glacial/spike_09.png",
+      "size": [
+        106,
+        112
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/glacial/pit_08.png",
+      "size": [
+        131,
+        102
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/glacial/pit_05.png",
+      "size": [
+        131,
+        120
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/glacial/spike_06.png",
+      "size": [
+        102,
+        116
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/glacial/spike_07.png",
+      "size": [
+        98,
+        119
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/glacial/spike_10.png",
+      "size": [
+        112,
+        121
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/glacial/pit_01.png",
+      "size": [
+        127,
+        123
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/glacial/pit_02.png",
+      "size": [
+        133,
+        126
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/glacial/spike_02.png",
+      "size": [
+        94,
+        116
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/glacial/spike_04.png",
+      "size": [
+        102,
+        117
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/oxidized/pit_04.png",
+      "size": [
+        125,
+        94
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/oxidized/pit_09.png",
+      "size": [
+        125,
+        89
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/oxidized/spike_05.png",
+      "size": [
+        92,
+        114
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/oxidized/spike_01.png",
+      "size": [
+        100,
+        121
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/oxidized/pit_07.png",
+      "size": [
+        120,
+        77
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/oxidized/spike_08.png",
+      "size": [
+        108,
+        114
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/oxidized/pit_06.png",
+      "size": [
+        128,
+        80
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/oxidized/spike_03.png",
+      "size": [
+        96,
+        114
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/oxidized/pit_03.png",
+      "size": [
+        139,
+        82
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/oxidized/pit_10.png",
+      "size": [
+        126,
+        79
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/oxidized/spike_09.png",
+      "size": [
+        104,
+        102
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/oxidized/pit_08.png",
+      "size": [
+        121,
+        97
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/oxidized/pit_05.png",
+      "size": [
+        124,
+        84
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/oxidized/spike_06.png",
+      "size": [
+        97,
+        115
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/oxidized/spike_07.png",
+      "size": [
+        98,
+        118
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/oxidized/spike_10.png",
+      "size": [
+        105,
+        117
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/oxidized/pit_01.png",
+      "size": [
+        126,
+        87
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/oxidized/pit_02.png",
+      "size": [
+        129,
+        86
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/oxidized/spike_02.png",
+      "size": [
+        90,
+        115
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/oxidized/spike_04.png",
+      "size": [
+        91,
+        117
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/biological/pit_04.png",
+      "size": [
+        140,
+        137
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/biological/pit_09.png",
+      "size": [
+        140,
+        134
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/biological/spike_05.png",
+      "size": [
+        105,
+        110
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/biological/spike_01.png",
+      "size": [
+        113,
+        113
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/biological/pit_07.png",
+      "size": [
+        140,
+        130
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/biological/spike_08.png",
+      "size": [
+        141,
+        108
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/biological/pit_06.png",
+      "size": [
+        140,
+        130
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/biological/spike_03.png",
+      "size": [
+        109,
+        109
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/biological/pit_03.png",
+      "size": [
+        134,
+        130
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/biological/pit_10.png",
+      "size": [
+        112,
+        129
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/biological/spike_09.png",
+      "size": [
+        140,
+        107
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/biological/pit_08.png",
+      "size": [
+        141,
+        138
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/biological/pit_05.png",
+      "size": [
+        140,
+        131
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/biological/spike_06.png",
+      "size": [
+        135,
+        111
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/biological/spike_07.png",
+      "size": [
+        140,
+        113
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/biological/spike_10.png",
+      "size": [
+        102,
+        109
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/biological/pit_01.png",
+      "size": [
+        129,
+        136
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/biological/pit_02.png",
+      "size": [
+        140,
+        136
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/biological/spike_02.png",
+      "size": [
+        104,
+        108
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/biological/spike_04.png",
+      "size": [
+        100,
+        109
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/gardens/pit_04.png",
+      "size": [
+        137,
+        131
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/gardens/pit_09.png",
+      "size": [
+        140,
+        128
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/gardens/spike_05.png",
+      "size": [
+        101,
+        108
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/gardens/spike_01.png",
+      "size": [
+        107,
+        114
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/gardens/pit_07.png",
+      "size": [
+        140,
+        125
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/gardens/spike_08.png",
+      "size": [
+        141,
+        111
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/gardens/pit_06.png",
+      "size": [
+        140,
+        128
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/gardens/spike_03.png",
+      "size": [
+        102,
+        108
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/gardens/pit_03.png",
+      "size": [
+        138,
+        125
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/gardens/pit_10.png",
+      "size": [
+        119,
+        129
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/gardens/spike_09.png",
+      "size": [
+        140,
+        107
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/gardens/pit_08.png",
+      "size": [
+        141,
+        134
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/gardens/pit_05.png",
+      "size": [
+        140,
+        126
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/gardens/spike_06.png",
+      "size": [
+        103,
+        111
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/gardens/spike_07.png",
+      "size": [
+        115,
+        114
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/gardens/spike_10.png",
+      "size": [
+        103,
+        114
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/gardens/pit_01.png",
+      "size": [
+        127,
+        129
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/gardens/pit_02.png",
+      "size": [
+        140,
+        127
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/gardens/spike_02.png",
+      "size": [
+        98,
+        110
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/gardens/spike_04.png",
+      "size": [
+        105,
+        111
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/crystalline/pit_04.png",
+      "size": [
+        130,
+        129
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/crystalline/pit_09.png",
+      "size": [
+        140,
+        128
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/crystalline/spike_05.png",
+      "size": [
+        97,
+        111
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/crystalline/spike_01.png",
+      "size": [
+        101,
+        116
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/crystalline/pit_07.png",
+      "size": [
+        140,
+        125
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/crystalline/spike_08.png",
+      "size": [
+        110,
+        111
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/crystalline/pit_06.png",
+      "size": [
+        140,
+        94
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/crystalline/spike_03.png",
+      "size": [
+        104,
+        112
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/crystalline/pit_03.png",
+      "size": [
+        141,
+        123
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/crystalline/pit_10.png",
+      "size": [
+        124,
+        118
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/crystalline/spike_09.png",
+      "size": [
+        111,
+        110
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/crystalline/pit_08.png",
+      "size": [
+        141,
+        128
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/crystalline/pit_05.png",
+      "size": [
+        134,
+        128
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/crystalline/spike_06.png",
+      "size": [
+        102,
+        112
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/crystalline/spike_07.png",
+      "size": [
+        106,
+        115
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/crystalline/spike_10.png",
+      "size": [
+        107,
+        113
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/crystalline/pit_01.png",
+      "size": [
+        126,
+        126
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/crystalline/pit_02.png",
+      "size": [
+        140,
+        128
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/crystalline/spike_02.png",
+      "size": [
+        98,
+        111
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/crystalline/spike_04.png",
+      "size": [
+        101,
+        112
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/geothermal/pit_04.png",
+      "size": [
+        132,
+        130
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/geothermal/pit_09.png",
+      "size": [
+        140,
+        129
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/geothermal/spike_05.png",
+      "size": [
+        101,
+        115
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/geothermal/spike_01.png",
+      "size": [
+        110,
+        121
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/geothermal/pit_07.png",
+      "size": [
+        140,
+        120
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/geothermal/spike_08.png",
+      "size": [
+        114,
+        115
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/geothermal/pit_06.png",
+      "size": [
+        136,
+        92
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/geothermal/spike_03.png",
+      "size": [
+        110,
+        116
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/geothermal/pit_03.png",
+      "size": [
+        141,
+        91
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/geothermal/pit_10.png",
+      "size": [
+        126,
+        116
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/geothermal/spike_09.png",
+      "size": [
+        112,
+        108
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/geothermal/pit_08.png",
+      "size": [
+        141,
+        128
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/geothermal/pit_05.png",
+      "size": [
+        129,
+        124
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/geothermal/spike_06.png",
+      "size": [
+        104,
+        117
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/geothermal/spike_07.png",
+      "size": [
+        109,
+        121
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/geothermal/spike_10.png",
+      "size": [
+        116,
+        118
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/geothermal/pit_01.png",
+      "size": [
+        128,
+        122
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/geothermal/pit_02.png",
+      "size": [
+        140,
+        123
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/geothermal/spike_02.png",
+      "size": [
+        102,
+        115
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hd/geothermal/spike_04.png",
+      "size": [
+        105,
+        116
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/core/ore_02.png",
+      "size": [
+        300,
+        258
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/core/ore_05.png",
+      "size": [
+        317,
+        249
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/core/ore_01.png",
+      "size": [
+        320,
+        246
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/core/gem_01.png",
+      "size": [
+        314,
+        326
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/core/gem_03.png",
+      "size": [
+        304,
+        354
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/core/gem_02.png",
+      "size": [
+        304,
+        324
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/core/ore_04.png",
+      "size": [
+        297,
+        259
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/core/ore_03.png",
+      "size": [
+        322,
+        244
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/core/gem_05.png",
+      "size": [
+        300,
+        293
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/core/gem_04.png",
+      "size": [
+        297,
+        334
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/threshold/ore_02.png",
+      "size": [
+        299,
+        246
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/threshold/ore_05.png",
+      "size": [
+        316,
+        251
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/threshold/ore_01.png",
+      "size": [
+        337,
+        269
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/threshold/gem_01.png",
+      "size": [
+        315,
+        345
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/threshold/gem_03.png",
+      "size": [
+        296,
+        347
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/threshold/gem_02.png",
+      "size": [
+        306,
+        285
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/threshold/ore_04.png",
+      "size": [
+        309,
+        269
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/threshold/ore_03.png",
+      "size": [
+        312,
+        255
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/threshold/gem_05.png",
+      "size": [
+        299,
+        320
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/threshold/gem_04.png",
+      "size": [
+        312,
+        327
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/glacial/ore_02.png",
+      "size": [
+        306,
+        275
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/glacial/ore_05.png",
+      "size": [
+        300,
+        265
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/glacial/ore_01.png",
+      "size": [
+        349,
+        284
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/glacial/gem_01.png",
+      "size": [
+        360,
+        373
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/glacial/gem_03.png",
+      "size": [
+        317,
+        267
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/glacial/gem_02.png",
+      "size": [
+        272,
+        310
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/glacial/ore_04.png",
+      "size": [
+        300,
+        270
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/glacial/ore_03.png",
+      "size": [
+        314,
+        268
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/glacial/gem_05.png",
+      "size": [
+        289,
+        240
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/glacial/gem_04.png",
+      "size": [
+        275,
+        299
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/oxidized/ore_02.png",
+      "size": [
+        382,
+        305
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/oxidized/ore_05.png",
+      "size": [
+        427,
+        274
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/oxidized/ore_01.png",
+      "size": [
+        442,
+        296
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/oxidized/gem_01.png",
+      "size": [
+        337,
+        348
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/oxidized/gem_03.png",
+      "size": [
+        280,
+        286
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/oxidized/gem_02.png",
+      "size": [
+        272,
+        327
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/oxidized/ore_04.png",
+      "size": [
+        407,
+        297
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/oxidized/ore_03.png",
+      "size": [
+        432,
+        294
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/oxidized/gem_05.png",
+      "size": [
+        287,
+        261
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/oxidized/gem_04.png",
+      "size": [
+        285,
+        272
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/biological/ore_02.png",
+      "size": [
+        328,
+        283
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/biological/ore_05.png",
+      "size": [
+        314,
+        281
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/biological/ore_01.png",
+      "size": [
+        336,
+        280
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/biological/gem_01.png",
+      "size": [
+        297,
+        362
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/biological/gem_03.png",
+      "size": [
+        304,
+        372
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/biological/gem_02.png",
+      "size": [
+        284,
+        333
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/biological/ore_04.png",
+      "size": [
+        330,
+        287
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/biological/ore_03.png",
+      "size": [
+        322,
+        286
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/biological/gem_05.png",
+      "size": [
+        309,
+        350
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/biological/gem_04.png",
+      "size": [
+        301,
+        337
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/gardens/ore_02.png",
+      "size": [
+        313,
+        266
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/gardens/ore_05.png",
+      "size": [
+        321,
+        265
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/gardens/ore_01.png",
+      "size": [
+        332,
+        255
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/gardens/gem_01.png",
+      "size": [
+        331,
+        326
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/gardens/gem_03.png",
+      "size": [
+        278,
+        271
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/gardens/gem_02.png",
+      "size": [
+        268,
+        318
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/gardens/ore_04.png",
+      "size": [
+        315,
+        248
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/gardens/ore_03.png",
+      "size": [
+        303,
+        250
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/gardens/gem_05.png",
+      "size": [
+        292,
+        273
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/gardens/gem_04.png",
+      "size": [
+        274,
+        291
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/crystalline/ore_02.png",
+      "size": [
+        301,
+        272
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/crystalline/ore_05.png",
+      "size": [
+        312,
+        280
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/crystalline/ore_01.png",
+      "size": [
+        362,
+        282
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/crystalline/gem_01.png",
+      "size": [
+        326,
+        348
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/crystalline/gem_03.png",
+      "size": [
+        298,
+        326
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/crystalline/gem_02.png",
+      "size": [
+        281,
+        317
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/crystalline/ore_04.png",
+      "size": [
+        318,
+        293
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/crystalline/ore_03.png",
+      "size": [
+        315,
+        241
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/crystalline/gem_05.png",
+      "size": [
+        283,
+        355
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/crystalline/gem_04.png",
+      "size": [
+        296,
+        303
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/geothermal/ore_02.png",
+      "size": [
+        462,
+        272
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/geothermal/ore_05.png",
+      "size": [
+        417,
+        288
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/geothermal/ore_01.png",
+      "size": [
+        439,
+        290
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/geothermal/gem_01.png",
+      "size": [
+        348,
+        321
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/geothermal/gem_03.png",
+      "size": [
+        339,
+        326
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/geothermal/gem_02.png",
+      "size": [
+        352,
+        299
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/geothermal/ore_04.png",
+      "size": [
+        495,
+        286
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/geothermal/ore_03.png",
+      "size": [
+        412,
+        267
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/geothermal/gem_05.png",
+      "size": [
+        352,
+        317
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v2/geothermal/gem_04.png",
+      "size": [
+        399,
+        299
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v3/oxidized/rock_05.png",
+      "size": [
+        646,
+        416
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v3/oxidized/rock_03.png",
+      "size": [
+        496,
+        440
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v3/oxidized/rock_04.png",
+      "size": [
+        613,
+        395
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v3/oxidized/rock_02.png",
+      "size": [
+        525,
+        481
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "SubterraMars/assets/sprites/environment_hires_v3/oxidized/rock_01.png",
+      "size": [
+        540,
+        316
+      ],
+      "corner_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ]
+}

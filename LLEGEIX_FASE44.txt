@@ -1,0 +1,22 @@
+SUBTERRA MARS - FASE 44 - PARETS HD AJUSTADES AL CONTORN
+
+INSTAL·LACIO
+1. Fer copia de seguretat de C:\projectes\SubterraMars\scripts\main.gd
+2. Tancar Godot.
+3. Descomprimir TOT aquest ZIP a C:\projectes (NO a SubterraMars).
+   La carpeta arrel del ZIP es SubterraMars/.
+4. Reobrir Godot a C:\projectes\SubterraMars i executar el joc amb F5.
+
+CANVIS
+- main.gd principal: ja NO dibuixa els cinc PNG com objectes independents.
+- Els detalls HD es mapegen sobre la malla dels murs existents, al llarg de cada segment.
+- L'atles F44_faces_atlas.png es fa a partir de textures reals HD de les 5 parets aprovades.
+- Les entrades decoratives de la Fase 38 continuen desactivades.
+- No toca la generacio procedural, la topologia, les col·lisions o els desaments.
+- Nivells oxidats (1-3) nomes. Resta de biomes sense modificacions.
+
+LIMITS
+- Prova de material de paret; NO son encara les 26 peces HD definitives.
+- Les textures dels sprites tenen perspectiva integrada: aqui se n'utilitza
+  la part de roca frontal com a material projectat, no la silueta completa.
+- Cal comprovar el resultat a Godot: no es disposa d'executable Godot aqui.

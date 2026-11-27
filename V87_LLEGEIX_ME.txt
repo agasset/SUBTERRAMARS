@@ -1,0 +1,17 @@
+SUBTERRA: MARS — V87 (experimental)
+
+Instal·lació: extreu aquest ZIP directament dins de Projectes, amb l'arrel SubterraMars/.
+Partim de la V86. Es modifica només el script de prova i s'afegeixen 20 PNG de galeries.
+
+Contingut:
+  R1-R4 = 4 rectes
+  D1-D4 = 4 corbes cap a la dreta
+  E1-E4 = 4 corbes cap a l'esquerra
+  A1-A4 = 4 corbes cap amunt
+  V1-V4 = 4 corbes cap avall
+  pieces.json = inventari tècnic
+
+Controls: F2 prova, F3 boques, F4 terra transitable, R objectes.
+Important: és una prova visual, NO un sistema de peces que encaixin mil·limètricament.
+Les peces es col·loquen al llarg de l'eix existent i poden tenir petits empalmaments.
+No s'aplica a tots els biomes ni al generador global.

@@ -8,6 +8,7 @@ uniform vec2 reveal_origin;
 uniform float reveal_radius = 1.0;
 uniform vec2 screen_origin;
 uniform float zoom = 1.0;
+uniform float iso_vertical_ratio = 0.57;
 uniform vec2 grid_size;
 uniform vec2 mask_offset;
 uniform float cell_size = 10.0;
@@ -25,12 +26,12 @@ uniform int blocker_count = 0;
 uniform vec3 blockers[8];
 varying vec2 canvas_position;
 float transmission(vec2 source, vec2 pixel) {
- vec2 ray=(pixel-source)/vec2(1.0,0.5);
+ vec2 ray=(pixel-source)/vec2(1.0,iso_vertical_ratio);
  float squared=max(dot(ray,ray),0.001);
  float visibility=1.0;
  for(int j=0;j<8;j++) {
   if(j>=blocker_count) break;
-  vec2 offset=(blockers[j].xy-source)/vec2(1.0,0.5);
+  vec2 offset=(blockers[j].xy-source)/vec2(1.0,iso_vertical_ratio);
   float t=dot(offset,ray)/squared;
   if(t>0.02 && t<0.97) {
    float distance_to_ray=length(offset-ray*t);
@@ -44,7 +45,7 @@ void fragment() {
  // Keep the mask in the same logical coordinates as the game canvas,
  // including stretched windows and high-DPI displays.
  vec2 p = canvas_position;
- vec2 world = (p-screen_origin)/zoom; world.y *= 2.0;
+ vec2 world = (p-screen_origin)/zoom; world.y /= iso_vertical_ratio;
  vec2 uv = (world+mask_offset)/(grid_size*cell_size);
  float known = texture(revealed, uv).r;
  float scan_wave=0.0;

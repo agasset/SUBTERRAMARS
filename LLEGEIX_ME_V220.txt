@@ -1,0 +1,10 @@
+SUBTERRA: MARS — V220
+Aplicar damunt de V219.
+
+Correccio de la mascara visual de boira per sales procedurals explorades:
+- Evita cel.les fosques sobre el terra proper al contorn.
+- Afegit un marge de nomes una cel.la a les sales completades.
+- Cap canvi de boira a sales pendents, galeries, guardat o navegacio.
+- Es mantenen les proves de rendiment V216-V218.
+
+No s'ha executat en Godot; comprovar especialment el moment del 80% i les vores de sala.

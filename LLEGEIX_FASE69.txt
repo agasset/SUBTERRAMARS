@@ -1,0 +1,10 @@
+SUBTERRA: MARS — FASE 69 — PERFIL REAL DE LA BASE
+
+Instal·lacio: descomprimeix a C:\projectes (inclou SubterraMars/).
+Aquesta versio substitueix l’algoritme de la F68. Conserva els sprites HD aprovats.
+
+La seleccio ja no es fa pel nom esquerra/dreta: compara 5 punts del contorn del terra amb la silueta inferior real (canal alfa) de cadascuna de 14 variants.
+La primera paret recta es manté com a referencia; els altres dos trams es trien segons el perfil que encaixa millor.
+No transforma ni estira els sprites. Les parets originals del bioma oxidat continuen invisibles durant la prova.
+
+Limitacio: els perfils s'han extret de la silueta alfa, que inclou pedres disperses. Es una aproximacio i encara requereix validacio visual a Godot.

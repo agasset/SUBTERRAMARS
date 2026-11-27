@@ -1,0 +1,6 @@
+SUBTERRA: MARS - FASE 17 (assets i jaciments)
+- 80 PNG de vetes de terra per als 8 entorns, amb transparencia.
+- 30 PNG de jaciments (10 ferro, 10 quars, 10 magnetita), amb transparencia.
+- Jaciments minables: substitucio visual del sprite antic a les coves, clic per alfa; es conserven mineria i recompenses.
+- Vet es visuals: variants noves al costat d'algunes roques procedurals; NO s'ha identificat ni eliminat amb certesa la branca marró antiga de la captura, que pot provenir d'un altre sistema de decoracio. Cal revisar-la a Godot.
+- No s'ha executat Godot. Instal.lar sobre fase 16, que inclou fase 15.

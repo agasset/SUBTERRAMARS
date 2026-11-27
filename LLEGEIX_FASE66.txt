@@ -1,0 +1,14 @@
+SUBTERRA: MARS — FASE 66 / NOMES PARETS HD VISIBLES
+
+Instal.lacio: descomprimeix a C:\projectes amb Godot tancat.
+La carpeta arrel es SubterraMars. Fes copia de scripts/main.gd abans.
+
+Nivells oxidats 1-3: les parets antigues no es dibuixen, pero la malla,
+perimetre del terra, obertures, col.lisions i generacio no canvien.
+Nomes es mostren els sprites HD de la prova. La resta del contorn pot
+quedar sense paret temporalment: es intencionat.
+F9 alterna paret original (comparacio) i prova de parets noves.
+Correccio extra: trajecte negatiu dels punts de contacte i alternativa
+duna primera paret si falla la validacio de la parella.
+
+No s ha pogut provar en Godot aqui; cal verificar-ho al joc.

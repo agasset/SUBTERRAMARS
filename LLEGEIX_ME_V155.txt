@@ -1,0 +1,7 @@
+SUBTERRA: MARS V155 — Recuperació després de despreniments
+
+Aplicar sobre la V154. Descomprimir a la carpeta que CONTÉ SubterraMars/ i acceptar sobreescriure.
+
+Canvis: en acabar la retirada de roques quan l’astronauta està atrapat dins la galeria, se situa a una posició transitables de la sala connectada més propera i es restableixen els estats de navegació. F8 també pot portar-lo a una boca segura sense alterar recursos ni salut.
+
+No provat amb el motor Godot: validar a l’editor.

@@ -1,0 +1,6 @@
+FASE 14 — Barrancs especials dels estrats −19 i −20
+
+10 PNG RGBA per El Llindar (threshold/) i 10 per El Nucli (core/).
+Aquests variants parteixen de la mateixa geometria base, amb paletes cromàtiques adaptades als colors BIOME_ROCK de cadascuna de les zones especials.
+El dibuix fa servir els recursos específics quan _biome_at_depth retorna 19 o 20. No canvien col·lisions ni generació.
+Instal·lar sobre FASE 13. Sense validació d’execució Godot.

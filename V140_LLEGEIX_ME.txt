@@ -1,0 +1,4 @@
+V140: correcció de la màscara de boira de les sales.
+Correcció: el bucle no abandona la fila X quan troba el primer píxel visible.
+Instal·la sobre V139. Substitueix només cave_lighting.gd.
+No modifica la generació, el desament ni les galeries.

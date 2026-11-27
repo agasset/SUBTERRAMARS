@@ -1,0 +1,11 @@
+SUBTERRA: MARS V226 — visualitzacio immediata dels objectes al 80%.
+Aplicar sobre V225 (amb el cave_lighting.gd de la V220).
+Fitxers modificats: main.gd i cave_lighting.gd.
+
+Quan la sala arriba al 80%, es marca com a descoberta i es repinta de cop
+la mascara de boira sense la transicio visual de 2 segons.
+Objectes ambientals, roques, obstacles i reliquies de sales completes
+fan servir la mateixa condicio de visibilitat; no depenen de cel·les individuals.
+La deteccio d'especies que requereixen tecnologia continua protegida.
+No es generen nous objectes, ni es canvien la seva distribucio o col·lisions.
+No verificat en execucio de Godot.

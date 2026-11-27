@@ -1,0 +1,30 @@
+SUBTERRA: MARS — V114 (integracio inicial al joc normal)
+
+Instal·lacio: extreu aquest ZIP dins de Projectes, substituint els fitxers de
+SubterraMars/scripts/ del teu projecte. No es modifica la prova F2.
+
+Què canvia:
+- En crear una expedició NOVA del bioma oxidat, el generador principal
+  produeix un nivell de 20 coves amb els models de sala existents.
+- Despres de distribuir-les, converteix les galeries a traçats procedurals:
+  boques com a punts fixos, corbes i verificacio de distancies respecte
+  d'altres sales i galeries. Tambe s'aplica si el primer generador falla.
+- Dibuixa galeries per codi, sense utilitzar les antigues imatges PNG.
+- El format de corridors, navegacio, boira, desament i descobriment es
+  compatible amb el motor de la partida normal.
+
+LIMITACIONS D'AQUESTA PRIMERA INTEGRACIO:
+- El generador històric encara col·loca les sales utilitzant dades dels
+  prefabs antics; es reconstrueix proceduralment la GEOMETRIA de les galeries.
+- Als 30 models antics, la direccio visual de cada boca es dedueix
+  provisionalment del centre de la sala; falta calibrar cada PNG com a F2.
+- Si una nova corba no passa la validacio, es conserva la ruta anterior
+  com a reserva navegable (pero sense PNG).
+- No s'ha pogut executar Godot; la versio s'ha verificat per inspeccio
+  del codi i integritat del paquet ZIP. Es una versio experimental.
+- Cal crear una NOVA expedicio: les partides desades poden conservar les
+  galeries anteriors i no es migren.
+
+Fitxers modificats:
+- SubterraMars/scripts/world_generator.gd
+- SubterraMars/scripts/main.gd

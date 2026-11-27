@@ -1,0 +1,12 @@
+SUBTERRA: MARS V153 — PROGRÉS REAL VISIBLE
+============================================
+Requereix V152 prèviament instal·lada.
+Descomprimeix aquest ZIP a la carpeta PARE de SubterraMars i accepta sobreescriure.
+
+Canvis:
+- scripts/main.gd: reinici de run i canvi d'estrat esperen generació sense bloquejar els fotogrames.
+- scripts/generation_task.gd: generador al fil de treball i estat de progrés protegit per Mutex.
+- Barra i fases actualitzades en el fil principal des de progressos reals.
+
+No modificat: assets, sales, galeries, textures ni les llums V152.
+AVÍS: No s'ha pogut provar executant Godot en aquest entorn; comprova la consola de Godot per errors.

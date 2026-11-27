@@ -1,0 +1,22 @@
+SUBTERRA: MARS — FASE 49 (PROVA LIMITADA)
+
+EXTREU A: C:\projectes (NO dins de SubterraMars)
+Ruta final: C:\projectes\SubterraMars\scripts\main.gd
+
+IMPORTANT: Fes una còpia de seguretat de scripts/main.gd abans de substituir-lo.
+
+Aquesta fase NO integra 26 sprites HD, NO transforma totes les parets.
+Només mostra dues petites zones de relleu sobre la malla original de la SALA ACTUAL,
+una de curvatura baixa i una de curvatura alta si el contorn ho permet.
+No es projecten imatges grans ni es canvia la topologia. El canvi es limita a
+nivells 1–3. Les entrades de galeria continuen desactivades i es conserva
+la correcció de la boira de les fases anteriors.
+
+COMPROVACIÓ:
+- Inicia el projecte amb F5.
+- Busca «FASE 49 - PROVA 2 TRAMS» a l'HUD.
+- Examina la paret de la sala actual. La resta manté la geologia de F48.
+- Si la diferència sembla massa subtil, és perquè el prototip no substitueix la
+  textura base: valida només la geometria dels relleus.
+
+Aquest paquet no ha estat executat amb Godot en aquest entorn.

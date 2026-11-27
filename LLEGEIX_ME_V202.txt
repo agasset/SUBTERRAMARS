@@ -1,0 +1,1 @@
+V202: galeries amb una sola volta longitudinal de roca. Sense arcs repetits. Es respecten boira, avatars, col·lisions, geometria i indicadors de V201. Prova visual pendent de Godot.

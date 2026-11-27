@@ -1,0 +1,16 @@
+SUBTERRA: MARS — FASE 59 / PROVA LIMITADA
+
+1. Tanca Godot i fes copia de seguretat de scripts/main.gd.
+2. Descomprimeix a C:\projectes (el ZIP ja conte SubterraMars/).
+3. Obre el joc principal amb F5. F9 mostra/amaga la prova.
+
+Canvis:
+- Mantinguda primera paret recta HD R1, escala i perspectiva F56.
+- Segona peça corba suau C1, ancorada pel contorn en distancia acumulada.
+- Dibuix de les parets de prova ABANS de base, explorador i altres objectes.
+- Entrades decoratives desactivades. Boira de F45 conservada.
+- Nomes mostra bioma oxidat, sense modificar terreny ni col·lisions.
+
+IMPORTANT: C1 es el retall aprovat de baixa resolucio (~209x102), no una nova versio HD.
+Prova l'encaix/posicionament; la definicio de la corba no es encara definitiva.
+No s'ha pogut executar Godot aqui; aquesta prova pot requerir ajust.

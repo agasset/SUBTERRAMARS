@@ -1,0 +1,15 @@
+SUBTERRA: MARS — V223
+Aplicar SOBRE V222 (que es va aplicar sobre V220). No conté main.gd ni altres fitxers.
+
+Restaura la ruta de generació procedural directa de la V170 per a tots els biomes,
+incloent el primer. Elimina la crida al sistema incremental V122 de sales
+prefabricades i l'enllaç final a boques i sprites PNG.
+Recupera els contorns orgànics paramètrics, dimensions de la V170 i fins a
+6 connexions opcionals en lloc de les 2 de la branca prefabricada.
+Manté les funcions auxiliars més recents del generador, les comprovacions
+de no creuament i separació, i no modifica main.gd, llums, boira ni col·lisions
+visuals; les màscares es regeneren normalment amb el món nou.
+
+IMPORTANT: només afecta les NOVES expedicions / estrats generats; no converteix
+de manera segura partides ja desades. Cal provar la generació i les entrades
+dins de Godot (no disponible en aquest entorn).

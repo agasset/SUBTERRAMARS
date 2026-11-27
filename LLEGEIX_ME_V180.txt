@@ -1,0 +1,8 @@
+SUBTERRA: MARS V180 — Diagnòstic visible
+
+Instal·la sobre la V179. Descomprimeix a la carpeta que conte SubterraMars i sobreescriu scripts/main.gd.
+
+F3: el text V179 BOQUES apareix sobre la zona de joc, fora del panell lateral i de les estadistiques superiors.
+No altera la generació, el moviment ni els assets.
+
+És una correcció de visibilitat del diagnòstic, no de les boques.

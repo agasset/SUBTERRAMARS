@@ -1,0 +1,4 @@
+V195 — L'arc segueix el pla transversal de la galeria real.
+Conserva amplada, alçada, forma i centre de la V194.
+Només afecta la boca esquerra de prova.
+Apliqueu-la damunt la V194.

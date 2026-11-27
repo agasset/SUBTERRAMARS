@@ -1154,3 +1154,46 @@ Afegits POSA MARCADOR i TORNA AL MARCADOR a Navegació en mapa/isomètric. Desa 
 Retorn al mateix nivell per rutes conegudes amb comprovació de cada dos unitats: terreny revelat/transitable i punt dins sala coneguda o tram recorregut. Entre sales només connexions completades; entre estrats reutilitza el viatge pels accessos coneguts i reprèn el punt del marcador en arribar. Si no hi ha ruta descoberta, avisa i no mou la unitat. Arreglat també _is_known_room_route_point perquè reconegui galeries completades encara que no hi hagi rastres parcials al diccionari walked_gallery_spans, sense dependre de la vista isomètrica activa.
 
 Verificat navigation_marker_check.gd en OpenGL: botons en ambdues vistes, destí exacte i segments transitables, informació al desament, rebuig de retorn en retirar les connexions conegudes, retorn des de l’accés d’estrat 2 cap al marcador d’estrat 1, neteja en món nou. Món invariant durant ordres locals. Inspeccionada marcador_retorn.png amb sprite industrial i botons dins la barra. Última execució sense errors ni avisos; no s’ha fet partida manual ni un recorregut llarg complet entre diversos estrats.
+
+### Escala dels accessos i marcador; centrat de càmera — 21/11/2026
+
+Els cartells d’ascensor i descens redueixen la mida amb el zoom en mapa i isomètric; la vista allunyada usa etiquetes curtes. La bandera del marcador segueix l’escala del món, amb límits de llegibilitat; el text es redueix i s’oculta al zoom més llunyà. Afegit CENTRA MARCADOR a Navegació: manté el zoom, centra la càmera i no mou l’explorador ni revela dades. Si el marcador és en un altre estrat, avisa que cal tornar-hi.
+
+Verificat navigation_marker_check.gd en OpenGL amb sis captures (mapa/isomètric a zoom 0,35, 1,5 i 4,5): centrat exacte, posició de l’explorador i màscara revelada invariants. Continuen passant les comprovacions de retorn per ruta descoberta, persistència i neteja en món nou. Inspeccionades captures de zoom allunyat isomètric i mapa intermedi. Sense errors de script; dues instàncies ObjectDB pendents en sortir del visor. No s’ha fet una partida manual.
+
+Actualització: Navegació inclou TREU MARCADOR, esborra la dada persistent i desactiva tornar/centrar quan no n’hi ha. Mineria manté `tool.wav` mentre s’extreu; neteja de despreniment fa servir `rockfall.wav`. Afegits `footstep.wav`, ambient en bucle `cave_ambience.wav` i `water_ambience.wav`; l’aigua s’activa només en sales amb goteres i els sons ambientals s’aturen en sortir a la superfície. Verificat navigation_marker_check.gd amb esborrat/controls desactivats en mapa i isomètric, `game_audio.gd` i `main.gd` amb `--check-only`. No s’ha fet una audició manual ni una prova visual interactiva dels ambients.
+
+### Barra de navegació i etiqueta d’accés — 21/11/2026
+
+La barra s’ajusta a l’espai lliure entre panells i passa els botons secundaris del marcador a una segona fila si cal, per evitar solapament i retall. L’etiqueta d’ascensor/forat a isomètric se situa al costat de l’accés, escollint costat amb espai disponible, perquè no tapi el dibuix ni la zona clicable. navigation_marker_check.gd confirma límits horitzontals i alçada màxima de la barra. Captura OpenGL `reports/entrada_descens_pixel_art.png` revisada: etiqueta separada de l’accés, ascensor/forat i art de sala visibles. Ambients de gotera mantenen verificació `ambience_preview.gd`; no s’ha fet partida manual.
+
+Actualització: Controls del marcador abreujats a «Marca +», «Torna», «Centra» i «Treu» perquè la barra de navegació necessiti menys espai; els tooltips mantenen les instruccions completes.
+
+Actualització de controls: vista es pot arrossegar amb el botó esquerre o dret en mapa i isomètric; un clic dret sense arrossegar continua donant una ordre de moviment, i un clic esquerre continua interactuant amb objectes. «Enquadra mapa» resta disponible en isomètric amb l’etiqueta compacta «Enquadra». Controls de marcador abreujats i amb tooltips complets. Les fites de modificador del registre ara indiquen el modificador i l’equipament corresponent. Verificat `service_pan_check.gd`, `exit_marker_check.gd` (60 sortides i 60 rutes transitables, llavor 134027) i `navigation_marker_check.gd` en OpenGL. `seed_validation.gd` no ha estat una verificació vàlida: crida el mètode eliminat `_update_scan_availability` i intenta dibuixar fora del cicle `_draw`; cal actualitzar aquest banc abans de poder-la usar per reproduir una galeria concreta. No s’ha identificat la llavor de la captura.
+
+### Vestigis antics, modificadors i estrella de sala — 21/11/2026
+
+Els botons de modificador ara ressalten en ambre quan són comprables amb els recursos disponibles, i expliquen quan falta anar al taller o reunir recursos. La insígnia d’estrella de sala completa es dibuixa sobre la passada de profunditat dels objectes perquè no quedi tapada per les roques. Afegit el generador determinista `ancient_ruins_v1`: vestigis de pedra tallada i runes pixelades en poques sales, amb probabilitat i límit creixents segons la profunditat; la paleta segueix el bioma. La posició es desa dins el món i la decoració no altera la màscara transitable. Les sales descobertes mostren el nom del vestigi al panell i el mapa en marca la ubicació. L’arrossegament esquerre sobre espai buit continua desplaçant el mapa i la vista isomètrica; el clic sense arrossegar manté les interaccions.
+
+Verificat amb Godot 4.7.2: `main.gd` i `ancient_ruins.gd` passen `--check-only`; arrencada headless del projecte finalitza amb codi 0 i sense errors visibles. `service_pan_check.gd` acaba amb codi 0, però aquesta execució no ha imprès el seu missatge de resum. No s’ha fet una comprovació visual interactiva de l’art nou ni de la jerarquia dels modificadors.
+
+### Casc, dipòsit i subministraments — 21/11/2026
+
+El casc d’exploració i el dipòsit d’oxigen apareixen com a equipament amb nivells i millores dins «Millores d’equipament». El casc millora la durada de la bateria i l’abast de la llum; el dipòsit augmenta la capacitat i es pot reomplir des de la seva targeta. Bateria del casc i reserva portàtil d’oxigen són subministraments comprables separats. Inventari reordena i descriu nivells, càrregues i recanvis d’acord amb aquesta separació.
+
+Verificat amb Godot 4.7.2: `main.gd --check-only` i arrencada headless del projecte acaben amb codi 0, sense errors visibles. No s’ha fet una inspecció visual interactiva del taller.
+
+### Resistència de l’equip i requisits de bioma — 21/11/2026
+
+Cada nivell d’eina de mineria, botes, escàner biològic i vestit redueix el desgast acumulat; les targetes del taller mostren el percentatge de desgast que s’estalvia. El casc amplia bateria/abast i el dipòsit la reserva d’oxigen; les millores del projector augmenten la capacitat d’energia i les de l’escut la càrrega màxima. La projecció entre estrats calcula també el desgast amb la durabilitat millorada.
+
+En intentar un trajecte que travessa una frontera de bioma es comprova el requisit abans d’iniciar el viatge. Si falta, el pas queda aturat i apareix un diàleg amb l’equip/modificador necessari i on preparar-lo; això també s’aplica a viatges de diversos estrats i a l’accés directe a la baixada. No es consumeix escala ni es canvia de nivell.
+
+Verificat `main.gd --check-only`, `expedition_defence.gd --check-only`, importació headless de l’editor i `combat_modifiers_check.gd` amb Godot 4.7.2. El control de defensa acaba amb codi 0; Godot informa de sis instàncies ObjectDB i dos recursos encara vius al tancament. `campaign_rules_check.gd` va continuar executant-se sense acabar ni donar sortida durant més de dos minuts i es va interrompre; no es compta com a prova superada. No s’ha fet una prova visual interactiva ni una partida manual.
+
+## 2026-11-23 — Fase 1 de recerca roguelite permanent (pendent de prova Godot)
+- Afegida una pestanya Investigació a l'inventari amb inversions parcials (+1 / fins a +5 punts) per tecnologies dels nivells 2–20 de deu equips.
+- L'avanç de recerca es desa al perfil i es manté entre expedicions; la despesa de punts és pròpia de la run, i l'equip fabricat es reinicia en morir.
+- El taller exigeix haver investigat el nivell abans de fabricar-lo; fabricar-lo ja no gasta punts de recerca, però sí materials.
+- Compatibilitat amb perfils anteriors sense nous camps i reconeixement dels nivells equipats d'una partida antiga.
+- Pendent: executar prova Godot 4.7, verificar interfície/desament en run real, integrar polsos i escut, equilibrar costos i dissenyar recompenses de profunditat complementàries.

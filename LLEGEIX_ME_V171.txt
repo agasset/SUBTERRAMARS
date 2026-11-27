@@ -1,0 +1,9 @@
+SUBTERRA: MARS V171 - INCLINACIO UNIFICADA
+
+Base: V170 procedural directe.
+Mateixa projeccio de terra en totes les sales i galeries: Y * 0.57.
+Mapa general, clics i centrat de camera adapten la projeccio.
+No es canvien les dades del mapa, boques, moviment, objectes ni col.lisions.
+Instal.lacio: descomprimir al directori pare de SubterraMars i sobreescriure.
+Per tornar enrere: utilitzar ZIP V171_TORNAR_A_V170.
+No validat executant Godot.

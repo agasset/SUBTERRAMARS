@@ -1,0 +1,24 @@
+SUBTERRA: MARS - FASE 22 - Revisió escalat d'assets (23/11/2026)
+
+Instal·lació: sobre les fases 20 i 21, extreure el ZIP a C:\projectes.
+Només substitueix scripts/main.gd i scripts/cave_ambience.gd.
+
+Ajustos visuals (sense tocar textures, desaments, col·lisions ni IA):
+- Formacions ambientals: sense +9% per índex de variant (fins +81%); ample base
+  gemes 20->17, estalagmites 31->23, forats 29->23 unitats de món.
+- Roques: amplada de dibuix 2.0->1.75 vegades el radi de representació,
+  sense variar la col·lisió.
+- Jaciments minables: ample 29->26, tant en pantalla com a zona clicable
+  (el mateix Rect2 continua alimentant draw i hit_test).
+- Vetes decoratives: ample 29->25, sense canviar la generació.
+- Barrancs: eliminen el +18% artificial d'expansió del rectangle sprite;
+  encaixen a l'amplada del polígon físic i arrodoneixen el punt d'origen.
+- Es conserva aspect ratio de cada imatge i el zoom del món.
+- El CanvasItem principal ja usa TEXTURE_FILTER_NEAREST; es manté, en lloc
+  d'alterar el filtratge de totes les interfícies del projecte.
+
+NOTA: No s'ha pogut executar Godot en aquest entorn. Verifiqueu visualment
+la proporció amb l'explorador al mateix zoom, la silueta/col·lisió dels barrancs,
+la superfície clicable dels jaciments i els 8 entorns. Les variants de mida
+aparent diferent per composició interna del PNG poden requerir una calibració
+addicional per tipus d'art; la correcció no reprocessa ni redueix píxels PNG.

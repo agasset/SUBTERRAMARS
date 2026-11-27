@@ -1,0 +1,19 @@
+SUBTERRA: MARS — V142 · Barra de progrés de generació de partida / reinici
+
+Instal·lació: descomprimeix el ZIP dins de Projectes, sobre V141.
+Fitxers modificats:
+- SubterraMars/scripts/main.gd
+- SubterraMars/scripts/world_generator.gd
+
+Funcions:
+- Indicador visible per començar una partida nova o reiniciar la run.
+- Percentatge, intent (1/8..8/8), nombre de galeries obligatòries i alternatives,
+  validació del terreny, temps transcorregut i fase de desament.
+- La partida anterior es conserva si el generador retorna error.
+
+Limitació: generació síncrona. La barra es refresca en tornar de cadascuna de les
+fases i entre intents mitjançant RenderingServer.force_draw(); el càlcul d'una
+sola galeria pot bloquejar temporalment la interfície. Les proporcions són un
+indicador de les fases de treball, no una predicció exacta del temps pendent.
+
+No s'ha executat Godot aquí; necessària prova d'inici i reinici real.

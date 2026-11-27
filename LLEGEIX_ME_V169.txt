@@ -1,0 +1,18 @@
+SUBTERRA: MARS — V169 EXPERIMENTAL (sales procedurals)
+
+Base: V168 experimental. No sobreescriu cap asset ni cap desament.
+Aquest ZIP només substitueix SubterraMars/scripts/main.gd.
+
+Canvis:
+- Només al bioma oxidat, substitueix el PNG complet de les sales per terra
+  procedural basat en la màscara existent i parets geomètriques que respecten les boques.
+- Manté els objectes, flora, fauna, minerals, astronauta, llums, galeries,
+  interaccions, boira, llavor i generació de la V168.
+- No canvia els fitxers de world_generator.gd ni gallery_geometry.gd.
+- Les altres zones continuen amb el renderitzat que tenien.
+
+Instal·lació: descomprimeix a la carpeta pare de SubterraMars i sobreescriu main.gd.
+Prova recomanada: començar una RUN NOVA amb una còpia dels desaments.
+Retorn: aplica el ZIP SubterraMars_V169_TORNAR_A_V168.zip a la mateixa carpeta.
+
+NOTA: canvi visual experimental. No s'ha pogut executar Godot en aquest entorn.

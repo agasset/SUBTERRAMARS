@@ -1,0 +1,1298 @@
+{
+  "version": "V49",
+  "warning": "Els centres de boca i les direccions dels 30 sprites son estimacions inicials que requereixen calibratge manual",
+  "rooms": [
+    {
+      "id": 1,
+      "image": "res://assets/rooms/oxidized_v40/room_01.png",
+      "image_size": [
+        1254,
+        1254
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.7,
+            0.26
+          ],
+          "outward_direction_uv": [
+            0.6402,
+            -0.7682
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 1,
+          "center_uv": [
+            0.91,
+            0.51
+          ],
+          "outward_direction_uv": [
+            0.9997,
+            0.0244
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 2,
+          "center_uv": [
+            0.13,
+            0.77
+          ],
+          "outward_direction_uv": [
+            -0.8078,
+            0.5895
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "image": "res://assets/rooms/oxidized_v40/room_02.png",
+      "image_size": [
+        1254,
+        1254
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.66,
+            0.22
+          ],
+          "outward_direction_uv": [
+            0.4961,
+            -0.8682
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 1,
+          "center_uv": [
+            0.13,
+            0.75
+          ],
+          "outward_direction_uv": [
+            -0.8286,
+            0.5599
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 2,
+          "center_uv": [
+            0.89,
+            0.75
+          ],
+          "outward_direction_uv": [
+            0.8419,
+            0.5397
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "image": "res://assets/rooms/oxidized_v40/room_03.png",
+      "image_size": [
+        1254,
+        1254
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.15,
+            0.6
+          ],
+          "outward_direction_uv": [
+            -0.9615,
+            0.2747
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 1,
+          "center_uv": [
+            0.78,
+            0.77
+          ],
+          "outward_direction_uv": [
+            0.7198,
+            0.6941
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 2,
+          "center_uv": [
+            0.83,
+            0.55
+          ],
+          "outward_direction_uv": [
+            0.9887,
+            0.1498
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "image": "res://assets/rooms/oxidized_v40/room_04.png",
+      "image_size": [
+        1254,
+        1133
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.06,
+            0.49
+          ],
+          "outward_direction_uv": [
+            -0.9997,
+            -0.0227
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 1,
+          "center_uv": [
+            0.94,
+            0.48
+          ],
+          "outward_direction_uv": [
+            0.999,
+            -0.0454
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "image": "res://assets/rooms/oxidized_v40/room_05.png",
+      "image_size": [
+        1209,
+        1254
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.53,
+            0.17
+          ],
+          "outward_direction_uv": [
+            0.0905,
+            -0.9959
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 1,
+          "center_uv": [
+            0.52,
+            0.91
+          ],
+          "outward_direction_uv": [
+            0.0487,
+            0.9988
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "image": "res://assets/rooms/oxidized_v40/room_06.png",
+      "image_size": [
+        1254,
+        1243
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.5,
+            0.2
+          ],
+          "outward_direction_uv": [
+            0.0,
+            -1.0
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 1,
+          "center_uv": [
+            0.07,
+            0.53
+          ],
+          "outward_direction_uv": [
+            -0.9976,
+            0.0696
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 2,
+          "center_uv": [
+            0.94,
+            0.5
+          ],
+          "outward_direction_uv": [
+            1.0,
+            0.0
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 3,
+          "center_uv": [
+            0.5,
+            0.88
+          ],
+          "outward_direction_uv": [
+            0.0,
+            1.0
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "image": "res://assets/rooms/oxidized_v40/room_07.png",
+      "image_size": [
+        1254,
+        1210
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.22,
+            0.25
+          ],
+          "outward_direction_uv": [
+            -0.7459,
+            -0.666
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 1,
+          "center_uv": [
+            0.87,
+            0.53
+          ],
+          "outward_direction_uv": [
+            0.9967,
+            0.0808
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 2,
+          "center_uv": [
+            0.5,
+            0.91
+          ],
+          "outward_direction_uv": [
+            0.0,
+            1.0
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "image": "res://assets/rooms/oxidized_v40/room_08.png",
+      "image_size": [
+        1254,
+        1215
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.46,
+            0.24
+          ],
+          "outward_direction_uv": [
+            -0.1521,
+            -0.9884
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 1,
+          "center_uv": [
+            0.09,
+            0.48
+          ],
+          "outward_direction_uv": [
+            -0.9988,
+            -0.0487
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 2,
+          "center_uv": [
+            0.87,
+            0.52
+          ],
+          "outward_direction_uv": [
+            0.9985,
+            0.054
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 3,
+          "center_uv": [
+            0.5,
+            0.91
+          ],
+          "outward_direction_uv": [
+            0.0,
+            1.0
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "image": "res://assets/rooms/oxidized_v40/room_09.png",
+      "image_size": [
+        1254,
+        1233
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.13,
+            0.55
+          ],
+          "outward_direction_uv": [
+            -0.991,
+            0.1339
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 1,
+          "center_uv": [
+            0.53,
+            0.22
+          ],
+          "outward_direction_uv": [
+            0.1065,
+            -0.9943
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 2,
+          "center_uv": [
+            0.88,
+            0.81
+          ],
+          "outward_direction_uv": [
+            0.7749,
+            0.6321
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "image": "res://assets/rooms/oxidized_v40/room_10.png",
+      "image_size": [
+        1254,
+        1242
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.48,
+            0.23
+          ],
+          "outward_direction_uv": [
+            -0.0739,
+            -0.9973
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 1,
+          "center_uv": [
+            0.13,
+            0.52
+          ],
+          "outward_direction_uv": [
+            -0.9985,
+            0.054
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 2,
+          "center_uv": [
+            0.86,
+            0.53
+          ],
+          "outward_direction_uv": [
+            0.9965,
+            0.083
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 3,
+          "center_uv": [
+            0.4,
+            0.92
+          ],
+          "outward_direction_uv": [
+            -0.2316,
+            0.9728
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "image": "res://assets/rooms/oxidized_v40/room_11.png",
+      "image_size": [
+        1749,
+        887
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.05,
+            0.47
+          ],
+          "outward_direction_uv": [
+            -0.9978,
+            -0.0665
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 1,
+          "center_uv": [
+            0.57,
+            0.13
+          ],
+          "outward_direction_uv": [
+            0.1859,
+            -0.9826
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 2,
+          "center_uv": [
+            0.97,
+            0.43
+          ],
+          "outward_direction_uv": [
+            0.9891,
+            -0.1473
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 3,
+          "center_uv": [
+            0.26,
+            0.9
+          ],
+          "outward_direction_uv": [
+            -0.5145,
+            0.8575
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 4,
+          "center_uv": [
+            0.54,
+            0.94
+          ],
+          "outward_direction_uv": [
+            0.0905,
+            0.9959
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "image": "res://assets/rooms/oxidized_v40/room_12.png",
+      "image_size": [
+        2171,
+        724
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.06,
+            0.5
+          ],
+          "outward_direction_uv": [
+            -1.0,
+            0.0
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 1,
+          "center_uv": [
+            0.95,
+            0.5
+          ],
+          "outward_direction_uv": [
+            1.0,
+            0.0
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "image": "res://assets/rooms/oxidized_v40/room_13.png",
+      "image_size": [
+        1536,
+        1024
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.5,
+            0.12
+          ],
+          "outward_direction_uv": [
+            0.0,
+            -1.0
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 1,
+          "center_uv": [
+            0.04,
+            0.5
+          ],
+          "outward_direction_uv": [
+            -1.0,
+            0.0
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 2,
+          "center_uv": [
+            0.94,
+            0.5
+          ],
+          "outward_direction_uv": [
+            1.0,
+            0.0
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 3,
+          "center_uv": [
+            0.52,
+            0.91
+          ],
+          "outward_direction_uv": [
+            0.0487,
+            0.9988
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "image": "res://assets/rooms/oxidized_v40/room_14.png",
+      "image_size": [
+        1536,
+        1024
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.5,
+            0.09
+          ],
+          "outward_direction_uv": [
+            0.0,
+            -1.0
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 1,
+          "center_uv": [
+            0.3,
+            0.89
+          ],
+          "outward_direction_uv": [
+            -0.4563,
+            0.8898
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 2,
+          "center_uv": [
+            0.67,
+            0.9
+          ],
+          "outward_direction_uv": [
+            0.3911,
+            0.9203
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "image": "res://assets/rooms/oxidized_v40/room_15.png",
+      "image_size": [
+        1347,
+        1168
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.5,
+            0.1
+          ],
+          "outward_direction_uv": [
+            0.0,
+            -1.0
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 1,
+          "center_uv": [
+            0.05,
+            0.48
+          ],
+          "outward_direction_uv": [
+            -0.999,
+            -0.0444
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 2,
+          "center_uv": [
+            0.95,
+            0.48
+          ],
+          "outward_direction_uv": [
+            0.999,
+            -0.0444
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 3,
+          "center_uv": [
+            0.27,
+            0.91
+          ],
+          "outward_direction_uv": [
+            -0.4893,
+            0.8721
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 4,
+          "center_uv": [
+            0.76,
+            0.91
+          ],
+          "outward_direction_uv": [
+            0.5355,
+            0.8445
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "image": "res://assets/rooms/oxidized_v40/room_16.png",
+      "image_size": [
+        1312,
+        1199
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.5,
+            0.08
+          ],
+          "outward_direction_uv": [
+            0.0,
+            -1.0
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 1,
+          "center_uv": [
+            0.03,
+            0.5
+          ],
+          "outward_direction_uv": [
+            -1.0,
+            0.0
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 2,
+          "center_uv": [
+            0.94,
+            0.42
+          ],
+          "outward_direction_uv": [
+            0.9839,
+            -0.1789
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 3,
+          "center_uv": [
+            0.5,
+            0.91
+          ],
+          "outward_direction_uv": [
+            0.0,
+            1.0
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "image": "res://assets/rooms/oxidized_v40/room_17.png",
+      "image_size": [
+        1642,
+        906
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.06,
+            0.51
+          ],
+          "outward_direction_uv": [
+            -0.9997,
+            0.0227
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 1,
+          "center_uv": [
+            0.51,
+            0.1
+          ],
+          "outward_direction_uv": [
+            0.025,
+            -0.9997
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 2,
+          "center_uv": [
+            0.94,
+            0.51
+          ],
+          "outward_direction_uv": [
+            0.9997,
+            0.0227
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 3,
+          "center_uv": [
+            0.5,
+            0.91
+          ],
+          "outward_direction_uv": [
+            0.0,
+            1.0
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "image": "res://assets/rooms/oxidized_v40/room_18.png",
+      "image_size": [
+        1472,
+        983
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.94,
+            0.5
+          ],
+          "outward_direction_uv": [
+            1.0,
+            0.0
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "image": "res://assets/rooms/oxidized_v40/room_19.png",
+      "image_size": [
+        1522,
+        1024
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.82,
+            0.54
+          ],
+          "outward_direction_uv": [
+            0.9923,
+            0.124
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "image": "res://assets/rooms/oxidized_v40/room_20.png",
+      "image_size": [
+        1518,
+        1024
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.5,
+            0.08
+          ],
+          "outward_direction_uv": [
+            0.0,
+            -1.0
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 1,
+          "center_uv": [
+            0.09,
+            0.51
+          ],
+          "outward_direction_uv": [
+            -0.9997,
+            0.0244
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 2,
+          "center_uv": [
+            0.92,
+            0.51
+          ],
+          "outward_direction_uv": [
+            0.9997,
+            0.0238
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        },
+        {
+          "id": 3,
+          "center_uv": [
+            0.51,
+            0.92
+          ],
+          "outward_direction_uv": [
+            0.0238,
+            0.9997
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "image": "res://assets/rooms/oxidized_v40/room_21.png",
+      "image_size": [
+        252,
+        239
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.85,
+            0.51
+          ],
+          "outward_direction_uv": [
+            0.9996,
+            0.0286
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "image": "res://assets/rooms/oxidized_v40/room_22.png",
+      "image_size": [
+        415,
+        269
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.92,
+            0.54
+          ],
+          "outward_direction_uv": [
+            0.9955,
+            0.0948
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "image": "res://assets/rooms/oxidized_v40/room_23.png",
+      "image_size": [
+        256,
+        335
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.53,
+            0.89
+          ],
+          "outward_direction_uv": [
+            0.0767,
+            0.9971
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "image": "res://assets/rooms/oxidized_v40/room_24.png",
+      "image_size": [
+        490,
+        175
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.89,
+            0.53
+          ],
+          "outward_direction_uv": [
+            0.9971,
+            0.0767
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "image": "res://assets/rooms/oxidized_v40/room_25.png",
+      "image_size": [
+        382,
+        275
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.52,
+            0.21
+          ],
+          "outward_direction_uv": [
+            0.0688,
+            -0.9976
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "image": "res://assets/rooms/oxidized_v40/room_26.png",
+      "image_size": [
+        428,
+        266
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.88,
+            0.73
+          ],
+          "outward_direction_uv": [
+            0.8555,
+            0.5178
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "image": "res://assets/rooms/oxidized_v40/room_27.png",
+      "image_size": [
+        487,
+        243
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.91,
+            0.55
+          ],
+          "outward_direction_uv": [
+            0.9926,
+            0.1211
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "image": "res://assets/rooms/oxidized_v40/room_28.png",
+      "image_size": [
+        332,
+        381
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.52,
+            0.21
+          ],
+          "outward_direction_uv": [
+            0.0688,
+            -0.9976
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "image": "res://assets/rooms/oxidized_v40/room_29.png",
+      "image_size": [
+        427,
+        334
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.18,
+            0.75
+          ],
+          "outward_direction_uv": [
+            -0.788,
+            0.6156
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "image": "res://assets/rooms/oxidized_v40/room_30.png",
+      "image_size": [
+        494,
+        418
+      ],
+      "floor_geometry_resource": "res://assets/rooms/oxidized_v40/room_geometry_v48.json",
+      "sockets": [
+        {
+          "id": 0,
+          "center_uv": [
+            0.9,
+            0.55
+          ],
+          "outward_direction_uv": [
+            0.9923,
+            0.124
+          ],
+          "width_uv": 0.065,
+          "calibrated": false
+        }
+      ]
+    }
+  ]
+}

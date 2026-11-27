@@ -1,0 +1,1 @@
+Desactiva el dibuix antic dels poligons, contorns i bandes de barrancs a la vista de cova. El mapa schematic i la geometria procedural es conserven. Requereix FASE14 instal·lada. Pendent de provar a Godot; altres objectes independents que passin pel barranc poden continuar sent visibles.

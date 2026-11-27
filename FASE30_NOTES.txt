@@ -1,0 +1,8 @@
+SUBTERRA: MARS - FASE 30 (LOT DE ROQUES OXIDADES)
+Actualització incremental sobre fase 29 (scripts) i fase 27 (assets restants).
+5 noves roques HD en PNG RGBA amb marges transparents.
+Codi de roques del bioma oxidat (nivells 1-3): utilitza 5 variants; altres biomes continuen fent servir els assets existents.
+No modifica col·lisions, desaments, gemes, jaciments, mineria ni camins.
+No s'ha executat Godot: verificar la mida i el peu de cada sprite al joc.
+Per instal·lar, fer còpia de seguretat i extreure a C:\projectes.
+Aquesta fase NO és encara la renovació completa de les roques dels 8 biomes.

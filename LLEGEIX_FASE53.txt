@@ -1,0 +1,9 @@
+SUBTERRA: MARS - FASE 53 - 4 MODULS SOBRE UNA PARET
+
+Instal·lació: amb Godot tancat, descomprimeix aquest ZIP directament a C:\projectes i accepta substituir. Fes copia de seguretat de scripts/main.gd abans.
+
+Aquesta fase NOMES dibuixa quatre modules de roca en un tram posterior de la sala activa del bioma oxidat (nivells 1-3). Manté la malla original i la boira corregida, amb les entrades decoratives desactivades. F9 activa/desactiva la comparació. No substitueix totes les parets.
+
+La textura es repeteix en peces horitzontals de 6 unitats de món i franges verticals del mateix mòdul aproximat; els fragments sobrants es retallen. No hi ha estirament de la textura per omplir tota la cara.
+
+Limitacions: no hi ha volum 3D afegit; només és una prova de material sobre geometria existent. Pot haver-hi juntes visibles i textures distorsionades localment als canvis forts de direcció. Cal validar el resultat executant F5.

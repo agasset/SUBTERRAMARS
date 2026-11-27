@@ -1,0 +1,16 @@
+SUBTERRA: MARS - V115 (joc normal sense modificar la generacio de nivell)
+
+- Conserva la generacio, distribucio, ubicacio de sales, connexions i
+  navegacio de world_generator (sense la conversio V114).
+- Galeries visuals procedurals amb vores rodones, sense PNG de galeria.
+- No modifica la xarxa ni la mascara transitable del nivell.
+- Click mes accessible sobre les boques en el mode d'investigacio.
+- Transicio visual: astronauta ocult dins del tunel i esvaiment gradual a les boques.
+- Boira, llanterna i descoberta 90%% mantenen les rutines del joc normal.
+- La prova F2 queda intacta.
+
+PENDENT: migracio completa dels ancoratges visuals de cada model de sala
+(les posicions dels sockets antics no estan calibrades individualment).
+No verificat executant Godot.
+
+Instal-lacio: extreu el zip sobre la carpeta Projectes; arrel SubterraMars/.

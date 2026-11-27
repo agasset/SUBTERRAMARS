@@ -1,0 +1,17 @@
+SUBTERRA: MARS V165 - Connexions entre sales
+
+Instal.lacio: descomprimeix sobre la carpeta que CONTÉ SubterraMars i substitueix els fitxers.
+Base requerida: V164 (inclou la corba simple a gallery_geometry.gd).
+
+Fitxer substituit: SubterraMars/scripts/world_generator.gd
+
+Canvis:
+- Primer bioma: manté 19 connexions troncals; intenta fins a 6 circuits addicionals entre sales properes amb boques lliures i ben encarades.
+- Reprova totes les combinacions de boques de cada parella i pot examinar fins a 60 parelles per evitar tancar boques connectables prematurament.
+- Altres biomes: passa de 2 a fins a 6 circuits addicionals validats.
+- Totes les connexions continuen sotmeses als comprovadors de geometria i separació existents; NO es força cap ruta si falla.
+- Es mantenen els segells de boques sense ruta i les galeries independents.
+
+Nota: el nombre exacte de circuits no esta garantit si el mapa no disposa de rutes segures; el minim de 19 connexions del primer bioma continua sent obligatori. Les partides desades no canvien les rutes fins que es genera un mapa nou.
+
+Validacio: ZIP i inspeccio de codi; no provat a l'editor de Godot.

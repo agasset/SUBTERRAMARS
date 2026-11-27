@@ -1,0 +1,16 @@
+SUBTERRA: MARS V158 - NOMES CANVIS (sobre V157)
+
+Instal·lacio:
+1. Desa una copia de seguretat del projecte i de les partides a user://partides.
+2. Descomprimeix aquest ZIP a la carpeta que CONTE SubterraMars.
+3. Accepta la substitucio de SubterraMars/scripts/main.gd.
+
+Correccions:
+- En obrir el joc, cerca i recupera primer el desament valid de l'ultim perfil actiu (o local).
+- No torna a generar el nivell si la partida ja esta desada.
+- Nou mon nomes quan no hi ha cap partida guardada.
+- Evita sobreescriure en arrencar una partida existent pero no recuperable; informa de l'error.
+- Nou estrat encara es genera quan no estava visitat, i els estrats existents es recuperen.
+- Manté les noves llums encastades de la V157.
+
+Validacio: comparacio estatica del codi i comprovacio del ZIP; pendent de provar en Godot.

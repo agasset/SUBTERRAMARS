@@ -1,0 +1,11 @@
+FASE 25 — JACIMENTS I VETES
+
+Base: main.gd de la fase 24 (evita regressió de la fase 23).
+
+- 30 PNG nous de ferro, quars i magnetita amb roques irregulars i transparència.
+- Els jaciments minables fan una brillantor polsant sobre els cristalls; els bloquejats per modificador o eina avariada mostren un punt ambre. Els extrets no es dibuixen.
+- El clic utilitza l’alpha del mateix sprite i conserva l'extracció i els recursos originals.
+- 80 PNG de vetes amb vores d'alpha més netes i mida lleugerament reduïda.
+- No es canvien la generació, les col·lisions, les investigacions ni els desaments.
+
+Cal validar en Godot: aspecte, clic, bloqueig, extracció, FPS i errors del depurador.

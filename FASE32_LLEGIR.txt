@@ -1,0 +1,18 @@
+SUBTERRA: MARS — FASE 32, CORRECCIO SEGURA DE QUADRATS BLANCS
+
+ARREL: SubterraMars/; instal·lacio sobre fase 31 a C:\projectes.
+Tancar Godot abans, fer copia de seguretat, extreure el ZIP i reobrir Godot per reimportar.
+
+Inclou scripts/main.gd de fase 31 amb un carregador de textures verificat i
+scripts/cave_ambience.gd de fase 29 amb la mateixa proteccio.
+
+S'han revisat les imatges originals: els nous PNG de fase 27-30 NO tenien fons blanc opac.
+Aquesta fase intenta protegir contra textures importades incorrectament i reinstal·la
+forats/estalagmites, cristalls/jaciments i roques fase 30 amb alpha verificat.
+
+El control evita dibuixar recursos amb 3 o 4 cantonades opaques, clares i grises.
+Si falla una textura, el depurador de Godot mostrara un avís FASE32.
+
+No es modifica cap collider ni la mineria. No s’ha provat en Godot.
+Si el problema segueix, cal un error del depurador i comprovacio de l'asset real
+que dibuixa aquell objecte.

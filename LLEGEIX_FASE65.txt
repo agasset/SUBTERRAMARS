@@ -1,0 +1,21 @@
+SUBTERRA: MARS — FASE 65
+
+Prova controlada de 2 peces ancorades al perímetre del TERRA.
+Es conserva la malla original com a guia i es dibuixen per sobre les peces HD.
+La resta del contorn conserva la paret original. F9 activa/desactiva la prova.
+
+INSTAL·LACIÓ:
+1. Tanca Godot i fes còpia de seguretat de scripts/main.gd.
+2. Descomprimeix aquest ZIP directament a C:\projectes.
+3. Obre el projecte principal C:\projectes\SubterraMars i prem F5.
+
+DIFERÈNCIA respecte fase 64:
+- Els contactes esquerre/dret de les bases s'obtenen del perímetre del terra
+  (cave.contour, amb les obertures de galeries retallades).
+- El codi comprova continuïtat i desviació local; no decideix la posició
+  només pel centre d'un segment o el centre de la peça precedent.
+- Només es fan invisibles els trams originals coberts per peces vàlides.
+- El sistema pot no dibuixar cap peça si no hi ha dos trams adequats.
+
+Prova pendent de validar visualment en Godot. No s'han tocat desaments,
+col·lisions, generació de galeries ni boira.

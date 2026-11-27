@@ -1,0 +1,16 @@
+SUBTERRA: MARS — FASE 56 — UNA PARET RECTa ALINEADA
+
+Extrau aquest ZIP directament a C:\projectes; la carpeta arrel ja es SubterraMars.
+Fes una copia de seguretat de SubterraMars/scripts/main.gd abans de substituir-lo.
+
+Prova: una sola paret isometrica HD R1, sense rotacio ni deformacio.
+Seleccionem un tram recte posterior de la sala amb inclinacio compatible
+amb el dibuix original; la base del sprite queda ancorada al terra.
+F9 activa o desactiva la mostra. Si cap tram de la sala es compatible,
+la mostra no es dibuixa (no gira ni deforma la imatge per forcar-la).
+
+No afecta col·lisions, geometria, connexions, boira, guardats ni altres biomes.
+Les entrades decoratives de galeria continuen desactivades.
+
+Aquesta es una prova de posicionament, NO la integracio de totes les parets.
+El codi i ZIP s'han verificat estaticament, pero no s'ha executat Godot.

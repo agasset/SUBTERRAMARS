@@ -55,6 +55,8 @@ func _run() -> void:
 			click.pressed=true
 			click.position=point
 			game._input(click)
+			click.pressed=false
+			game._input(click)
 			assert(game.moving and game.inspection_corridor_id==corridor.id)
 			clicked=true
 			break

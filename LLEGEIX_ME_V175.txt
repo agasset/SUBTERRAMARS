@@ -1,0 +1,14 @@
+SUBTERRA: MARS — V175 EXPERIMENTAL — Boques orientades per F3
+
+Base requerida: V174 instal·lada (que inclou l'asset cave_mouth_oxidized.png de V173).
+
+Canvi: la boca pixel art es dibuixa sobre el centre funcional del socket i gira
+segons el vector de construcció exterior de F3, després de la projecció 0,57.
+No s'ha modificat la generació, el moviment, les col·lisions ni la llavor.
+
+Per instal·lar: descomprimeix a la carpeta que CONTÉ SubterraMars/ i substitueix.
+Per tornar: aplica el ZIP de retorn V174, que restaura main.gd.
+
+VALIDACIÓ PENDENT: cal comprovar a Godot els angles i l'encaix visual de cada boca.
+La rotació de l'únic sprite original és una primera prova, no sis assets
+il·lustrats independents. Potser caldran variants dibuixades si l'aspecte es deforma.

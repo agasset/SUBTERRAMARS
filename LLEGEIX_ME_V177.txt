@@ -1,0 +1,11 @@
+SUBTERRA: MARS - V177 PROVA BOQUES VISIBLES
+
+Instal·lació: descomprimeix aquest ZIP a la carpeta que conté SubterraMars/ i sobreescriu.
+Base: V176 instal·lada.
+
+Canvi: dibuix de les boques PNG a la passada FINAL de la vista de sala, després del terreny i els objectes.
+No altera la seed, el generador, la col·lisió, la navegació ni els desaments.
+S'inclou el PNG per garantir-ne la presència.
+
+Verificació visual pendent a Godot: entra a una sala amb sortides descobertes i activa F3.
+Si no apareixen, comprova els avisos de Godot de textura i facilita la captura del depurador.

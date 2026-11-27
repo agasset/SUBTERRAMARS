@@ -1,0 +1,6 @@
+V218 - Optimitzacio del salt en revelar el 80% de la sala. Aplicar sobre V217.
+- No es torna a recórrer tota la graella del nivell després de _reveal_entire_room().
+- Els altres escaneigs limiten les comprovacions al rectangle de la sala.
+- Es mantenen les actualitzacions de sala, sortides, boira, navegacio i desament.
+- Continua la prova V217 sense parets de sala i nomes terra a les galeries.
+- No validat en Godot; comparar el moment del 80% i els FPS posteriors.

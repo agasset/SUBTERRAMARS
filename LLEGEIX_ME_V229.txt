@@ -1,0 +1,1 @@
+V229: restaura finish_room_reveal() eliminada per error al paquet V228. Manté els marges de boira de V228 i la revelació immediata de V226. Aplicar sobre V228.

@@ -1,0 +1,3 @@
+V192: Restaurem exactament l'arc de la V190.
+La V191 deformava i desplaçava l'arc amb una projecció lateral inadequada.
+No canvia cap galeria, col·lisió ni navegació.

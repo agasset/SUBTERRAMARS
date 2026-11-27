@@ -1,0 +1,1 @@
+SUBTERRA MARS V227: torna a activar les parets visuals de roca de les sales (V210), conservant la capa V172 desactivada. Manté el sistema procedural, arcs de boques, galeries només terra, llums, objectes i boira de V226. Canvi únicament a main.gd. Aplicar sobre V226.

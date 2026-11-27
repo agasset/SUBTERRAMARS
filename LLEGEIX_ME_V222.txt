@@ -1,0 +1,15 @@
+SUBTERRA MARS V222 — Sales amb proporcions mes equilibrades
+Base: V220. No aplicar el pegat experimental V221.
+
+El generador del primer bioma produeix contorns modulars mes rectangulars
+que els contorns organics anteriors. A igual radi ocupen mes superficie.
+Per a NOVES generacions reduim el radi nominal al 86% i mantenim la
+quantitzacio dels moduls de paret (8 unitats). Aquest ajust es fa ABANS
+de calcular boques, galeries, obstacles i mascara de col.lisions.
+La densitat i el nombre d'objectes es mantenen com a V220.
+
+IMPORTANT: cal generar una PARTIDA/ESTRAT NOU per veure el canvi.
+Les sales de partides desades conserven la geometria antiga per no
+trencar la connexio de les boques i galeries.
+No s'ha executat Godot. Es recomana comparar amb mateixa configuracio
+de zoom i un estrat nou; la seed no reproduira un mapa identic en reduir radi.

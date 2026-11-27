@@ -1,0 +1,370 @@
+{
+  "version": "V49",
+  "galleries": [
+    {
+      "id": 1,
+      "image": "res://assets/galleries/oxidized_v41/gallery_01.png",
+      "size": [
+        1536,
+        1024
+      ],
+      "entry_uv": [
+        0.05,
+        0.5
+      ],
+      "exit_uv": [
+        0.95,
+        0.5
+      ],
+      "centerline_uv": [
+        [
+          0.05,
+          0.5
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0.95,
+          0.5
+        ]
+      ],
+      "socket_calibration": "PROVISIONAL",
+      "source_is_sprite": true
+    },
+    {
+      "id": 2,
+      "image": "res://assets/galleries/oxidized_v41/gallery_02.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "entry_uv": [
+        0.14,
+        0.26
+      ],
+      "exit_uv": [
+        0.87,
+        0.72
+      ],
+      "centerline_uv": [
+        [
+          0.14,
+          0.26
+        ],
+        [
+          0.27,
+          0.4
+        ],
+        [
+          0.46,
+          0.6
+        ],
+        [
+          0.72,
+          0.7
+        ],
+        [
+          0.87,
+          0.72
+        ]
+      ],
+      "socket_calibration": "PROVISIONAL",
+      "source_is_sprite": true
+    },
+    {
+      "id": 3,
+      "image": "res://assets/galleries/oxidized_v41/gallery_03.png",
+      "size": [
+        1448,
+        1086
+      ],
+      "entry_uv": [
+        0.05,
+        0.85
+      ],
+      "exit_uv": [
+        0.91,
+        0.2
+      ],
+      "centerline_uv": [
+        [
+          0.05,
+          0.85
+        ],
+        [
+          0.29,
+          0.73
+        ],
+        [
+          0.47,
+          0.47
+        ],
+        [
+          0.66,
+          0.31
+        ],
+        [
+          0.91,
+          0.2
+        ]
+      ],
+      "socket_calibration": "PROVISIONAL",
+      "source_is_sprite": true
+    },
+    {
+      "id": 4,
+      "image": "res://assets/galleries/oxidized_v41/gallery_04.png",
+      "size": [
+        1672,
+        941
+      ],
+      "entry_uv": [
+        0.06,
+        0.53
+      ],
+      "exit_uv": [
+        0.95,
+        0.52
+      ],
+      "centerline_uv": [
+        [
+          0.06,
+          0.53
+        ],
+        [
+          0.49,
+          0.53
+        ],
+        [
+          0.95,
+          0.52
+        ]
+      ],
+      "socket_calibration": "PROVISIONAL",
+      "source_is_sprite": true
+    },
+    {
+      "id": 5,
+      "image": "res://assets/galleries/oxidized_v41/gallery_05.png",
+      "size": [
+        1916,
+        821
+      ],
+      "entry_uv": [
+        0.05,
+        0.52
+      ],
+      "exit_uv": [
+        0.95,
+        0.52
+      ],
+      "centerline_uv": [
+        [
+          0.05,
+          0.52
+        ],
+        [
+          0.5,
+          0.52
+        ],
+        [
+          0.95,
+          0.52
+        ]
+      ],
+      "socket_calibration": "PROVISIONAL",
+      "source_is_sprite": true
+    },
+    {
+      "id": 6,
+      "image": "res://assets/galleries/oxidized_v41/gallery_06.png",
+      "size": [
+        1916,
+        821
+      ],
+      "entry_uv": [
+        0.05,
+        0.52
+      ],
+      "exit_uv": [
+        0.95,
+        0.52
+      ],
+      "centerline_uv": [
+        [
+          0.05,
+          0.52
+        ],
+        [
+          0.5,
+          0.52
+        ],
+        [
+          0.95,
+          0.52
+        ]
+      ],
+      "socket_calibration": "PROVISIONAL",
+      "source_is_sprite": true
+    },
+    {
+      "id": 7,
+      "image": "res://assets/galleries/oxidized_v41/gallery_07.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "entry_uv": [
+        0.07,
+        0.4
+      ],
+      "exit_uv": [
+        0.67,
+        0.91
+      ],
+      "centerline_uv": [
+        [
+          0.07,
+          0.4
+        ],
+        [
+          0.32,
+          0.4
+        ],
+        [
+          0.53,
+          0.55
+        ],
+        [
+          0.61,
+          0.79
+        ],
+        [
+          0.67,
+          0.91
+        ]
+      ],
+      "socket_calibration": "PROVISIONAL",
+      "source_is_sprite": true
+    },
+    {
+      "id": 8,
+      "image": "res://assets/galleries/oxidized_v41/gallery_08.png",
+      "size": [
+        1448,
+        1086
+      ],
+      "entry_uv": [
+        0.06,
+        0.85
+      ],
+      "exit_uv": [
+        0.9,
+        0.18
+      ],
+      "centerline_uv": [
+        [
+          0.06,
+          0.85
+        ],
+        [
+          0.3,
+          0.7
+        ],
+        [
+          0.5,
+          0.56
+        ],
+        [
+          0.68,
+          0.31
+        ],
+        [
+          0.9,
+          0.18
+        ]
+      ],
+      "socket_calibration": "PROVISIONAL",
+      "source_is_sprite": true
+    },
+    {
+      "id": 9,
+      "image": "res://assets/galleries/oxidized_v41/gallery_09.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "entry_uv": [
+        0.48,
+        0.9
+      ],
+      "exit_uv": [
+        0.93,
+        0.2
+      ],
+      "centerline_uv": [
+        [
+          0.48,
+          0.9
+        ],
+        [
+          0.49,
+          0.69
+        ],
+        [
+          0.62,
+          0.49
+        ],
+        [
+          0.93,
+          0.2
+        ]
+      ],
+      "socket_calibration": "PROVISIONAL",
+      "source_is_sprite": true
+    },
+    {
+      "id": 10,
+      "image": "res://assets/galleries/oxidized_v41/gallery_10.png",
+      "size": [
+        1448,
+        1086
+      ],
+      "entry_uv": [
+        0.15,
+        0.81
+      ],
+      "exit_uv": [
+        0.88,
+        0.52
+      ],
+      "centerline_uv": [
+        [
+          0.15,
+          0.81
+        ],
+        [
+          0.35,
+          0.58
+        ],
+        [
+          0.56,
+          0.43
+        ],
+        [
+          0.76,
+          0.46
+        ],
+        [
+          0.88,
+          0.52
+        ]
+      ],
+      "socket_calibration": "PROVISIONAL",
+      "source_is_sprite": true
+    }
+  ],
+  "note": "Calibratge inicial visual aproximat; revisar els centres reals de les 10 boques i els poligons caminables amb Godot."
+}

@@ -1,0 +1,10 @@
+SUBTERRA: MARS — V144
+
+- Model de 4 boques: vector de la boca inferior-esquerra corregit (interior avall-dreta / galeria amunt-esquerra), compartit amb altres sales equivalents.
+- Terra de galeries: en lloc del color marró antic, textura real extreta per codi del terra de room_06.png, repetida seguint la geometria.
+- Llums encastats: es dibuixen als trams de galeria descoberts, encara que no s'hagi completat tota la galeria. La boira no ha de revelar res per avançat.
+- Biomes futurs: textura de galeria amb selector de material dependent del bioma.
+
+Nota: la boca posterior de 4 boques pot continuar segellada en nivells amb galeries opcionals no generades; aquest pedaç no obliga a construir les 28 connexions, perquè això tornaria a bloquejar la generació.
+
+Instal·lacio: extreure a Projectes sobre V143. Partida nova per regenerar orientacions.

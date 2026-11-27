@@ -1,0 +1,20 @@
+SUBTERRA: MARS — FASE 54 — UNA SOLA SECCIO DE MALLA (4 MODULS)
+
+INSTAL·LACIO
+1. Amb Godot tancat, fes copia de seguretat de scripts/main.gd.
+2. Descomprimeix aquest ZIP DIRECTAMENT A C:\projectes. Porta SubterraMars/ com arrel.
+3. Accepta substituir els fitxers; executa el projecte principal amb F5.
+4. Ves a una sala del bioma oxidat, nivells 1-3. Prem F9 per comparar.
+
+AQUESTA PROVA
+- S'activa només sobre una seccio de 4 moduls (24 unitats) de la paret posterior.
+- Calcula els vertexs superiors amb LA MATEIXA formula de cave_wall_mesh.gd.
+- Aplica UVs en peces curtes, a escala fixa horitzontal i vertical.
+- Suavitza els primers/ultims 2.2 units per dissimular els extrems verticals.
+- No mostra etiquetes ni blocs independents; s'adapta al contorn existent.
+- Manté les entrades decoratives inactives i la boira corregida.
+
+LIMITACIONS
+No introdueix geometria de relleu 3D nova: encara es tracta de
+una textura detallada damunt de la malla existent. No s'ha pogut
+executar a Godot aqui. No aplicar a totes les parets fins a validar-ho.

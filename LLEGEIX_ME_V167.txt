@@ -1,0 +1,21 @@
+SUBTERRA: MARS V167 EXPERIMENTAL (base V166)
+
+Instal·la sobre una còpia del projecte V166; NO sobreescriguis l'única còpia.
+Descomprimeix a la carpeta que CONTÉ SubterraMars, respectant rutes.
+
+scripts/gallery_geometry.gd:
+- prova primer una sola corba i valida que no es plegui sobre si mateixa;
+- també rebutja rutes A* arrodonides amb autointerseccions o girs molt tancats;
+- les connexions no segures es descarten; el generador provarà altres boques.
+- Una geometria més estricta pot fer que algunes llavors triguin més o fallin: és experimental.
+
+scripts/main.gd:
+- tres perfils de varietat rocosa (2, 4 o 6 formacions com a màxim per sala);
+- manté els PNG, les boques, les comprovacions de col·lisió i el terra actuals;
+- això NO crea nous models de sala; varia la decoració existent per seed i sala.
+
+PROVES: crea una RUN NOVA per a galeries noves; els estrats desats no canvien.
+No s'ha executat a Godot aquí; proves de sintaxi i integritat textuals.
+
+TORNAR A V166: recupera els scripts gallery_geometry.gd de V164 i main.gd de V163,
+o restaura la còpia completa V166. Conserva també còpia dels desaments.

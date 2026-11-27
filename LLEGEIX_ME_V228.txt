@@ -1,0 +1,7 @@
+V228 — Mes marge de visibilitat al voltant de les sales completades i les galeries descobertes.
+Aplicar sobre V227. Canvia nomes cave_lighting.gd, partint del V220 ja inclos a la serie.
+Sales: marge visual 10 -> 30 unitats (3 cel.les).
+Galeries: marge visual lateral 5.5 -> 20 unitats respecte a mitja amplada dibuixada.
+La boira continua respectant els trams realment explorats. No canvia revealed_mask,
+el llindar 80%, la navegacio, les col.lisions ni la generacio.
+Prova visual pendent a Godot.

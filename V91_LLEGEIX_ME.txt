@@ -1,0 +1,9 @@
+SUBTERRA: MARS V91
+
+20 PNG originals (R1-R4 D1-D4 E1-E4 A1-A4 V1-V4) amb alfa net i sense fons blanc, sense redissenyar les peces.
+
+El script de prova ara evita dibuixar la boira fora de la silueta real de cada sala. Els rectangles negres de la captura provenien de la boira, no tan sols de les textures de la galeria.
+
+Instal·lació: descomprimeix a la carpeta Projectes i sobreescriu SubterraMars. Prova amb F2; apareixerà V91 al títol.
+
+No s'ha pogut executar Godot per validar en temps real.

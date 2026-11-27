@@ -1,0 +1,7 @@
+SUBTERRA: MARS — V183
+
+Canvi: la llegenda/missatges de diagnòstic F3/F4 ara es mostren com a UI sobre la boira,
+en lloc de dibuixar-se dins del canvas de la sala.
+
+Fitxer inclòs:
+- scripts/main.gd

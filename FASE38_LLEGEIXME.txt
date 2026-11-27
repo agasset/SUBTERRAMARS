@@ -1,0 +1,17 @@
+SUBTERRA: MARS - FASE 38 - PROVA ENTRADES DE GALERIES - BIOMA OXIDAT
+
+APLICAR A SOBRE DE LA FASE 37, AMB COPIA DE SEGURETAT.
+Projecte parcial: substitueix scripts/main.gd i incorpora 8 PNG.
+
+Només als nivells 1-3. No modifica world_generator.gd, geometria de
+corredors, col·lisions, moviment, extracció ni dades de desament.
+Les entrades es dibuixen només en sortides descobertes de sales escanejades.
+L'elecció del sprite és determinista per ID de corredor/sala.
+
+PER PROVAR: Entrar a una sala escanejada, revelar diverses connexions,
+verificar posició i mida dels arcs a les boques de les galeries, camí lliure
+i que el jugador queda per davant quan toca.
+
+LIMITACIONS: les 8 imatges tenen perspectiva frontal; les parets laterals
+necessitaran orientacions específiques si la prova és visualment incoherent.
+No s'ha executat Godot en aquest entorn.

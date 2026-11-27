@@ -1,0 +1,9 @@
+SUBTERRA: MARS V217 — prova de rendiment sense parets de les sales.
+Aplicar sobre V216.
+
+Canvis:
+- Es desactiva el dibuix de les parets de roca de les sales (_v210_draw_room_rock_walls).
+- Es mantenen: terra de les sales, terra de galeries, arcs de les boques, objectes, llums, boira, navegacio i col·lisions.
+
+Objectiu:
+- Aïllar si les estrebades venen del render de parets de sala.

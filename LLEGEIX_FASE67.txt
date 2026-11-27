@@ -1,0 +1,16 @@
+SUBTERRA: MARS - FASE 67 - VORA DEL TERRA
+
+INSTAL·LACIO: Tanca Godot; extreu aquest ZIP directament a C:\projectes.
+La carpeta arrel del ZIP es SubterraMars. Fes copia de seguretat de scripts/main.gd.
+
+CANVI UNIC DE POSICIONAMENT:
+- Llegeix els punts reals de cave.contour: exactament la silueta del terra.
+- Calcula dos punts de contacte de base per cada sprite, per distancia acumulada.
+- No utilitza els segments de la paret antiga per situar les peces.
+- Busca una zona posterior compatible amb la perspectiva HD original.
+- Prova dues peces rectes (o una si el tram no te continuacio compatible).
+- No gira ni estira els PNG; manté parets antigues invisibles al bioma oxidat.
+- Objectes de la sala per davant; tecla F9 compara vista antiga i nova.
+
+Aquesta prova NO cobreix tot el perimetre: nomes valida l'ancoratge de 1-2 peces.
+No toca les col·lisions ni la generació de sales, galeries o desaments.

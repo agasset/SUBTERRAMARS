@@ -1,0 +1,15 @@
+SUBTERRA: MARS — FASE 57 · DUES PARETS RECTES
+
+Descomprimeix aquest ZIP a C:\projectes (carpeta arrel SubterraMars).
+Fes una copia de seguretat del main.gd i tanca Godot primer.
+
+La primera paret es dibuixa EXACTAMENT com a la Fase 56 aprovada.
+La segona reutilitza el mateix sprite, mida i pivot (sense rotacions).
+Es busca sobre el mateix contorn continu, en una zona amb direccio compatible.
+Si no hi ha espai o l'orientacio canvia massa, no es dibuixa la segona.
+F9 permet mostrar/amagar la prova.
+
+Limitacio: la unio entre peces encara esta en proves. La resta del bioma no canvia.
+Entrades decoratives desactivades i boira corregida de les fases anteriors.
+
+No s'ha executat Godot en aquest entorn.

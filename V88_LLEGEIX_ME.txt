@@ -1,0 +1,12 @@
+SUBTERRA: MARS — V88
+
+Canvis principals:
+- Neteja de les 20 peces modulars de galeria oxidada: eliminat el fons/blanqueig residual i desat com a PNG amb alpha net.
+- Dibuix de la galeria modular refet perquè les peces rectes quedin alineades sobre la mateixa recta, una darrere l'altra.
+- Reducció global del terra transitable de la sala (shrink) per allunyar player i objectes de les parets.
+- Marge extra per a la col·locació random d'objectes.
+- Etiqueta de versió actualitzada a V88.
+
+Fitxers tocats:
+- scripts/test_two_oxidized_rooms.gd
+- assets/galleries/oxidized_modular/*.png

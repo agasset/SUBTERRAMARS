@@ -1,0 +1,1 @@
+V190 - Arc de roca procedural només a la boca esquerra de la base. No altera navegació, clic, galeries, col·lisions ni fletxes F3. Aplicar sobre V189.

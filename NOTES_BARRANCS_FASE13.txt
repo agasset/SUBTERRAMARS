@@ -1,0 +1,8 @@
+SUBTERRA: MARS - BARRANCS PIXEL ART
+
+70 PNG transparents: 10 per cada un dels 6 biomes regulars i 10 per als estrats especials 19-20.
+S'ha integrat el dibuix a main.gd mantenint les dades originals ravines_v1 i les col·lisions existents.
+Selecció de la variant determinista per bioma i cova; coves noves = nou conjunt.
+Per seguretat no s'ha modificat world_generator.gd ni les regles de navegació.
+Instal·lació: extreu a C:\projectes sobre la FASE12 fent còpia de seguretat.
+ATENCIÓ: col·locació artística aproximada sobre el polígon existent; no està validada visualment en Godot.

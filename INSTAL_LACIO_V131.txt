@@ -1,0 +1,19 @@
+SUBTERRA: MARS V131 - MES BIFURCACIONS (PROVA)
+
+Descomprimeix aquest ZIP a Projectes sobre la V130.
+Només substitueix SubterraMars/scripts/world_generator.gd.
+Inicia una expedicio nova; les partides ja generades conserven les rutes antigues.
+
+Distribucio obligatoria de les 20 sales:
+- 3 sales d'1 boca
+- 4 sales de 2 boques
+- 7 sales de 3 boques
+- 6 sales de 4 boques
+Total 56 boques = 28 galeries (9 connexions extra sobre un arbre de 19).
+
+El graf es connectat i s'intenten evitar encreuaments i travessies de sales.
+Les corbes definitives es continuen validant amb el sistema de la prova F2.
+Si no es poden validar totes, el generador ha de rebutjar la distribucio.
+
+NOTA: Codi inspeccionat i ZIP validat, pero no executat a Godot.
+Amb 28 galeries la generacio sera mes exigent i pot no trobar solucio.

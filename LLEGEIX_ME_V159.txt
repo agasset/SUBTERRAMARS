@@ -1,0 +1,14 @@
+SUBTERRA: MARS — V159 / LLUM D REAL EN PIXEL ART
+
+Descomprimeix a la carpeta que conte SubterraMars/ i sobreescriu els fitxers.
+Base requerida: V158.
+
+Modificacions:
+- Substitueix la barra de rectangles vectorials pel sprite de la lamina aprovada (opcio D, amb relleu metal·lic).
+- S'inclouen dues imatges PNG transparents (apagat i ences) a assets/gallery_lights/.
+- Les llums segueixen la tangent local de cada galeria.
+- Les llums apagades nomes apareixen en fragments de galeria ja descoberts.
+- Despres de travessar completament una galeria, queden enceses amb l'estat persistent actual.
+- Conserva la resta del codi V158, inclosa la carrega de partides.
+
+Validacio estatica i integritat ZIP comprovades. Sense prova a Godot.

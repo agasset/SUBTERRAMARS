@@ -1,0 +1,1 @@
+V211 - Contorns de mapa unificats. El farciment, linia cian, minimapa i deteccio de clic utilitzen la mateixa geometria visual suavitzada. No es modifica cave.contour real, cap boca, paret, textura o collisio. Aplicar sobre V210.

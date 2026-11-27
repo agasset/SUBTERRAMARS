@@ -1,0 +1,1 @@
+V207: textura de roca existent sobre els laterals i la volta dels tunels. Els UV segueixen el recorregut geometric real, incloses corbes i trams descoberts per boira. Conserva llums V206, portes i navegacio. Aplicar sobre V206.

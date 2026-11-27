@@ -1,0 +1,1 @@
+V215: descarta les galeries i parets fora de pantalla abans de calcular-ne la geometria. Afegeix mesures tunnel-vaults i rock-walls al registre [SUBTERRA PERF V33]. Manté l'aspecte, col·lisions, boira i navegació de V214. Aplicar sobre V214.

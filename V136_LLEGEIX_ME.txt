@@ -1,0 +1,10 @@
+SUBTERRA: MARS V136 - Correccio geometrica sala de 4 boques
+
+Instal.lacio: extreu dins de Projectes, damunt V135.
+Correccio: room_06 manté el PNG original; s'han recalibrat
+4 centres de boca i els seus 4 vectors segons la imatge.
+L'antic punt fictici inferior-dreta ara es la boca superior-esquerra real.
+IMPORTANT: requereix PARTIDA NOVA per recalcular les galeries.
+Els sockets sense connexio opcional continuen inactius,
+perque V133 no garanteix les 28 galeries (nomes 19).
+No s'ha executat Godot en aquest entorn.

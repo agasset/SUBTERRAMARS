@@ -1,0 +1,10 @@
+FASE 68 - TRES MODULS SOBRE LA VORA REAL DEL TERRA
+
+Descomprimeix a C:\projectes amb Godot tancat. Fes copia de seguretat de scripts/main.gd.
+Manté les parets originals invisibles durant la prova F9 del bioma oxidat.
+Busca tres trams consecutius i compatibles al contorn de cave.contour:
+RECTA R1, TRANSICIO B07/B06, CORBA SUAU B05/B04.
+Totes les peces conserven proporcions; escala d'alçada comuna.
+Si la sala no ofereix una successio de trams compatibles, no es dibuixen peces:
+no s'ha de forcar una corba ni travessar els accessos.
+PRECAUCIO: encara és una prova visual que no s'ha validat executant Godot.

@@ -1,0 +1,26 @@
+SUBTERRA: MARS - V178 · CORRECCIO DE VISIBILITAT DE LES BOQUES
+
+Base requerida: V177.
+Descomprimeix el ZIP a la carpeta que CONTÉ SubterraMars i confirma la substitució.
+
+ERROR TROBAT:
+La llista de boques visibles acceptava boques descobertes per discovered_exits,
+però el renderitzador tornava a exigir _is_revealed() al centre exacte de la boca.
+Si la boira no arriba exactament al centre de la boca, la icona de sortida
+apareixia pero el sprite era descartat.
+
+CORRECCIO:
+Un sol criteri de visibilitat, compartit amb les icones d'entrada.
+Si la textura no es pot carregar, F3 mostra cercles vermells als centres
+per diagnosticar el problema de carregador.
+
+Sense canvis en la seed, la geometria, el moviment o les col·lisions.
+
+PROVA:
+1. Obre una sala amb una entrada coneguda.
+2. Mira si apareix la boca de roca on abans nomes hi havia l'interrogant.
+3. Si no surt, prem F3: si hi ha cercles vermells hi ha un error de lectura del PNG.
+4. Si no hi ha ni cercle ni imatge, la vista no està executant aquest renderitzador;
+   seria necessari el registre d'errors de Godot per distingir la ruta activa.
+
+La integritat del ZIP està comprovada, NO s'ha validat visualment a Godot.

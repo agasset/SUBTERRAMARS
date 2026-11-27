@@ -1,0 +1,13 @@
+SUBTERRA: MARS — V186, PROVA DE LA BOCA ESQUERRA DE LA BASE
+
+Instal·lació: descomprimeix aquest ZIP a la carpeta que CONTÉ SubterraMars/.
+Requereix V185 instal·lada. Sobreescull scripts/main.gd.
+
+Canvis:
+- Només la sala base de l'estrat (world.entry) pot pintar la boca pixel art de prova.
+- Només la boca funcional que surt cap a l'esquerra, no les boques d'altres sales.
+- Mida basada en l'amplada real de la boca, reduïda respecte de V185.
+- Sense rotació: es manté l'orientació que es veia adequada.
+- Geometria de sales, galeries, col·lisions i resta d'icones: intactes.
+
+Cal comprovar visualment la mida i la posició exacta: no s'ha executat Godot.

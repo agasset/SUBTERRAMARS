@@ -1,0 +1,16 @@
+SUBTERRA: MARS — FASE 63. VARIANTS DE PARETS OXIDADES
+
+INSTAL·LACIO: Extreu a C:\projectes amb la carpeta SubterraMars/ inclosa.
+
+CONTINGUT: 16 PNG RGBA individuals sense reescalar, variants_manifest.json i la previsualitzacio externa.
+AQUEST PAQUET NO MODIFICA main.gd. No canvia les parets de la partida actual.
+
+ORIGEN: dues laminas generades per provar mes variants de murs. Les peces estan retallades i
+preserven alfa; en els punts de contorn amb vermell artificial gairebe pur s'ha netejat el halo.
+
+IMPORTANT: Les families i els intervals angulars de manifest.json son propostes inicials,
+NO garantia que les peces encaixin. Cal validar en Godot l'escala, la perspectiva i les unions.
+La curvatura s'haura de mesurar segons la tangent de la malla ORIGINAL invisible.
+Dibuixar la decoracio per davant de les parets, tal com es va acordar.
+
+No integrar les 16 peces automaticament fins a validar, com a minim, 1 recta i 1 corba suau.

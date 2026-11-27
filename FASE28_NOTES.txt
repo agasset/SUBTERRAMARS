@@ -1,0 +1,14 @@
+SUBTERRA: MARS — FASE 28 / LOT PARCIAL HI-RES
+
+40 PNG RGBA amb marge transparent de 48 px.
+Un únic sprite original d'alta resolució per categoria, adaptat cromàticament a 8 biomes.
+Categories incloses: rock, ore, gem, crack, ravine (variant 01 de cadascun).
+
+IMPORTANT: això NO són 640 nous dissenys ni 10 siluetes diferents per categoria.
+La resta de variants 02-10 i les categories vein, pit i spike continuen sent les de FASE27.
+No inclou scripts: no hi ha risc d'esborrar les modificacions actuals.
+
+Instal·lació: primer cal tenir la FASE27 (o posterior) completa. Fer còpia de seguretat i extreure la carpeta SubterraMars a C:\projectes.
+
+Nota de qualitat: algunes vores dels originals generats tenen píxels de color residual; les imatges aprovades s'han preservat sense reconstrucció artística.
+No s'ha executat Godot; només s'han validat paths, dimensions, alfa i marges.

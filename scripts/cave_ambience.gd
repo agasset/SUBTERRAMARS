@@ -65,6 +65,7 @@ static func ensure(game) -> void:
 	if game.world.has("ambience_v1"):
 		preload("res://scripts/cave_wet_features.gd").migrate_drips(game)
 		preload("res://scripts/biome_landmarks.gd").ensure(game)
+		preload("res://scripts/ancient_ruins.gd").ensure(game)
 		return
 	var details: Array = []
 	var mask: PackedByteArray = game.world.walkable_mask.duplicate()
@@ -112,38 +113,108 @@ static func ensure(game) -> void:
 	game.fauna_safe_paths.clear()
 	preload("res://scripts/cave_wet_features.gd").migrate_drips(game)
 	preload("res://scripts/biome_landmarks.gd").ensure(game)
+	preload("res://scripts/ancient_ruins.gd").ensure(game)
+
+# Phase 21: biome-specific illustrated cave formations. The world placement and blocked
+# grid cells remain unchanged; only the art for kinds 0, 1 and 2 is replaced.
+static var illustrated_cache: Dictionary = {}
+
+static func _biome_key(game) -> String:
+	match game._biome_at_depth(game.current_level):
+		4: return "crystalline"
+		7: return "glacial"
+		10: return "gardens"
+		13: return "geothermal"
+		16: return "biological"
+		19: return "threshold"
+		20: return "core"
+		_: return "oxidized"
+
+static func _has_opaque_light_corners(image: Image) -> bool:
+	if image == null or image.is_empty():
+		return true
+	var w: int = image.get_width()
+	var h: int = image.get_height()
+	if w < 2 or h < 2:
+		return true
+	var pale: int = 0
+	for p in [Vector2i(0,0), Vector2i(w-1,0), Vector2i(0,h-1), Vector2i(w-1,h-1)]:
+		var c: Color = image.get_pixelv(p)
+		if c.a > 0.94 and c.r > 0.66 and c.g > 0.66 and c.b > 0.66 and absf(c.r-c.g) < 0.12 and absf(c.g-c.b) < 0.12:
+			pale += 1
+	return pale >= 3
+
+static func _illustrated_texture(biome: String, kind: String, variant: int) -> Texture2D:
+	var cache_key := "%s/%s_%02d" % [biome, kind, variant]
+	if illustrated_cache.has(cache_key):
+		return illustrated_cache[cache_key]
+	var category: String = {"gem": "gem", "spike": "spike", "pit": "pit"}.get(kind, kind)
+	var path: String = "res://assets/sprites/environment_hd/%s/%s_%02d.png" % [biome, category, variant]
+	var raw_image: Image = Image.new()
+	var result: Texture2D = null
+	if raw_image.load(path) == OK and not raw_image.is_empty():
+		if not _has_opaque_light_corners(raw_image):
+			result = ImageTexture.create_from_image(raw_image)
+	else:
+		result = load(path) as Texture2D
+		if result != null:
+			var fallback_image: Image = result.get_image()
+			if fallback_image != null and _has_opaque_light_corners(fallback_image):
+				result = null
+	if result == null:
+		push_warning("FASE32: imatge ambiental omesa per falta d'alpha: " + path)
+	illustrated_cache[cache_key] = result
+	return result
 
 static func draw(game, detail: Dictionary, force_hole: bool = false) -> void:
-	if detail.get("landmark",false):
-		preload("res://scripts/biome_landmarks.gd").draw(game,detail)
+	if detail.get("landmark", false):
+		if game._biome_at_depth(game.current_level) == 1:
+			game._draw_oxidized_landmark(detail)
+		else:
+			preload("res://scripts/biome_landmarks.gd").draw(game, detail)
 		return
-	var profile := [1,4,7,10,13,16,19,20].find(game._biome_at_depth(game.current_level))
-	if atlases.is_empty():
-		atlases.assign([load("res://assets/sprites/ambient_coves_1.png"),load("res://assets/sprites/ambient_coves_2.png")])
-	var texture: Texture2D = atlases[0 if profile < 4 else 1]
-	var kind: int = 2 if force_hole else detail.kind
-	if kind==3:
-		preload("res://scripts/cave_wet_features.gd").draw_drip(game,detail,texture,profile)
-		return
-	# The tall pillars need more vertical canvas than crystals and pit rims.
-	var starts := [0.0,180.0,510.0,730.0]
-	var ends := [180.0,510.0,730.0,1024.0]
-	var factor := Vector2(texture.get_size()) / Vector2(1536,1024)
-	var source := Rect2(Vector2((profile % 4)*384,starts[kind])*factor,Vector2(384,ends[kind]-starts[kind])*factor)
-	var widths := [17.0,30.0,24.0,17.0]
-	var width: float = widths[kind] * (1.0 + 0.10 * int(detail.get("variant",0)))
-	var size: Vector2 = Vector2(width,width * source.size.y / source.size.x) * game.zoom_level
-	var contact := Vector2(0.5,0.55 if kind == 2 else 0.92)
-	var rect := Rect2((game._world_to_screen(detail.position) - size * contact).round(),size)
-	game.draw_texture_rect_region(texture,rect,source,Color.WHITE,false,true)
-	if kind == 0:
-		var pulse := 0.5 + 0.5*sin(game.fauna_time*1.8 + detail.position.x)
-		var light: Color = [Color("ffc271"),Color("8bedf4"),Color("b2eeff"),Color("b8ee6f"),Color("ff9858"),Color("89f4cf"),Color("ffe5a3"),Color("b0f4ff")][profile]
-		light.a = 0.3 + pulse*0.4
-		var spark: Vector2 = game._world_to_screen(detail.position) - Vector2(0,3.5)*game.zoom_level
-		game.draw_line(spark-Vector2(1.3,0)*game.zoom_level,spark+Vector2(1.3,0)*game.zoom_level,light,1,false)
-		game.draw_line(spark-Vector2(0,1.3)*game.zoom_level,spark+Vector2(0,1.3)*game.zoom_level,light,1,false)
+	var profile: int = [1,4,7,10,13,16,19,20].find(game._biome_at_depth(game.current_level))
+	var kind: int = 2 if force_hole else int(detail.kind)
 	if kind == 3:
-		var phase := fposmod(game.fauna_time*0.6 + detail.position.x,1.0)
-		var drop: Vector2 = game._world_to_screen(detail.position) - Vector2(0,8.0*(1-phase))*game.zoom_level
-		game.draw_rect(Rect2(drop.round(),Vector2(0.4,0.7)*game.zoom_level),Color("8ac9dc"))
+		if atlases.is_empty():
+			atlases.assign([load("res://assets/sprites/ambient_coves_1.png"), load("res://assets/sprites/ambient_coves_2.png")])
+		var atlas: Texture2D = atlases[0 if profile < 4 else 1]
+		preload("res://scripts/cave_wet_features.gd").draw_drip(game, detail, atlas, profile)
+		return
+	if kind < 0 or kind > 2:
+		return
+	# The fixed generated variant is combined with the procedural world seed so that
+	# an existing run keeps its scenery consistent while new runs vary.
+	var kind_name: String = ["gem", "spike", "pit"][kind]
+	var biome := _biome_key(game)
+	var px: Vector2 = detail.position
+	var choice: int = posmod(hash([game.world.seed, game.current_level, detail.get("cave_id", -1), px, kind, detail.get("variant", 0)]), 10) + 1
+	var sprite: Texture2D = null
+	if kind == 0:
+		sprite = game._hires_v2_texture("gem", choice - 1)
+	elif biome == "oxidized" and (kind == 1 or kind == 2):
+		# FASE 37: forats (2 variants) i estalagmita aprovats.
+		var asset_path: String = ""
+		if kind == 1:
+			asset_path = "res://assets/sprites/environment_final/oxidized/spike_01.png"
+		else:
+			asset_path = "res://assets/sprites/environment_final/oxidized/pit_%02d.png" % (posmod(choice - 1, 2) + 1)
+		sprite = game._environment_verified_texture(asset_path)
+		if sprite == null:
+			return
+	else:
+		sprite = _illustrated_texture(biome, kind_name, choice)
+	if sprite == null:
+		return
+	var dimensions := sprite.get_size()
+	if dimensions.x <= 0.0 or dimensions.y <= 0.0:
+		return
+	var base_widths: Array[float] = [17.0, 23.0, 23.0]
+	# La variant escull un sprite diferent, no un factor d'escala addicional.
+	var width: float = base_widths[kind] * game.zoom_level
+	var image_size: Vector2 = Vector2(width, width * dimensions.y / dimensions.x)
+	var ground_anchor: Vector2 = game._world_to_screen(px)
+	# Put the bottom of upright formations at ground contact; center shallow pits.
+	var pivot_y: float = 0.93 if kind == 0 or kind == 1 else 0.60
+	var box := Rect2((ground_anchor - image_size * Vector2(0.5, pivot_y)).round(), image_size)
+	game.draw_texture_rect(sprite, box, false, Color.WHITE)

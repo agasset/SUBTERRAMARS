@@ -1,0 +1,21 @@
+﻿steam_api_name,title_ca,description_ca,icon_64x64
+SM_FIRST_DESCENT,Primer Descens,Entra per primera vegada a l’estrat −1.,assets/achievements/steam64/STEAM_achievement_01.png
+SM_FIRST_SCAN,Escàner Activat,Completa el primer escaneig biològic.,assets/achievements/steam64/STEAM_achievement_02.png
+SM_FIRST_PHOTO,Fotògraf de Camp,Fes la primera fotografia d’una espècie marciana.,assets/achievements/steam64/STEAM_achievement_03.png
+SM_FIRST_FLORA,Botànic Marcià,Analitza una espècie de flora marciana.,assets/achievements/steam64/STEAM_achievement_04.png
+SM_FIRST_FAUNA,Zoòleg Marcià,Analitza una espècie de fauna marciana.,assets/achievements/steam64/STEAM_achievement_05.png
+SM_MINER_10,Miner Expert,Extreu minerals de 10 vetes al llarg de les teves expedicions.,assets/achievements/steam64/STEAM_achievement_06.png
+SM_MAP_10_ROOMS,Cartògraf,Escaneja 10 sales de les cavernes marcianes.,assets/achievements/steam64/STEAM_achievement_07.png
+SM_FIRST_RELIC,Primera Relíquia,Recupera una relíquia d’una antiga civilització marciana.,assets/achievements/steam64/STEAM_achievement_08.png
+SM_RELIC_RESEARCH,Ecos del Passat,Analitza tres relíquies a la base i descobreix el teletransport.,assets/achievements/steam64/STEAM_achievement_09.png
+SM_FIRST_TELEPORT,Salt Experimental,Completa el primer viatge entre dos portals de teletransport.,assets/achievements/steam64/STEAM_achievement_10.png
+SM_NEXT_BIOME,Bioma Nou,Accedeix al segon bioma de les coves marcianes.,assets/achievements/steam64/STEAM_achievement_11.png
+SM_ADVANCED_BASE,Base Avançada,Arriba a la base d’un bioma posterior al primer.,assets/achievements/steam64/STEAM_achievement_12.png
+SM_ROCKFALL_SURVIVOR,Sobreviure al Despreniment,Sobreviu a un despreniment que t’hagi ferit i retira les roques.,assets/achievements/steam64/STEAM_achievement_13.png
+SM_FIRST_REPAIR,Sistema Reparat,Repara amb èxit una peça de l’equipament malmesa.,assets/achievements/steam64/STEAM_achievement_14.png
+SM_PREDATOR_KILL,Caçador de Depredadors,Abat un depredador amb el projector de polsos.,assets/achievements/steam64/STEAM_achievement_15.png
+SM_FERRIC_TRACE,Rastre Desxifrat,Analitza un organisme que requeria el filtre fèrric de l’escàner.,assets/achievements/steam64/STEAM_achievement_16.png
+SM_THREE_BEACONS,Xarxa de Balises,Mantén tres balises instal·lades simultàniament.,assets/achievements/steam64/STEAM_achievement_17.png
+SM_DEPTH_10,Profunditat 10,Arriba a l’estrat −10 en una expedició.,assets/achievements/steam64/STEAM_achievement_18.png
+SM_FINAL_GATE,Portal Obert,Reuneix les 20 relíquies i activa l’accés final de l’estrat −19.,assets/achievements/steam64/STEAM_achievement_19.png
+SM_MARS_CORE,Cor de Mart,Completa la investigació definitiva a l’estrat −20.,assets/achievements/steam64/STEAM_achievement_20.png

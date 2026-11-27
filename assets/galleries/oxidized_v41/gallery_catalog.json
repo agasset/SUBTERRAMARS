@@ -1,0 +1,107 @@
+{
+  "version": "V41",
+  "purpose": "10 gallery visual sprites + geometry variants",
+  "note": "Visual sprites are not automatically placed on physical gallery paths; source exits require manual socket calibration.",
+  "galleries": [
+    {
+      "id": 1,
+      "file": "gallery_01.png",
+      "source": "galería_de_cueva_marciana_pixel_art.png",
+      "size": [
+        1536,
+        1024
+      ],
+      "connector_points": "NOT_CALIBRATED"
+    },
+    {
+      "id": 2,
+      "file": "gallery_02.png",
+      "source": "galería_de_cueva_marciana_en_curva.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "connector_points": "NOT_CALIBRATED"
+    },
+    {
+      "id": 3,
+      "file": "gallery_03.png",
+      "source": "galería_minera_marciana_en_forma_de_s.png",
+      "size": [
+        1448,
+        1086
+      ],
+      "connector_points": "NOT_CALIBRATED"
+    },
+    {
+      "id": 4,
+      "file": "gallery_04.png",
+      "source": "corredor_de_cueva_oxidada_en_marte.png",
+      "size": [
+        1672,
+        941
+      ],
+      "connector_points": "NOT_CALIBRATED"
+    },
+    {
+      "id": 5,
+      "file": "gallery_05.png",
+      "source": "corredor_de_cueva_oxidada_en_pixel_art.png",
+      "size": [
+        1916,
+        821
+      ],
+      "connector_points": "NOT_CALIBRATED"
+    },
+    {
+      "id": 6,
+      "file": "gallery_06.png",
+      "source": "corredor_marciano_de_roca_oxidada.png",
+      "size": [
+        1916,
+        821
+      ],
+      "connector_points": "NOT_CALIBRATED"
+    },
+    {
+      "id": 7,
+      "file": "gallery_07.png",
+      "source": "módulo_de_cueva_en_curva_de_90.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "connector_points": "NOT_CALIBRATED"
+    },
+    {
+      "id": 8,
+      "file": "gallery_08.png",
+      "source": "módulo_de_caverna_zigzagueante_en_píxeles.png",
+      "size": [
+        1448,
+        1086
+      ],
+      "connector_points": "NOT_CALIBRATED"
+    },
+    {
+      "id": 9,
+      "file": "gallery_09.png",
+      "source": "módulo_de_corredor_marciano_oxidado.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "connector_points": "NOT_CALIBRATED"
+    },
+    {
+      "id": 10,
+      "file": "gallery_10.png",
+      "source": "módulo_de_caverna_oxidada_en_arco.png",
+      "size": [
+        1448,
+        1086
+      ],
+      "connector_points": "NOT_CALIBRATED"
+    }
+  ]
+}

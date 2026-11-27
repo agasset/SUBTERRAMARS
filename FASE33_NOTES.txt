@@ -1,0 +1,13 @@
+SUBTERRA: MARS — FASE 33 — CONTORNS / FORATS / ESQUERDES
+
+Base: scripts de fase 32; no fer servir versions antigues.
+Correccions:
+- Les 5 roques HQ oxidades: mitigacio de pixels de vora gairebe blancs; conserva colors i detalls interiors.
+- Estalagmites ambientals oxidades: substitucio de la textura antiga per 1 sprite nou i nitid.
+- Forats ambientals oxidades: 2 sprites transparents nous, seleccionats proceduralment.
+- Esquerdes i vetes visuals oxidades: 2 sprites nous per substituir els antics en el dibuix ambiental.
+- La generacio, les col.lisions, els clics, la mineria, la investigacio i els desaments NO es modifiquen.
+- Les altres 7 zones encara utilitzen les seves imatges anteriors d'aquestes categories.
+
+Instal.lacio: fes copia de seguretat i descomprimeix amb arrel SubterraMars/ a C:\projectes, sobre fase 32.
+No s'ha executat Godot en aquesta sessio: validar a la pantalla de cova.

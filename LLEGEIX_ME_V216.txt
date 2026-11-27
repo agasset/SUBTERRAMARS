@@ -1,0 +1,6 @@
+SUBTERRA: MARS V216 — Prova de rendiment, només terra a les galeries.
+Aplicar sobre V215.
+Desactivades les voltes contínues i les parets/vores visuals de les galeries.
+Es mantenen: arcs de les boques, terra transitable, llums, boira, navegació i col·lisions.
+Es conserven les parets de les sales per aïllar el cost dels túnels.
+Compara les estrebades i els FPS amb V215. No validat en execució de Godot.

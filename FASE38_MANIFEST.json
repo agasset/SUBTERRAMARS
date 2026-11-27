@@ -1,0 +1,74 @@
+[
+  {
+    "sprite": "01_entrada_natural",
+    "file": "entrada_de_cueva_oxidada_con_grietas_naranjas.png",
+    "size": [
+      1280,
+      1026
+    ],
+    "alpha": true
+  },
+  {
+    "sprite": "02_col_lapsada",
+    "file": "entrada_de_cueva_oxidada_con_grietas_ardientes.png",
+    "size": [
+      1256,
+      1040
+    ],
+    "alpha": true
+  },
+  {
+    "sprite": "03_volta_estalactites",
+    "file": "arco_de_cueva_marciana_oxidada.png",
+    "size": [
+      1133,
+      837
+    ],
+    "alpha": true
+  },
+  {
+    "sprite": "04_fissura_ampla",
+    "file": "fisura_oxidada_con_vetas_incandescentes.png",
+    "size": [
+      1197,
+      1064
+    ],
+    "alpha": true
+  },
+  {
+    "sprite": "05_tunel_quars",
+    "file": "refugio_de_túnel_oxidado_con_cuarzos.png",
+    "size": [
+      1307,
+      958
+    ],
+    "alpha": true
+  },
+  {
+    "sprite": "06_galeria_mineral",
+    "file": "cueva_de_mineral_oxidado_resplandeciente.png",
+    "size": [
+      1363,
+      966
+    ],
+    "alpha": true
+  },
+  {
+    "sprite": "07_entrada_estreta",
+    "file": "entrada_estrecha_en_marte.png",
+    "size": [
+      1008,
+      872
+    ],
+    "alpha": true
+  },
+  {
+    "sprite": "08_arc_erosionat",
+    "file": "arco_de_roca_oxidada_con_vetas_naranjas.png",
+    "size": [
+      1344,
+      846
+    ],
+    "alpha": true
+  }
+]

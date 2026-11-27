@@ -3,7 +3,6 @@ extends RefCounted
 # Passive exterior dressing. The elevator/player and all world state stay in main.
 const LANDSCAPE = preload("res://assets/textures/terreny_marcia_isometric.png")
 const MODULES = preload("res://assets/sprites/base_exterior_moduls.png")
-const DECK = preload("res://assets/textures/paviment_base_exterior.png")
 const ROCKS = preload("res://assets/sprites/roques_variants.png")
 const LANTERN = preload("res://assets/sprites/fanals.png")
 const FLOOR_LIGHT = preload("res://assets/sprites/llum_galeria.png")
@@ -75,24 +74,7 @@ func draw(canvas: CanvasItem, viewport_size: Vector2, hatch: Vector2, scale: flo
 		var source := Rect2(Vector2(variant % 4, floori(float(variant) / 4)) * cell, cell)
 		_sprite(canvas, ROCKS, source, _point(rock.point, hatch, scale), float(rock.width) * scale,
 			Vector2(0.5, 0.9), Color("ad7056"))
-	# A flat service apron, projected with the same ground transform as its lights.
-	var local_pad := PackedVector2Array([Vector2(-350, -170), Vector2(-260, -430),
-		Vector2(120, -470), Vector2(365, -210), Vector2(340, 70),
-		Vector2(150, 185), Vector2(-170, 185), Vector2(-350, 50)])
-	var pad := PackedVector2Array()
-	var uv := PackedVector2Array()
-	for point in local_pad:
-		pad.append(_point(point, hatch, scale))
-		uv.append(point / 160.0)
-	var edge := pad.duplicate()
-	for i in range(edge.size()):
-		edge[i] += Vector2(0, 2.0 * scale)
-	canvas.draw_colored_polygon(edge, Color("211b20"))
-	canvas.draw_polygon(pad, PackedColorArray([Color("c5aaa0")]), uv, DECK)
-	# Small recessed approach lights guide the eye to the real elevator.
-	for step in range(4):
-		for side in [-1, 1]:
-			_floor_light(canvas, Vector2(side * 24, -40 - step * 40), hatch, scale)
+	# The base buildings and elevator now sit directly on the Martian landscape.
 	# Back-to-front order is based on each module's ground contact.
 	for module in MODULE_ENTRIES:
 		_sprite(canvas, MODULES, module.source, _point(module.point, hatch, scale), module.width * scale)

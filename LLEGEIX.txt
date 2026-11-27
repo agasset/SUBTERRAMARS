@@ -1,0 +1,11 @@
+SUBTERRA: MARS - Fase 43
+
+1. Tanca Godot.
+2. Fes copia de seguretat de C:\projectes\SubterraMars\scripts\main.gd.
+3. Extreu el contingut DINS C:\projectes\SubterraMars\ (la carpeta on hi ha project.godot).
+4. Accepta substituir scripts\main.gd.
+5. Obre el projecte i prem F5.
+
+No cal executar cap instal·lador.
+El paquet conte scripts/main.gd i assets/sprites/walls/oxidized_hd/*.png.
+Marca prevista dins del joc: FASE 43 - PARETS HD.

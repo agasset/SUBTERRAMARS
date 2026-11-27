@@ -1,0 +1,22 @@
+SUBTERRA: MARS - FASE 52 - REVESTIMENT REAL SOBRE LA MALLA
+
+ATENCIO: prova de UNA seccio de la sala actual (bioma oxidat, nivells 1-3).
+No modifica la malla, rutes ni col·lisions. No afegeix parets com objectes nous.
+F9 activa/desactiva nomes la petita seccio revestida per comparar amb l'original.
+
+1. Tanca Godot i fes copia de seguretat de scripts/main.gd.
+2. Descomprimeix aquest ZIP a C:\projectes (ja porta la carpeta SubterraMars).
+3. Accepta substituir scripts/main.gd.
+4. Obre C:\projectes\SubterraMars a Godot i prem F5.
+5. Revisa la seccio rocosa de la paret posterior de la sala escanejada.
+
+La textura prové d'un fragment de roca R1 HD aprovat, extret en un PNG de
+128x128 per revestir les cares sense estirar un sprite isometric complet.
+Es un assaig tècnic del material. Encara NO es la textura final de les 26 parets.
+
+Fitxers:
+ SubterraMars/scripts/main.gd
+ SubterraMars/assets/sprites/walls/oxidized_hd_samples/f52_rock_face_tile.png
+
+Es conserven les entrades decoratives desactivades i la boira de la Fase 45.
+No s'ha executat a Godot en aquest entorn.

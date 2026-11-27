@@ -1,0 +1,17 @@
+SUBTERRA: MARS - FASE 62
+
+Descomprimeix a C:\projectes.
+
+Prova al bioma oxidat 1-3, amb F5; F9 alterna comparacio.
+
+Dues peces: una recta HD aprovada i una C1 corba SUAU provisional si
+el contorn presenta el gir adequat. Si no hi ha gir compatible,
+la segona continua recta. C1 encara es de resolucio inferior.
+
+L'algoritme calcula els dos ancoratges sobre la malla original invisible,
+amb separacio per distancia acumulada i comprovacio d'orientacio.
+Oculta nomes trams originals al llarg de la zona coberta.
+
+No canvia la geometria, la boira, els camins ni els desaments.
+
+IMPORTANT: prova de posicionament, no art final.

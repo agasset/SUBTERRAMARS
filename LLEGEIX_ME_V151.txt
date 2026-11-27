@@ -1,0 +1,6 @@
+V151 - Correcció visual del terra de les galeries del bioma oxidat.
+
+Extreu a la carpeta que CONTÉ SubterraMars i sobreescriu scripts/main.gd.
+Aquesta correcció parteix de V150. No modifica la navegació ni la generació.
+La nova textura s'extreu en memòria del terra de room_01.png, sense crear cap asset nou.
+No s'ha executat Godot en aquest entorn.

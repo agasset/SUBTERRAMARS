@@ -1,0 +1,8 @@
+SUBTERRA: MARS · V143
+- Millora visual de les llums de galeria: més grans, més llegibles i integrades a terra.
+- Regla general de boques: qualsevol boca dibuixada igual reutilitza la mateixa orientació visual.
+- Aplicat tant a l'assignació inicial de boques com a la selecció de galeries entre sales.
+
+Arxius inclosos:
+- SubterraMars/scripts/main.gd
+- SubterraMars/scripts/world_generator.gd

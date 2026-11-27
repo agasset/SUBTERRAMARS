@@ -1,0 +1,10 @@
+FASE 36 — oxidat
+
+Instal·lar SOBRE la fase 35.
+
+Canvis:
+- roques, esquerdes, forats, estalagmites, gemes i jaciments oxidats reexportats amb transparència neta
+- forat oxidat fixat al model nou revisat (pit_02)
+- els jaciments minerals JA NO desapareixen quan s'han minat
+- els jaciments minables tenen un ressalt visual més fort, sense creus ni quadrats
+- scripts actualitzats: main.gd i cave_ambience.gd

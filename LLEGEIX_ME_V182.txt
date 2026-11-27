@@ -1,0 +1,23 @@
+SUBTERRA: MARS — V182 · ESCALA I ORIENTACIO DE BOQUES
+======================================================
+BASE NECESSARIA: V181 instal·lada (amb cave_mouth_oxidized.png present).
+
+CANVIS
+- El sprite es dimensiona segons l'amplada funcional de la boca (~19 unitats),
+  no segons el rectangle gran fix que feia servir la V181.
+- L'eix grafic cap al fons del tunel (-Y) es gira per seguir la direccio
+  exterior de la galeria projectada a pantalla (F3).
+- El punt del llindar grafic (46%,70%) coincideix amb el socket funcional.
+- Sense canvis de generacio, geometria, col·lisions, boira o desaments.
+
+INSTAL·LACIO
+Extreu aquest ZIP a la carpeta que CONTE SubterraMars/; sobreescriu
+SubterraMars/scripts/main.gd.
+
+PROVA
+Activa F3 i compara el centre de la boca amb el cercle del socket i la
+fletxa exterior. Comprova especialment boques esquerra, dreta i diagonal.
+El resultat necessita validacio visual en Godot; no s'ha executat en aquest entorn.
+
+RETORN
+Descomprimeix SubterraMars_V182_TORNAR_A_V181.zip al mateix lloc.

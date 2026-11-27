@@ -1,0 +1,13 @@
+SUBTERRA: MARS V141 — BOIRA DE GALERIES I DIRECCIÓ DE BOQUES
+
+Instal·lació: extraure el contingut a Projectes/ (arrel SubterraMars).
+Es basa en V139 + V140 i conserva els altres fitxers instal·lats.
+
+Correccions:
+- La galeria seleccionada o activada NO es considera sencera explorada.
+- La boira només es retira als trams realment recorreguts, o a la ruta completa després de finalitzar el pas.
+- El planificador rebutja una connexió si la seva tangent exterior no surt en la direcció de la boca als dos extrems.
+
+ATENCIÓ: el calibratge visual de boques a altres models pot necessitar ajustos.
+La comprovació pot rebutjar distribucions que abans s'acceptaven.
+La versió no s'ha provat dins de Godot; obriu una nova expedició per validar el nou generador.

@@ -1,0 +1,249 @@
+{
+  "schema_version": 1,
+  "project": "SUBTERRA: MARS",
+  "phase": "63 - Preparacio de variants oxidades (sense integracio a Godot)",
+  "source": "Dues laminas generades per revisar variants; no confondre amb assets definitius validats al joc",
+  "placement": "pendent de validacio visual de la unio recta-corba, escala, orientacio i ancoratge",
+  "geometry_guide": "Usar el contorn original de la sala o galeria encara que no es dibuixi la paret original",
+  "alpha_validation": "RGBA real; control de contaminacio vermella extrema als marges; sense reescalat",
+  "turn_degrees_note": "Intervals orientatius de gir local, subjectes a aprovacio. No usar automaticament com a llindars finals.",
+  "items": [
+    {
+      "id": "A01_recta_estratificada",
+      "file": "assets/sprites/walls/oxidized_hd/variants/A01_recta_estratificada.png",
+      "family": "recta",
+      "px_width": 505,
+      "px_height": 321,
+      "suggested_local_turn_degrees": [
+        0,
+        5
+      ],
+      "alpha_channel": true,
+      "approved_for_automatic_placement": false,
+      "source_sheet": "a_clean_sprite_sheet_style_image_on_a_transparent.png",
+      "sha256": "81f1a15975f30bd7caf19d24475fe12933688e32d7f89c5f58ce4bf2277aac22"
+    },
+    {
+      "id": "A02_recta_irregular",
+      "file": "assets/sprites/walls/oxidized_hd/variants/A02_recta_irregular.png",
+      "family": "recta",
+      "px_width": 518,
+      "px_height": 336,
+      "suggested_local_turn_degrees": [
+        0,
+        5
+      ],
+      "alpha_channel": true,
+      "approved_for_automatic_placement": false,
+      "source_sheet": "a_clean_sprite_sheet_style_image_on_a_transparent.png",
+      "sha256": "72102a82075e4cea434e10b7316da3531c1e5db9a01fe8ff8003f5c2f62b1970"
+    },
+    {
+      "id": "A03_transicio_suau",
+      "file": "assets/sprites/walls/oxidized_hd/variants/A03_transicio_suau.png",
+      "family": "transicio",
+      "px_width": 522,
+      "px_height": 355,
+      "suggested_local_turn_degrees": [
+        4,
+        11
+      ],
+      "alpha_channel": true,
+      "approved_for_automatic_placement": false,
+      "source_sheet": "a_clean_sprite_sheet_style_image_on_a_transparent.png",
+      "sha256": "73f978d7f0f25e2ddc4337dc9700eaad3829aaeab5627570d580309261f23b6d"
+    },
+    {
+      "id": "A04_corba_suau_dreta",
+      "file": "assets/sprites/walls/oxidized_hd/variants/A04_corba_suau_dreta.png",
+      "family": "corba_suau",
+      "px_width": 496,
+      "px_height": 356,
+      "suggested_local_turn_degrees": [
+        7,
+        16
+      ],
+      "alpha_channel": true,
+      "approved_for_automatic_placement": false,
+      "source_sheet": "a_clean_sprite_sheet_style_image_on_a_transparent.png",
+      "sha256": "6cb1c4cd8bf8045efbacec1b5dfa11acd70b4d203c52fca376dfd3605efe9f1e"
+    },
+    {
+      "id": "A05_recta_curta",
+      "file": "assets/sprites/walls/oxidized_hd/variants/A05_recta_curta.png",
+      "family": "recta",
+      "px_width": 359,
+      "px_height": 274,
+      "suggested_local_turn_degrees": [
+        0,
+        5
+      ],
+      "alpha_channel": true,
+      "approved_for_automatic_placement": false,
+      "source_sheet": "a_clean_sprite_sheet_style_image_on_a_transparent.png",
+      "sha256": "4513d82f521d5a58efa2fa5d310486e9d1302eeff0f86d5a8d30579c13c10ef1"
+    },
+    {
+      "id": "A06_recta_mitjana",
+      "file": "assets/sprites/walls/oxidized_hd/variants/A06_recta_mitjana.png",
+      "family": "recta",
+      "px_width": 424,
+      "px_height": 283,
+      "suggested_local_turn_degrees": [
+        0,
+        5
+      ],
+      "alpha_channel": true,
+      "approved_for_automatic_placement": false,
+      "source_sheet": "a_clean_sprite_sheet_style_image_on_a_transparent.png",
+      "sha256": "a14d2da8c85e76c8fd8bbee61345367135af086baa68adfa3c3316a70b57e8f1"
+    },
+    {
+      "id": "A07_transicio_erosionada",
+      "file": "assets/sprites/walls/oxidized_hd/variants/A07_transicio_erosionada.png",
+      "family": "transicio",
+      "px_width": 470,
+      "px_height": 292,
+      "suggested_local_turn_degrees": [
+        4,
+        11
+      ],
+      "alpha_channel": true,
+      "approved_for_automatic_placement": false,
+      "source_sheet": "a_clean_sprite_sheet_style_image_on_a_transparent.png",
+      "sha256": "244957ad1d00c9d083fdd4fa50f25441959718ab4d8ae572c1c5290bbdeb076c"
+    },
+    {
+      "id": "A08_cantonada_interior",
+      "file": "assets/sprites/walls/oxidized_hd/variants/A08_cantonada_interior.png",
+      "family": "cantonada",
+      "px_width": 450,
+      "px_height": 317,
+      "suggested_local_turn_degrees": [
+        15,
+        35
+      ],
+      "alpha_channel": true,
+      "approved_for_automatic_placement": false,
+      "source_sheet": "a_clean_sprite_sheet_style_image_on_a_transparent.png",
+      "sha256": "3f044a62f0ae7c4954466fb65c237c32c1c61eb87f247638bf396da7963dcaf4"
+    },
+    {
+      "id": "A09_terminacio_estreta",
+      "file": "assets/sprites/walls/oxidized_hd/variants/A09_terminacio_estreta.png",
+      "family": "terminacio",
+      "px_width": 168,
+      "px_height": 293,
+      "suggested_local_turn_degrees": null,
+      "alpha_channel": true,
+      "approved_for_automatic_placement": false,
+      "source_sheet": "a_clean_sprite_sheet_style_image_on_a_transparent.png",
+      "sha256": "81e3e7e8f54084a5ab6ea8cc2b128014cd7e36fb1d9299e30ce41dd3b92b227b"
+    },
+    {
+      "id": "B01_recta_curta",
+      "file": "assets/sprites/walls/oxidized_hd/variants/B01_recta_curta.png",
+      "family": "recta",
+      "px_width": 234,
+      "px_height": 355,
+      "suggested_local_turn_degrees": [
+        0,
+        5
+      ],
+      "alpha_channel": true,
+      "approved_for_automatic_placement": false,
+      "source_sheet": "a_clean_png_sprite_sheet_on_a_transparent_checkerb.png",
+      "sha256": "6240b2f09e2da4f4dbd3a4c761a4059e1e4cc15f461aa7eab3989cde0d2a1361"
+    },
+    {
+      "id": "B02_recta_mitjana",
+      "file": "assets/sprites/walls/oxidized_hd/variants/B02_recta_mitjana.png",
+      "family": "recta",
+      "px_width": 411,
+      "px_height": 390,
+      "suggested_local_turn_degrees": [
+        0,
+        5
+      ],
+      "alpha_channel": true,
+      "approved_for_automatic_placement": false,
+      "source_sheet": "a_clean_png_sprite_sheet_on_a_transparent_checkerb.png",
+      "sha256": "11bae125349147bcfbbdf32a5542137fd20115b8e33e0663e0b4ac82941d7322"
+    },
+    {
+      "id": "B03_recta_llarga",
+      "file": "assets/sprites/walls/oxidized_hd/variants/B03_recta_llarga.png",
+      "family": "recta",
+      "px_width": 777,
+      "px_height": 409,
+      "suggested_local_turn_degrees": [
+        0,
+        5
+      ],
+      "alpha_channel": true,
+      "approved_for_automatic_placement": false,
+      "source_sheet": "a_clean_png_sprite_sheet_on_a_transparent_checkerb.png",
+      "sha256": "f7db5f917d173aacac00f2e7f6898a40e392ad6124ed47a16ae2ba40e879b3d4"
+    },
+    {
+      "id": "B04_corba_suau_esquerra",
+      "file": "assets/sprites/walls/oxidized_hd/variants/B04_corba_suau_esquerra.png",
+      "family": "corba_suau",
+      "px_width": 427,
+      "px_height": 382,
+      "suggested_local_turn_degrees": [
+        7,
+        16
+      ],
+      "alpha_channel": true,
+      "approved_for_automatic_placement": false,
+      "source_sheet": "a_clean_png_sprite_sheet_on_a_transparent_checkerb.png",
+      "sha256": "252dcd88a6e742e6bd2a3254f368eed63e2f6687dd5a22f329ef86de64b8dadd"
+    },
+    {
+      "id": "B05_corba_suau_dreta",
+      "file": "assets/sprites/walls/oxidized_hd/variants/B05_corba_suau_dreta.png",
+      "family": "corba_suau",
+      "px_width": 410,
+      "px_height": 378,
+      "suggested_local_turn_degrees": [
+        7,
+        16
+      ],
+      "alpha_channel": true,
+      "approved_for_automatic_placement": false,
+      "source_sheet": "a_clean_png_sprite_sheet_on_a_transparent_checkerb.png",
+      "sha256": "0c563611844826471507044530b6f17c38d0cc530f61a99fd71fea07f09e3098"
+    },
+    {
+      "id": "B06_transicio_esquerra",
+      "file": "assets/sprites/walls/oxidized_hd/variants/B06_transicio_esquerra.png",
+      "family": "transicio",
+      "px_width": 397,
+      "px_height": 381,
+      "suggested_local_turn_degrees": [
+        4,
+        11
+      ],
+      "alpha_channel": true,
+      "approved_for_automatic_placement": false,
+      "source_sheet": "a_clean_png_sprite_sheet_on_a_transparent_checkerb.png",
+      "sha256": "6f7641ab71591e108f7467cafd6a6b959a0170c40802d6e22b932691d576ccde"
+    },
+    {
+      "id": "B07_transicio_dreta",
+      "file": "assets/sprites/walls/oxidized_hd/variants/B07_transicio_dreta.png",
+      "family": "transicio",
+      "px_width": 465,
+      "px_height": 379,
+      "suggested_local_turn_degrees": [
+        4,
+        11
+      ],
+      "alpha_channel": true,
+      "approved_for_automatic_placement": false,
+      "source_sheet": "a_clean_png_sprite_sheet_on_a_transparent_checkerb.png",
+      "sha256": "fba0ea5d9cf5d25a3277f0aa5bbefd95321df2998f80d220a4a2dc1cd46bc45f"
+    }
+  ]
+}

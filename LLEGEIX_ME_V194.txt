@@ -1,0 +1,1 @@
+V194: La boca esquerda utilitza la mateixa amplada visible que el terra de galeria (0.65 * corredor.width), amb muntants 16% i alçada 1.25 * semiamplada. Sense alteracions de navegacio ni collisions. Aplicar sobre la V193.

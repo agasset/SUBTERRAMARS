@@ -1,0 +1,94 @@
+{
+  "version": "V121",
+  "biome": 1,
+  "rooms": [
+    {
+      "art_id": 18,
+      "mouth_count": 1,
+      "sprite": "room_18.png",
+      "sockets_uv": [
+        [
+          0.616,
+          0.325
+        ]
+      ],
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    {
+      "art_id": 4,
+      "mouth_count": 2,
+      "sprite": "room_04.png",
+      "sockets_uv": [
+        [
+          0.625,
+          0.33
+        ],
+        [
+          0.141,
+          0.679
+        ]
+      ],
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    {
+      "art_id": 1,
+      "mouth_count": 3,
+      "sprite": "room_01.png",
+      "sockets_uv": [
+        [
+          0.574,
+          0.292
+        ],
+        [
+          0.889,
+          0.523
+        ],
+        [
+          0.088,
+          0.782
+        ]
+      ],
+      "size": [
+        1448,
+        1086
+      ]
+    },
+    {
+      "art_id": 6,
+      "mouth_count": 4,
+      "sprite": "room_06.png",
+      "sockets_uv": [
+        [
+          0.626,
+          0.326
+        ],
+        [
+          0.962,
+          0.455
+        ],
+        [
+          0.693,
+          0.71
+        ],
+        [
+          0.115,
+          0.676
+        ]
+      ],
+      "size": [
+        1254,
+        1254
+      ]
+    }
+  ],
+  "notes": [
+    "Provisional manual calibration of 1/2/4 mouth centers, room 3 from F2 reference.",
+    "Godot run not performed; 20-cave procedural generation remains experimental."
+  ]
+}

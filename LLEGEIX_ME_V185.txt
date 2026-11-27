@@ -1,0 +1,7 @@
+SUBTERRA: MARS — V185 PROVA NOMÉS BOCA ESQUERRA
+
+Instal·la el ZIP a la carpeta que conté SubterraMars.
+Únicament es dibuixa el PNG de la boca més a l’esquerra de la sala seleccionada; sense cap gir. Les altres boques funcionals, indicadors i galeries es mantenen.
+Per provar: entra a una sala amb boca a l’esquerra i activa F3.
+No s’han canviat la llavor, les col·lisions ni les connexions.
+Per tornar a V184, instal·la el ZIP de retorn.

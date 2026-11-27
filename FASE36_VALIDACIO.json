@@ -1,0 +1,21 @@
+{
+  "base_phase": "FASE35",
+  "modified_scripts": [
+    "scripts/main.gd",
+    "scripts/cave_ambience.gd"
+  ],
+  "cleaned_asset_groups": {
+    "environment_hires_v2/oxidized": [
+      "gem_01..05",
+      "ore_01..05"
+    ],
+    "environment_hires_v3/oxidized": [
+      "rock_01..05"
+    ],
+    "environment_hires_v4/oxidized": [
+      "crack_01..02",
+      "pit_01..02",
+      "spike_01"
+    ]
+  }
+}

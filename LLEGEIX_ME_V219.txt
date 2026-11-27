@@ -1,0 +1,5 @@
+V219: ajust visual de la boira al terra real (sales i galeries).
+Aplicar sobre V218. No modifica revealed_mask ni el fog of war de navegacio.
+Elimina el marge de 44 unitats de parets de sala i els desplacaments de 48/38 de galeries quan el mode procedural esta activat (V216/V217 sense parets).
+Conserva boques, arcs, llums, col·lisions i navegacio.
+FITXER MODIFICAT: scripts/cave_lighting.gd

@@ -1,0 +1,17 @@
+SUBTERRA: MARS — V170 EXPERIMENTAL: PROCEDURAL DIRECTE
+
+BASE: V169 instal·lada (aquesta versió substitueix main.gd i world_generator.gd).
+
+Què canvia:
+- El primer bioma passa pel generador procedural orgànic DIRECTE, sense intentar abans el generador híbrid V168 ni el de sales PNG.
+- Les formes de totes les sales es calculen amb plantilla paramètrica a partir de la seed (500 opcions de plantilla, contorns orgànics).
+- No s'assignen PNG ni boques visuals a les sales generades.
+- Es dibuixen les sales i galeries amb la ruta de render procedural que ja existia al projecte.
+- Es mantenen els sistemes d'objectes, fauna, explorador, boira, llums, accions i partida.
+- El generador continua validant connexions, provant distribucions i calculant les màscares; procedural no vol dir instantani.
+
+IMPORTANT:
+- Provar en una còpia del projecte i amb una RUN NOVA; les partides desades conserven mapes antics.
+- Descomprimir a la carpeta PARE de SubterraMars, acceptant sobreescriure.
+- No s'ha executat Godot en aquest entorn. Pot requerir ajustos després de la primera prova.
+- Per retornar a V169, usar el ZIP separat de reversió, amb el mateix esquema de carpetes.

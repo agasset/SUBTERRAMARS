@@ -1,0 +1,17 @@
+SUBTERRA: MARS — FASE 35 · REVISIÓ DEL BIOMA OXIDAT
+
+Base: fase 34. Instal·lar sobre la fase 34, no sobre versions anteriors.
+
+CORRECCIONS COMPROVADES
+- L'estalagmita oxidada deixa de demanar spike_02.png (absent al paquet de fase 34).
+- Els dos forats oxidats de la fase 33 poden aparèixer; no recuperen el catàleg antic.
+- Vetes i esquerdes oxidades utilitzen crack_01/crack_02. Eliminada la regressió que pintava un ore_* com a veta.
+- Barranc oxidat: nova ruta única a la làmina HQ aprovada barranc_oxidat_01.png, ara a environment_hires_v5/oxidized/ravine_01.png.
+- No s'han canviat funcions de mineria, càlcul de col·lisions, màscares transitables o desament.
+- Les creus decoratives de cave_ambience.gd continuen eliminades de la fase 34; els marcadors funcionals de selecció no es toquen.
+
+LIMITACIONS I VALIDACIÓ
+- La fase 35 és una correcció tècnica sobre una base ja existent; no incorpora 10 variants originals noves de cada objecte.
+- No s'ha executat el joc en Godot: cal provar l'aspecte visual i el funcionament de l'editor.
+- Els barrancs continuen fent servir les mateixes zones de col·lisió, encara que el seu art canviï.
+- Les altres set bandes de biomes no es modifiquen.

@@ -1,0 +1,24 @@
+SUBTERRA: MARS — FASE 47 / PROVA DE PARETS SOBRE MALLA
+
+INSTAL·LACIO:
+1. Tanca Godot i guarda una copia de seguretat del projecte actual.
+2. Extreu aquest ZIP directament a C:\projectes (NO dins C:\projectes\SubterraMars).
+3. Accepta substituir SubterraMars\scripts\main.gd.
+4. Obre C:\projectes\SubterraMars a Godot i executa amb F5.
+
+QUE CANVIA:
+- S'elimina del renderitzat la franja panoramica F46_wall_strip.
+- Les cares de les parets del bioma oxidat incorporen geometria rocosa petita
+  creada sobre els segments de la malla real, sense deformar imatges grans.
+- El sistema existent de corbes i contorns continua essent el mateix.
+- Les entrades decoratives continuen desactivades com a la F46.
+- La correccio de la boira de la Fase 45/46 es conserva sense sobreescriure
+  scripts/cave_lighting.gd.
+
+LIMITACIO IMPORTANT:
+- Aquesta es una primera prova tecnica de relleu procedural, NO encara la
+  integracio dels 26 sprites aprovats en HD.
+- No podem validar visualment la fase dins de Godot en aquest entorn.
+- Si apareixen errors de parser, conserva el projecte i comunica la linia.
+
+La marca visual es FASE 47 - MALLA ROCOSA.

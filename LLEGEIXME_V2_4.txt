@@ -1,0 +1,13 @@
+SUBTERRA: MARS - V2.4 MALLA NETA
+
+Instal·lació: copiar el ZIP a la carpeta Projectes i seleccionar «Extreure aquí».
+Això actualitza Projectes/SubterraMars/scripts/cave_wall_mesh.gd.
+Fer còpia de seguretat abans de substituir.
+
+Canvis:
+- Retirades les facetes triangulars i els blocs opacs afegits a V2.1.
+- Una cara contínua per tram de paret i remat superior prim.
+- Fractures fines i variació moderada de colors.
+- Decoracions, terra, col·lisions i main.gd sense canvis.
+
+Pendent: prova visual a Godot; no s'ha executat el motor en aquest entorn.

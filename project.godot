@@ -18,6 +18,10 @@ config/name="SUBTERRA: MARS"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
+[autoload]
+
+SubterraTestShortcut="*res://scripts/subterra_test_shortcut.gd"
+
 [display]
 
 window/size/viewport_width=1440

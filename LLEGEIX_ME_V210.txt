@@ -1,0 +1,1 @@
+V210: parets rocoses visuals al perimetre de les sales procedurals. Retalls reals de boques existents, sense canvis de col·lisio, navegacio, objectes o fog. Aplicar sobre V209. Prova visual pendent de Godot.

@@ -1,0 +1,3 @@
+V134 - Correccio d'acces a inactive_levels en retornar a un estrat anterior.
+Aplicar sobre V133: extreure a Projectes/ conservant SubterraMars/.
+Aquest pedaç evita el crash si manquen dades, pero no recupera estrats perduts.

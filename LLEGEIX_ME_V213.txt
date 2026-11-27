@@ -1,0 +1,1 @@
+V213: mapa procedural amb un unic contorn compartit pel farciment i la vora cian; sense segona superposicio booleana. En vista isometrica desactivem el segon revestiment V172 duplicat, mantenint la paret V210. No es canvien la seed, la boira, els accessos, les col·lisions ni la navegacio. Aplicar sobre V212.

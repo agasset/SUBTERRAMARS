@@ -1,0 +1,1 @@
+V196: boca esquerra, arc amb peus calculats a la interseccio de les vores reals de la galeria i el contorn de la sala. Aplicar sobre V195.

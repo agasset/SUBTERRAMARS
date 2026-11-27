@@ -1,0 +1,12 @@
+SUBTERRA: MARS — V179 Prova de diagnòstic de boques
+
+Instal·lació: descomprimeix aquest ZIP a la carpeta mare de SubterraMars i accepta sobreescriure. Requereix V178.
+
+- Reintenta la càrrega del PNG si encara no estava importat.
+- Dibuixa les boques a la capa final del joc.
+- Si la imatge no es pot carregar, dibuixa un cercle vermell buit al centre de la boca.
+- F3 mostra el text V179 BOQUES amb el nombre de sortides, intents, dibuixos i estat PNG.
+
+Interpretació: si F3 informa 0 sortides, el problema és la detecció de sortides; si 0 intents, la posició és fora de pantalla; si PNG ERROR, la textura no s'ha carregat; si els dibuixos són >0 però no apareixen, el problema és la renderització/capa.
+
+Aquesta és una versió de diagnòstic; no s'ha pogut executar Godot per validar-ne la representació.

@@ -1,0 +1,249 @@
+{
+  "ore_ferro_intacte.png": {
+    "size": [
+      426,
+      395
+    ],
+    "bbox": [
+      32,
+      32,
+      394,
+      363
+    ],
+    "border_alpha": 0
+  },
+  "ore_ferro_esgotat.png": {
+    "size": [
+      419,
+      372
+    ],
+    "bbox": [
+      32,
+      32,
+      387,
+      340
+    ],
+    "border_alpha": 0
+  },
+  "ore_quars_intacte.png": {
+    "size": [
+      427,
+      412
+    ],
+    "bbox": [
+      32,
+      32,
+      395,
+      380
+    ],
+    "border_alpha": 0
+  },
+  "ore_quars_esgotat.png": {
+    "size": [
+      404,
+      352
+    ],
+    "bbox": [
+      32,
+      32,
+      372,
+      320
+    ],
+    "border_alpha": 0
+  },
+  "ore_magnetita_intacte.png": {
+    "size": [
+      440,
+      388
+    ],
+    "bbox": [
+      32,
+      32,
+      408,
+      356
+    ],
+    "border_alpha": 0
+  },
+  "ore_magnetita_esgotat.png": {
+    "size": [
+      422,
+      370
+    ],
+    "bbox": [
+      32,
+      32,
+      390,
+      338
+    ],
+    "border_alpha": 0
+  },
+  "crack_01.png": {
+    "size": [
+      386,
+      349
+    ],
+    "bbox": [
+      32,
+      32,
+      354,
+      317
+    ],
+    "border_alpha": 0
+  },
+  "crack_02.png": {
+    "size": [
+      402,
+      346
+    ],
+    "bbox": [
+      32,
+      32,
+      370,
+      314
+    ],
+    "border_alpha": 0
+  },
+  "crack_03.png": {
+    "size": [
+      440,
+      349
+    ],
+    "bbox": [
+      32,
+      32,
+      408,
+      317
+    ],
+    "border_alpha": 0
+  },
+  "vein_01.png": {
+    "size": [
+      483,
+      298
+    ],
+    "bbox": [
+      32,
+      32,
+      451,
+      266
+    ],
+    "border_alpha": 0
+  },
+  "vein_02.png": {
+    "size": [
+      467,
+      315
+    ],
+    "bbox": [
+      32,
+      32,
+      435,
+      283
+    ],
+    "border_alpha": 0
+  },
+  "vein_03.png": {
+    "size": [
+      452,
+      314
+    ],
+    "bbox": [
+      32,
+      32,
+      420,
+      282
+    ],
+    "border_alpha": 0
+  },
+  "pit_01.png": {
+    "size": [
+      914,
+      594
+    ],
+    "bbox": [
+      32,
+      32,
+      882,
+      562
+    ],
+    "border_alpha": 0
+  },
+  "pit_02.png": {
+    "size": [
+      907,
+      634
+    ],
+    "bbox": [
+      32,
+      32,
+      875,
+      602
+    ],
+    "border_alpha": 0
+  },
+  "spike_01.png": {
+    "size": [
+      840,
+      959
+    ],
+    "bbox": [
+      32,
+      32,
+      808,
+      927
+    ],
+    "border_alpha": 0
+  },
+  "ravine_01.png": {
+    "size": [
+      1051,
+      678
+    ],
+    "bbox": [
+      32,
+      32,
+      1019,
+      646
+    ],
+    "border_alpha": 0
+  },
+  "landmark_02.png": {
+    "size": [
+      809,
+      604
+    ],
+    "bbox": [
+      32,
+      32,
+      777,
+      572
+    ],
+    "border_alpha": 0
+  },
+  "landmark_01.png": {
+    "size": [
+      826,
+      592
+    ],
+    "bbox": [
+      32,
+      32,
+      794,
+      560
+    ],
+    "border_alpha": 0
+  },
+  "landmark_03.png": {
+    "size": [
+      1325,
+      538
+    ],
+    "bbox": [
+      32,
+      32,
+      1293,
+      506
+    ],
+    "border_alpha": 0
+  }
+}

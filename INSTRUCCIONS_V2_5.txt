@@ -1,0 +1,9 @@
+SUBTERRA: MARS - Parets V2.5
+
+Correccio: les formacions de les parets del bioma oxidat es renderitzen amb formacions_gruta.png (canal alfa) en lloc de dibuixar-se com a quadrilaters opacs.
+
+Instal·lacio: situa aquest ZIP a la carpeta Projectes i selecciona Extreure aqui. Ha de substituir SubterraMars/scripts/main.gd. Fes copia de seguretat abans.
+
+Cap fitxer d assets ni decoracions queda substituit.
+
+Reinicia Godot i comprova la base del bioma i les entrades del passadis.

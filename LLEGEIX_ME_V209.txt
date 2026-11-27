@@ -1,0 +1,1 @@
+V209: UV proporcionals a distancia recorreguda i al perfil real de la volta, amb escala de textura isotropica i continuada entre trams. Redueix nervis dibuixats. No modifica arcs, llums, navegacio, col.lisions, boira ni boques lliures. Aplicar sobre V208.

@@ -1,0 +1,9 @@
+V122 - SUBTERRA MARS - GENERACIO DE NIVELLS A PARTIR DE BOQUES REALS
+Instal.lacio: extreure dins de Projectes sobre la V121. Iniciar una expedicio NOVA.
+Els quatre PNG i room_geometry_v48.json es mantenen de la V121.
+No modifica prova F2. Sense validacio runtime de Godot en aquest entorn.
+
+Objectiu: 20 sales, 19 galeries; 1, 2, 3 i 4 boques per tipus.
+Les rutes comparteixen geometria amb F2, moviment i render.
+No utilitza PNG de galeries antigues ni connexions falses com a fallback.
+Una llavor sense una disposicio valida retorna un error, no una galeria travessant parets.

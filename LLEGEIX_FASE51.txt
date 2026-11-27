@@ -1,0 +1,18 @@
+SUBTERRA: MARS - FASE 51 - MOSTRA DE RELLEU HD
+
+Descomprimeix aquest ZIP directament a C:\projectes.
+La carpeta base del ZIP ja es diu SubterraMars.
+
+Que fa aquesta fase:
+- Manté el joc principal.
+- Desactiva temporalment les entrades de galeria del bioma oxidat.
+- Afegeix UNA mostra RECTA i UNA mostra CORBA amb sprites HD reals aprovats.
+- No toca encara la resta de parets.
+
+Fitxers inclosos:
+- SubterraMars/scripts/main.gd
+- SubterraMars/assets/sprites/walls/oxidized_hd_samples/R1_basica.png
+- SubterraMars/assets/sprites/walls/oxidized_hd_samples/C1_corba_ampla.png
+
+Objectiu:
+Validar si el relleu HD real es veu bé sobre la sala abans d'estendre-ho a tota la malla.

@@ -1,0 +1,28 @@
+SUBTERRA: MARS — FASE 24 / RECUPERACIÓ VISUAL DESPRÉS DE FASE 23
+
+CONTINGUT:
+- main.gd recuperat EXACTAMENT de la fase 22 (no de la fase 23).
+- cave_ambience.gd recuperat EXACTAMENT de la fase 22.
+
+Això restaura les referències a:
+- Roques il·lustrades per bioma (80 PNG, fases 16-20)
+- Vetes de terra il·lustrades (fase 17-18)
+- Jaciments minables il·lustrats (fase 17)
+- Forats, gemes i formacions il·lustrats (fase 21)
+- Barrancs il·lustrats (fase 14-15)
+
+La fase 22 ja elimina l'augment de mida segons la variant dels assets ambientals.
+No s'han canviat els PNG ni els fitxers de desament.
+
+INSTAL·LACIÓ:
+1. Tanca el joc i fes còpia de seguretat del projecte.
+2. Necessites tenir els PNG de les fases 14-21 ja instal·lats.
+3. Extreu el ZIP a C:\projectes i accepta substituir aquests dos scripts.
+4. Torna a obrir Godot, comprova si hi ha errors de recursos i prova una cova.
+
+VALIDACIÓ:
+- S'ha comprovat la presència de les referències a les il·lustracions en els dos scripts.
+- Es comprova que els scripts són còpia exacta de la fase 22.
+- NO s'ha executat Godot perquè no hi ha executable Godot en aquest entorn.
+- Si el projecte local té canvis propis posteriors a la fase 22 en aquests scripts,
+  aquest ZIP els sobreescriurà: fes-ne una còpia abans d'instal·lar.

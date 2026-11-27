@@ -1,0 +1,21 @@
+SUBTERRA: MARS — FASE 55 — UNA PARET RECTA PERPENDICULAR A LA MALLA
+
+PROVA: col·loca UNA única paret R1 en alta definició, a escala uniforme,
+amb el seu centre al punt mig d'un tram de la malla actual, i amb l'eix llarg
+perpendicular al tram en projecció 2D.
+
+És només una prova d'orientació/ancoratge, no una paret definitiva.
+No canvia cap col·lisió, geometria, connexió, guardat ni resta de parets.
+F9 activa o desactiva aquesta mostra.
+
+INSTAL·LACIÓ: Tanca Godot, fes còpia de seguretat de scripts/main.gd
+ i extreu el ZIP directament a C:\projectes. La carpeta arrel és SubterraMars.
+Executa amb F5 i mira una sala del bioma oxidat (nivells 1-3).
+
+Si la imatge apareix girada de manera estranya, això confirma que
+el sprite isomètric necessita una variant d'orientació específica;
+no ho corregirem escalant-lo ni projectant-lo.
+
+Prova estàtica del codi/ZIP; no s'ha executat dins Godot en aquest entorn.
+
+CORRECCIO: draw_set_transform restablert amb Vector2.ZERO, 0.0, Vector2.ONE (Godot 4).

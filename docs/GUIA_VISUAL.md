@@ -62,6 +62,8 @@ Identitat gràfica: [Logo pixel art de Subterra: Marte.png](https://chatgpt.com/
 
 Els sis biomes i les dues zones finals comparteixen el mateix sistema de paviments pixel art repetits en coordenades del món, ordre de profunditat, llums, col·lisions i organismes. Cadascun utilitza la seva paleta i material. Les entrades que ja tenien base disposen de mòdul pixel art coherent; el Nucli conserva la funció final i no incorpora cap taller nou. Recursos i prompts: `PROMPTS_CAVERNES_CRISTALLINES.md` i `PROMPTS_BIOMES_RESTANTS.md`. Les imatges segueixen sent materials/sprites aplicats a geometria procedural, no fons fixos.
 
+La base exterior es recolza directament sobre el paisatge; no hi ha una plataforma pavimentada dibuixada sota els edificis.
+
 ### Ambientació i relleu per bioma — 20/11/2026
 
 Cristalls ambientals, formacions altes, goteres i forats cecs utilitzen sprites pixel art isomètrics específics dels vuit perfils. La boca natural del descens comparteix aquests materials abans de la instal·lació de l’ascensor. Els ressalts de terra i parets reutilitzen la textura i paleta del bioma amb geometria 2D de representació; no alteren l’ancoratge del terra ni el contracte de coordenades. Els petits desnivells són transitables; les formacions i forats reserven obstacles a la màscara compartida. Vegeu PROMPTS_AMBIENT_COVES.md.
@@ -77,3 +79,11 @@ L’escut no té cap marc, halo ni anella al voltant del personatge: estat i cà
 ### Llacs plans — 21/11/2026
 
 Les basses utilitzen basses_biomes_planes.png, marge rocós estret i textura zenital projectada sobre la planta amb la mateixa compressió vertical que el terra. Base tangent/interior de la sala amb extrem prim ancorat a paret; s'ometen emplaçaments que envaeixen decoració o base. Aquesta revisió substitueix la placa rocosa ampla dels llacs anteriors. Prompt a PROMPT_BASSES_PLANES.md. La fauna es representa sense anella violeta també a les icones.
+
+### Vestigis antics i marcadors de modificador — 21/11/2026
+
+Els vestigis d’una civilització marciana prèvia són petits conjunts de pedra tallada i runes pixelades, erosionats i tenyits amb accents del bioma. La seva freqüència augmenta amb la profunditat; als estrats superiors només apareixen en comptades sales. Són decoració baixa, amb posició determinista desada al món, i no canvien la màscara transitable. Els modificadors disponibles per comprar destaquen amb vora i text ambre; l’estrella de sala completa es dibuixa en primer pla per mantenir-se llegible.
+
+### Casc i dipòsit d’oxigen — 21/11/2026
+
+El casc d’exploració i el dipòsit d’oxigen són equipament amb targetes de nivell i millores pròpies. Les bateries del casc i les reserves portàtils d’oxigen són subministraments separats, amb accions de compra visibles. La interfície mostra tant la càrrega/capacitat actual com les unitats de recanvi.

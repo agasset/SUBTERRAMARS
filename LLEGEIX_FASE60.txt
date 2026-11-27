@@ -1,0 +1,15 @@
+SUBTERRA: MARS - FASE 60 - MOSTRA DE DUES PARETS SENSE DUPLICAR EL MUR ANTIC
+
+Descomprimeix aquest ZIP directament a C:\projectes.
+Ja conte la carpeta arrel SubterraMars/.
+Fes una copia del scripts/main.gd abans de substituir-lo.
+
+Objectiu de la prova:
+- Manté exactament els dos sprites HD i la col·locació de la Fase 58.
+- Amaga només els fragments originals de la paret posterior coberts pels dos sprites.
+- Conserva intacte el contorn de la malla, el terra, les connexions i les col·lisions.
+- Dibuixa els objectes de la sala davant de les parets en la prova activa.
+- F9 alterna la vista de prova / l'original.
+- No canvia les parets dels altres biomes ni les entrades decoratives.
+
+Cal comprovar dins de Godot amb F5. No s'ha executat Godot en l'entorn de preparació.

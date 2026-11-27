@@ -1,0 +1,8 @@
+SUBTERRA MARS — FASE 26 (correcció focalitzada)
+Base: main.gd de la FASE 25, per preservar les integracions actuals.
+- Jaciments: amplada base 27 -> 19 unitats; rectangle de clic mantingut sincronitzat amb el sprite.
+- Eliminat cercle lluent flotant del mineral i substituït per dos petits reflexos locals.
+- Minerals sense eina/modificador: tint mat sense llum.
+- Vetes decoratives: amplada base 23 -> 18 unitats.
+- Sense canvis a sprites de roques normals, barrancs, coves, mapa, mineria ni desaments.
+IMPORTANT: no s'ha provat amb Godot; cal revisar si les mides resulten adequades al zoom.

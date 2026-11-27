@@ -1,0 +1,23 @@
+SUBTERRA: MARS — FASE 72 (PROVA CONTROLADA DE 3 PECES)
+
+IMPORTANT: Aquesta fase RECUPERA el codi de la Fase 70, NO la generacio global
+fallida de la Fase 71. La prova queda limitada a la sala seleccionada.
+
+- Parets originals del bioma oxidat invisibles quan F9 activa la prova.
+- Validacio de les fins a 3 peces abans de dibuixar-les:
+  * mida de la base respecte al tram del terra,
+  * sentit de la curvatura,
+  * error del perfil (5 mostres),
+  * solapament entre peces,
+  * separacio respecte a la peca anterior.
+- Si una peca no encaixa, NO es dibuixa; poden quedar buits durant la prova.
+- Manté els objectes per davant de les parets.
+- No canvia col·lisions ni la generacio de sales i galeries.
+
+INSTAL·LACIO:
+Descomprimeix a C:\projectes, accepta substitucions i inicia Godot amb F5.
+
+VALIDACIO:
+No s'ha pogut executar Godot en aquest entorn. Prova una sola sala i envia
+una captura. Si no apareix cap paret, el filtre d'encaix es massa estricte;
+NO s'ha de reactivar la Fase 71 per compensar-ho.

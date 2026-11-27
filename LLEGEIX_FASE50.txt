@@ -1,0 +1,16 @@
+SUBTERRA MARS - FASE 50: DIAGNOSTIC DE PARETS
+
+Descomprimeix aquest ZIP a C:\projectes, amb Godot tancat.
+Es substitueix nomes SubterraMars/scripts/main.gd. Fes una copia de seguretat abans.
+
+Executa F5, obre una sala del bioma oxidat (nivells 1-3).
+Hauries de veure una mostra de paret turquesa (RECTA 50) i si hi ha
+un tram corb adequat, una altra de taronja (CORBA 50).
+F9 mostra o amaga la comparacio. La resta del joc continua igual.
+
+Aquesta es una prova de dibuix inequívoca. Els colors intensos son nomes
+per validar la projeccio i les unions. Encara no son els sprites HD finals.
+No es modifiquen savegames, terreny, fog, rutes ni col·lisions.
+
+Corregit bug F49: el test invisible depenia d’identitat room però
+la rutina rebia depth_batch. Ara es dibuixa a _draw_isometric_room.

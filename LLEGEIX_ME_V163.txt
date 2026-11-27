@@ -1,0 +1,13 @@
+SUBTERRA: MARS V163 - ACTUALITZACIO CONSOLIDADA
+
+Descomprimeix aquest ZIP a la carpeta que CONTE la carpeta SubterraMars. Accepta sobreescriure.
+Inclou el codi acumulat fins a V162 i les llums D de V161. No cal aplicar les versions intermedies.
+
+Canvis V163:
+- Els marcadors ? al centre exacte de les boques, visibles en descobrir-se amb la boira, sense esperar al 100% de la sala.
+- Les icones conegudes de flora i minerals es mostren mentre s'escaneja la sala, un cop revelada la posicio.
+- El clic ESQUERRE permet baixar des de la superficie, usar els accessos entre estrats i activar el taller de la base del bioma.
+- Terra de galeria amb ample constant (sense estrenyiment al final), llums separades de les boques, menys llums i sense llums sobre revolts molt pronunciats.
+- Conserva el canvi V162 que impedeix que la fauna mobil bloquegi l'astronauta, el desament V158 i les barres de generacio.
+
+No s'ha executat ni validat en Godot; fes una copia de seguretat abans de substituir l'script.

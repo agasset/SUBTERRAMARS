@@ -1,0 +1,29 @@
+{
+  "source_phase": "FASE 34",
+  "assets": [
+    {
+      "path": "assets/sprites/environment_hires_v5/oxidized/ravine_01.png",
+      "size": [
+        784,
+        496
+      ],
+      "corners_alpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "scripts": {
+    "main.gd": {
+      "lines": 13831,
+      "sha256": "d1c1f38fc9abc37cb2bb7aee3d7113af455c4b0613f9b04b4bbc331f9c6c9147"
+    },
+    "cave_ambience.gd": {
+      "lines": 217,
+      "sha256": "e127e02aed58b22c60672f2edd76e487c25a46f85abd9491038eda730c24e7dd"
+    }
+  },
+  "godot_executed": false
+}

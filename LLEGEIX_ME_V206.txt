@@ -1,0 +1,5 @@
+SUBTERRA: MARS V206
+Base V205.
+Les llums D del terra de les galeries es projecten segons la tangent i la normal real de cada galeria, com els arcs.
+La geometria, les col·lisions, l'espaiat de llums, la boira i el criteri d'encesa no canvien.
+Requereix provar l'aspecte en Godot.

@@ -1,140 +1,495 @@
+
 extends Node
+
 var enabled := true
 var settings_enabled := true
-const MUSIC_PATHS := ["res://assets/audio/music/subterranean_pulse.mp3","res://assets/audio/music/stone_echoes.mp3"]
+
+const MUSIC_DIRECTORY := "res://assets/audio/music"
+const EFFECT_DIRECTORY := "res://assets/audio/effects"
+
+const MUSIC_PATHS: Array[String] = [
+	"res://assets/audio/music/stone_echoes.mp3",
+	"res://assets/audio/music/subterranean_pulse.mp3"
+]
+
 var music_enabled := true
 var music_volume := 0.25
 var music_index := 0
 var music_player: AudioStreamPlayer
-var music_tracks: Array[AudioStreamMP3] = []
+var music_tracks: Array[AudioStream] = []
+
 var clips: Dictionary = {}
 var voices: Array[AudioStreamPlayer] = []
 var cooldowns: Dictionary = {}
+
 var scan_clock := 0.0
 var tool_clock := 0.0
 var alarm_clock := 0.0
 var last_status := ""
 var last_light := false
 var last_photo := false
+var footsteps_distance := 0.0
+
+var cave_ambience_player: AudioStreamPlayer
+var water_ambience_player: AudioStreamPlayer
+var ambience_room := -2
+var ambience_water_present := false
+
+
 func _ready() -> void:
 	var settings := ConfigFile.new()
-	if settings.load(_settings_path())==OK:
-		enabled=bool(settings.get_value("audio","effects_enabled",true))
-		music_enabled=bool(settings.get_value("audio","music_enabled",true))
-		music_volume=clampf(float(settings.get_value("audio","music_volume",0.25)),0,1)
-	music_player=AudioStreamPlayer.new()
+
+	if settings.load(_settings_path()) == OK:
+		enabled = bool(
+			settings.get_value("audio", "effects_enabled", true)
+		)
+		music_enabled = bool(
+			settings.get_value("audio", "music_enabled", true)
+		)
+		music_volume = clampf(
+			float(settings.get_value("audio", "music_volume", 0.25)),
+			0.0,
+			1.0
+		)
+
+	music_player = AudioStreamPlayer.new()
 	add_child(music_player)
 	music_player.finished.connect(_next_music_track)
-	for path in MUSIC_PATHS:
-		var track := load(path).duplicate() as AudioStreamMP3
-		track.loop=false
-		music_tracks.append(track)
+
+	_load_music_tracks()
 	_apply_music_volume()
-	if music_enabled: _play_music_track()
+
+	if music_enabled:
+		_play_music_track()
+
 	for i in range(6):
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
 		voices.append(voice)
+
+	cave_ambience_player = _ambience_player("cave_ambience")
+	water_ambience_player = _ambience_player("water_ambience")
+
 	get_tree().node_added.connect(_node_added)
-func _node_added(node: Node) -> void:
-	if node is Button and get_parent().is_ancestor_of(node):
-		node.pressed.connect(func() -> void: play("ui"))
-func set_enabled(value: bool) -> void:
-	enabled = value
-	if not enabled:
-		for voice in voices: voice.stop()
+
+
+func _ambience_player(clip_name: String) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.name = clip_name
+	player.volume_db = -27.0
+	add_child(player)
+
+	var custom_path := EFFECT_DIRECTORY.path_join(
+		clip_name + ".ogg"
+	)
+
+	if not ResourceLoader.exists(custom_path):
+		custom_path = EFFECT_DIRECTORY.path_join(
+			clip_name + ".wav"
+		)
+
+	if ResourceLoader.exists(custom_path):
+		var stream: Resource = load(custom_path)
+
+		if stream is AudioStream:
+			player.stream = stream.duplicate() as AudioStream
+			player.stream.set("loop", true)
+
+	return player
+
+
+# ============================================================
+# MUSIC SYSTEM - WINDOWS EXPORT COMPATIBLE
+# ============================================================
+
+func _load_music_tracks() -> void:
+	music_tracks.clear()
+	music_index = 0
+
+	for path in MUSIC_PATHS:
+		if not ResourceLoader.exists(path):
+			push_error("Music file not found: " + path)
+			continue
+
+		var loaded: Resource = load(path)
+
+		if loaded is AudioStream:
+			var track := loaded.duplicate() as AudioStream
+			track.set("loop", false)
+			music_tracks.append(track)
+		else:
+			push_error("Invalid music resource: " + path)
+
+	if music_tracks.is_empty():
+		push_error("No music tracks loaded!")
+	else:
+		print(
+			"SUBTERRA: MARS - Music tracks loaded: ",
+			music_tracks.size()
+		)
+
+
+func _apply_music_volume() -> void:
+	if music_player == null:
+		return
+
+	music_player.volume_db = (
+		linear_to_db(music_volume)
+		if music_volume > 0.0
+		else -80.0
+	)
+
+
+func _play_music_track() -> void:
+	if music_tracks.is_empty():
+		return
+
+	if music_player == null:
+		return
+
+	if music_index < 0 or music_index >= music_tracks.size():
+		music_index = 0
+
+	music_player.stream = music_tracks[music_index]
+	music_player.play()
+
+
+func _next_music_track() -> void:
+	if music_tracks.is_empty():
+		return
+
+	music_index = (music_index + 1) % music_tracks.size()
+
+	if music_enabled:
+		_play_music_track()
+
+
+func set_music_enabled(value: bool) -> void:
+	music_enabled = value
+
+	if music_player != null:
+		if value:
+			if not music_player.playing:
+				_play_music_track()
+			music_player.stream_paused = false
+		else:
+			music_player.stream_paused = true
+
 	_save_settings()
+
+
+func set_music_volume(value: float) -> void:
+	music_volume = clampf(value, 0.0, 1.0)
+	_apply_music_volume()
+	_save_settings()
+
+
+# ============================================================
+# AUDIO SETTINGS
+# ============================================================
 
 func _settings_path() -> String:
 	return "user://audio_settings.cfg"
 
+
 func _save_settings() -> void:
-	if not settings_enabled: return
+	if not settings_enabled:
+		return
+
 	var settings := ConfigFile.new()
-	settings.set_value("audio","effects_enabled",enabled)
-	settings.set_value("audio","music_enabled",music_enabled)
-	settings.set_value("audio","music_volume",music_volume)
+
+	settings.set_value(
+		"audio",
+		"effects_enabled",
+		enabled
+	)
+	settings.set_value(
+		"audio",
+		"music_enabled",
+		music_enabled
+	)
+	settings.set_value(
+		"audio",
+		"music_volume",
+		music_volume
+	)
+
 	settings.save(_settings_path())
 
-func _apply_music_volume() -> void:
-	music_player.volume_db=linear_to_db(music_volume) if music_volume>0 else -80.0
 
-func _play_music_track() -> void:
-	if music_tracks.is_empty(): return
-	music_player.stream=music_tracks[music_index]
-	music_player.play()
+func set_enabled(value: bool) -> void:
+	enabled = value
 
-func _next_music_track() -> void:
-	music_index=(music_index+1)%music_tracks.size()
-	if music_enabled: _play_music_track()
+	if not enabled:
+		for voice in voices:
+			voice.stop()
 
-func set_music_enabled(value: bool) -> void:
-	music_enabled=value
-	if value:
-		if not music_player.playing: _play_music_track()
-		music_player.stream_paused=false
-	else:
-		music_player.stream_paused=true
 	_save_settings()
 
-func set_music_volume(value: float) -> void:
-	music_volume=clampf(value,0,1)
-	_apply_music_volume()
-	_save_settings()
+
+# ============================================================
+# AUDIO EFFECTS
+# ============================================================
+
+func _node_added(node: Node) -> void:
+	if node is Button and get_parent().is_ancestor_of(node):
+		node.pressed.connect(
+			func() -> void:
+				play("ui")
+		)
+
+
 func _clip(kind: String) -> AudioStreamWAV:
-	if clips.has(kind): return clips[kind]
-	var spec: Array = {"ui":[0.045,750.0,1050.0],"denied":[0.22,240.0,130.0],"scan":[0.12,950.0,1450.0],"tool":[0.1,110.0,65.0],"complete":[0.32,620.0,1250.0],"alarm":[0.45,550.0,880.0],"photo":[0.09,1700.0,250.0],"service":[0.18,360.0,760.0],"light":[0.06,420.0,620.0],"weapon":[0.16,1500.0,140.0],"shield":[0.20,320.0,1100.0],"predator":[0.34,140.0,65.0]}[kind]
+	if clips.has(kind):
+		return clips[kind]
+
+	var spec: Array = {
+		"ui": [0.045, 750.0, 1050.0],
+		"denied": [0.22, 240.0, 130.0],
+		"scan": [0.12, 950.0, 1450.0],
+		"tool": [0.1, 110.0, 65.0],
+		"rockfall": [0.18, 180.0, 52.0],
+		"footstep": [0.07, 115.0, 78.0],
+		"complete": [0.32, 620.0, 1250.0],
+		"alarm": [0.45, 550.0, 880.0],
+		"photo": [0.09, 1700.0, 250.0],
+		"service": [0.18, 360.0, 760.0],
+		"light": [0.06, 420.0, 620.0],
+		"weapon": [0.16, 1500.0, 250.0],
+		"shield": [0.20, 320.0, 1100.0],
+		"predator": [0.34, 140.0, 65.0]
+	}[kind]
+
 	var count := int(float(spec[0]) * 22050)
+
 	var bytes := PackedByteArray()
 	bytes.resize(count * 2)
+
 	var phase := 0.0
+
 	for i in range(count):
 		var t := float(i) / count
-		var frequency := lerpf(float(spec[1]),float(spec[2]),t)
-		if kind == "alarm": frequency = float(spec[1]) if t < 0.5 else float(spec[2])
+
+		var frequency := lerpf(
+			float(spec[1]),
+			float(spec[2]),
+			t
+		)
+
+		if kind == "alarm":
+			frequency = (
+				float(spec[1])
+				if t < 0.5
+				else float(spec[2])
+			)
+
 		phase += TAU * frequency / 22050.0
-		var value := sin(phase) * sin(PI * t) * exp(-t * 2.0)
-		if kind == "tool" or kind == "photo": value += sin(phase * 7.31) * 0.25 * (1.0-t)
-		bytes.encode_s16(i * 2, int(clampf(value,-1,1) * 15000))
+
+		var value := (
+			sin(phase)
+			* sin(PI * t)
+			* exp(-t * 2.0)
+		)
+
+		if kind == "tool" or kind == "photo":
+			value += (
+				sin(phase * 7.31)
+				* 0.25
+				* (1.0 - t)
+			)
+
+		bytes.encode_s16(
+			i * 2,
+			int(clampf(value, -1.0, 1.0) * 15000)
+		)
+
 	var clip := AudioStreamWAV.new()
 	clip.format = AudioStreamWAV.FORMAT_16_BITS
 	clip.mix_rate = 22050
 	clip.data = bytes
+
 	clips[kind] = clip
+
 	return clip
+
+
+func _effect_clip(kind: String) -> AudioStream:
+	if clips.has(kind):
+		return clips[kind]
+
+	for extension in ["ogg", "wav"]:
+		var custom_path := EFFECT_DIRECTORY.path_join(
+			kind + "." + extension
+		)
+
+		if ResourceLoader.exists(custom_path):
+			var custom: Resource = load(custom_path)
+
+			if custom is AudioStream:
+				clips[kind] = custom
+				return custom
+
+	return _clip(kind)
+
+
 func play(kind: String) -> void:
-	if not enabled or voices.is_empty(): return
+	if not enabled or voices.is_empty():
+		return
+
 	var now := Time.get_ticks_msec()
-	if now - int(cooldowns.get(kind, -10000)) < 100: return
+
+	if now - int(cooldowns.get(kind, -10000)) < 100:
+		return
+
 	cooldowns[kind] = now
+
 	for voice in voices:
 		if not voice.playing:
-			voice.stream = _clip(kind)
-			voice.volume_db = -14.0 if kind == "alarm" else (-24.0 if kind == "ui" else -19.0)
+			voice.stream = _effect_clip(kind)
+
+			voice.volume_db = (
+				-14.0 if kind == "alarm"
+				else -24.0 if kind == "ui"
+				else -28.0 if kind == "footstep"
+				else -19.0
+			)
+
 			voice.play()
 			break
+
+
+# ============================================================
+# CAVE AMBIENCE
+# ============================================================
+
+func _update_cave_ambience(game) -> void:
+	var room := -1
+	var wet := false
+
+	if not game.surface_mode:
+		room = int(game.current_cave_id)
+
+		if room >= 0:
+			for detail in game.render_surface_details.get(room, []):
+				if int(detail.get("kind", -1)) == 3:
+					wet = true
+					break
+
+	if room != ambience_room:
+		ambience_room = room
+
+		if (
+			room >= 0
+			and enabled
+			and is_instance_valid(cave_ambience_player)
+			and cave_ambience_player.stream != null
+			and not cave_ambience_player.playing
+		):
+			cave_ambience_player.play()
+
+		elif is_instance_valid(cave_ambience_player):
+			cave_ambience_player.stop()
+
+	if wet != ambience_water_present:
+		ambience_water_present = wet
+
+		if (
+			wet
+			and enabled
+			and is_instance_valid(water_ambience_player)
+			and water_ambience_player.stream != null
+			and not water_ambience_player.playing
+		):
+			water_ambience_player.play()
+
+		elif is_instance_valid(water_ambience_player):
+			water_ambience_player.stop()
+
+
+# ============================================================
+# GAME AUDIO EVENTS
+# ============================================================
+
 func _process(delta: float) -> void:
 	var game = get_parent()
-	if not is_instance_valid(game.status_label): return
+
+	if not is_instance_valid(game.status_label):
+		return
+
+	_update_cave_ambience(game)
+
+	if not enabled or game.surface_mode:
+		if is_instance_valid(cave_ambience_player):
+			cave_ambience_player.stop()
+
+		if is_instance_valid(water_ambience_player):
+			water_ambience_player.stop()
+
+	if game.moving and not game.surface_mode and enabled:
+		footsteps_distance += delta
+
+		if footsteps_distance >= 0.34:
+			footsteps_distance = 0.0
+			play("footstep")
+	else:
+		footsteps_distance = 0.0
+
 	if game.flashlight_on != last_light:
 		last_light = game.flashlight_on
 		play("light")
-	if game.taking_field_photo and not last_photo: play("photo")
+
+	if game.taking_field_photo and not last_photo:
+		play("photo")
+
 	last_photo = game.taking_field_photo
+
 	scan_clock -= delta
 	tool_clock -= delta
 	alarm_clock -= delta
+
 	if game.bio_scan_room >= 0 and scan_clock <= 0:
 		play("scan")
 		scan_clock = 0.55
-	if (game.mining_cave >= 0 or game.rockfall_clear_remaining > 0) and tool_clock <= 0:
+
+	if game.mining_cave >= 0 and tool_clock <= 0:
 		play("tool")
-		tool_clock = 0.32
-	if not game.surface_mode and alarm_clock <= 0 and (game.health <= 15.0 or game.oxygen_seconds <= game.call("_oxygen_capacity") * 0.1 or (game.flashlight_on and game.call("_flashlight_charge_percent") <= 10.0)):
+		tool_clock = 0.55
+
+	elif game.rockfall_clear_remaining > 0 and tool_clock <= 0:
+		play("rockfall")
+		tool_clock = 0.55
+
+	if (
+		not game.surface_mode
+		and alarm_clock <= 0
+		and (
+			game.health <= 15.0
+			or game.oxygen_seconds
+			<= game.call("_oxygen_capacity") * 0.1
+			or (
+				game.flashlight_on
+				and game.call("_flashlight_charge_percent") <= 10.0
+			)
+		)
+	):
 		play("alarm")
 		alarm_clock = 6.0
+
 	var status: String = game.status_label.text
+
 	if status != last_status:
 		last_status = status
-		if status.contains("ESCANEIG 100%") or status.begins_with("+"): play("complete")
-		elif status.contains("RECOLLIDA") or (status.contains("REPARADA") or status.contains("REPARAT")) or status.contains("REPOSAT") or (status.contains("BALISA INSTAL") or status.contains("BALISA DESPLEGADA")) or status.contains("OXIGEN RE"): play("service")
+
+		if status.contains("ESCANEIG 100%") or status.begins_with("+"):
+			play("complete")
+
+		elif (
+			status.contains("RECOLLIDA")
+			or status.contains("REPARADA")
+			or status.contains("REPARAT")
+			or status.contains("REPOSAT")
+			or status.contains("BALISA INSTAL")
+			or status.contains("BALISA DESPLEGADA")
+			or status.contains("OXIGEN RE")
+		):
+			play("service")

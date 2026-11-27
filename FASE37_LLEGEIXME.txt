@@ -1,0 +1,16 @@
+SUBTERRA: MARS — FASE 37, PROVA VISUAL DEL BIOMA OXIDAT
+
+Instal·lació: fer còpia de seguretat i extreure a C:\projectes, sobre el projecte amb les fases 35 i 36 aplicades.
+
+Inclou scripts/main.gd i scripts/cave_ambience.gd, i 19 PNG nous a assets/sprites/environment_final/oxidized, més les 5 roques i els 5 cristalls aprovats de la fase 36.
+No conté el projecte sencer. Reinstal·la les roques v3 i els cristalls ambientals v2 ja aprovats, sense modificar-los.
+
+Oxidat (nivells 1–3):
+- Ferro, quars blanc i magnetita: intacte i esgotat (cavitat), amb les dades existents de mineria.
+- Vetes i esquerdes: 3 variants de cada, decoratives i sense col·lisions noves.
+- Forats: 2 variants; estalagmites: 1; barrancs: 1.
+- Estructures grans: 3 variants, sense sobreescriure biome_landmarks.gd. La tercera prové d'una làmina on la base era molt ajustada; cal inspecció al joc.
+- La branca dels altres biomes es manté.
+
+IMPORTANT: no s'ha executat Godot en aquest entorn. Validar aparença, mida, transparència, clic de mineria i retenció de jaciment esgotat.
+No són versions definitives fins que superin la prova visual i funcional.

@@ -1,0 +1,1 @@
+V212: les vores de colors (turquesa, rosa, groc) provenien del diagnostic V26. Ara estan desactivades per defecte, sense afectar les parets, els arcs, la boira, les col·lisions ni el mapa. Ctrl+Alt+P encara permet activar-les manualment per diagnosticar. Aplicar sobre V211.

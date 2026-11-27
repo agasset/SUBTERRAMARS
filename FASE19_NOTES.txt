@@ -1,0 +1,11 @@
+SUBTERRA: MARS - FASE 19 / Correccio de relleu i base de roques
+
+Modificacions:
+- Desactivats els relleus geometrics antics del terra i de les galeries generats per cave_ambience.draw_floor_relief/draw_gallery_relief.
+- Conservats els sprites de vetes, barrancs, minerals i roques i la geometria transitables.
+- Esborrada la funcio morta _draw_procedural_rock_details que podia duplicar sprites.
+- Vuitanta PNG RGBA de roques amb marges baixos suavitzats i enfosquits per integrar-se millor sobre el terreny.
+
+Cal tenir les fases 16-18 instal.lades: aquest ZIP nomes conte les modificacions, no totes les textures.
+Sense Godot executable en aquest entorn: pendent verificacio visual i de runtime.
+Si encara es veuen formes procedurals, cal comprovar d'on provenen a la captura: no s'ha desactivat la paret, la roca ni les decoracions de cova no relacionades amb aquest relleu.

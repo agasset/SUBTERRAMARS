@@ -1,0 +1,15 @@
+SUBTERRA: MARS V139 — Boca inferior esquerra del model de 3 boques
+
+Instal·lació: extreu el ZIP dins la carpeta Projectes, damunt la V138.
+Aquest paquet només substitueix SubterraMars/scripts/world_generator.gd.
+
+Canvi puntual:
+- model room_01 (3 boques), socket 2 (inferior esquerra)
+- posició original F2: UV (0.088, 0.782), sense moure-la
+- direcció de sortida astronauta (dins la sala): ↘ (0.87, 0.49)
+- direcció exterior de la galeria: ↖ (-0.87, -0.49)
+- Es mantenen les altres boques, models, boira, moviment i distribució.
+
+Cal crear una expedició nova per regenerar els camins (les partides existents
+conserven els recorreguts desats). F3 mostra els centres i eixos.
+No s'ha pogut provar en temps d'execució amb Godot.

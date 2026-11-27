@@ -1,0 +1,1 @@
+V204: es tanca visualment la part superior dels tunels continus de V202/V203. La coberta de dalt passa a ser opaca i una mica mes fosca, mantenint arcs, boira, col·lisions i navegacio. Aplicar sobre V203.

@@ -1,0 +1,13 @@
+SUBTERRA MARS - FASE 51 CORREGIDA
+
+Descomprimeix a C:\projectes (arrel SubterraMars/ dins el ZIP).
+Tanca Godot abans i accepta substituir scripts/main.gd.
+
+Correccions:
+- Base de codi Fase 50 (conserva les fases anteriors i la boira arreglada).
+- Funcio _f44_wall_height existent i compatible amb la malla.
+- Corregida variable que ocultava draw_rect().
+- Amagades les marques F50, entrades decoratives ja desactivades.
+- Prova recta i corba amb PNG aprovats. La corba es un retall provisional de menor resolucio.
+
+No s ha executat Godot en aquest entorn; si apareix error, envia captura amb missatge.

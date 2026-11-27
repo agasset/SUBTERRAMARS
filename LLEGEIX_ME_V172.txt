@@ -1,0 +1,12 @@
+SUBTERRA: MARS — V172 EXPERIMENTAL (sobre la V171)
+
+Només canvia el revestiment gràfic de les sales procedurals del bioma oxidat.
+- Terra: conserva l'atles de terra oxidat del projecte.
+- Parets: ara tenen textura de roca oxidada i peces de pixel art sobre el contorn procedural.
+- Sales PNG completes: continuen desactivades.
+- No s'han canviat llavor, generador, galeries, boques, col·lisions, objectes, fauna, boira ni desaments.
+
+Instal·lació: descomprimir al directori que CONTÉ la carpeta SubterraMars i sobreescriure scripts/main.gd.
+Prova: entra en una sala oxidada; revisa parets de fons, frontals i boques.
+Per tornar enrere, instal·la SubterraMars_V172_TORNAR_A_V171.zip.
+No validat executant Godot en aquest entorn.

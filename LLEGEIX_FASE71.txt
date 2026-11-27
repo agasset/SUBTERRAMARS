@@ -1,0 +1,21 @@
+SUBTERRA: MARS - FASE 71 - PROVA GLOBAL DE PARETS OXIDADES
+
+Descomprimeix directament a C:\projectes (el ZIP ja porta SubterraMars/).
+Fes abans copia de seguretat de scripts/main.gd.
+
+Què fa:
+- Prova de col·locar parets HD automàticament al llarg dels contorns de TOTES les sales ESCANEJADES que es dibuixen en pantalla.
+- Prova també els costats de les galeries actives o amb il·luminació registrada.
+- Tria variants pel perfil de la base i la forma del terra, amb escala uniforme.
+- Manté la paret original invisible al bioma oxidat mentre la prova està activa.
+- No canvia navegació, col·lisions ni generació procedural.
+- F9 conserva el mode de comparació.
+
+LIMITACIONS D'AQUESTA PROVA:
+- Encara no cobreix angles impossibles amb els sprites actuals; pot haver-hi buits.
+- Les galeries no explorades no es dibuixen de manera anticipada.
+- Límit de 240 peces visibles per evitar costos excessius.
+- No s'ha pogut executar Godot en aquest entorn. Verifica F5 i fes captures de sales i galeries.
+
+Arxius actualitzats: SubterraMars/scripts/main.gd
+Sprites: mateixos del paquet de Fase 70.

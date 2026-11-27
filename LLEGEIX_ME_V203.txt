@@ -1,0 +1,4 @@
+V203 — Neteja automàtica de boira al 80% descobert de la sala.
+Abans: 90%. Ara: 80%.
+No modifica la boira de les galeries ni d'altres sales.
+Aplicar sobre V202.

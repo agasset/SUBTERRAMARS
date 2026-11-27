@@ -1,0 +1,9 @@
+SUBTERRA: MARS V166 — Correccio del generador de xarxes (sobre V165)
+
+Correccio: el bloc de seleccio de parelles entre les linies 1123 i 1129 de scripts/world_generator.gd estava mal indentat. Ara les comprovacions best_alignment, distance, node_degree i l'afegit de candidats s'executen dins del bucle que examina cada parella de sales.
+
+Instal.lacio: extreu aquest ZIP a la carpeta que CONTÉ SubterraMars i accepta sobreescriure els fitxers.
+
+No canvia els altres fitxers de V165, ni les galeries existents. Per provar la generacio de nous circuits, cal crear una run nova.
+
+Verificat: presencia i indentacio del bloc; integritat del ZIP. No executat a Godot.

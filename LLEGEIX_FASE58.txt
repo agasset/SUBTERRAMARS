@@ -1,0 +1,24 @@
+SUBTERRA: MARS - FASE 58 - ENCADENAMENT AUTOMATIC CONTROLAT
+
+Descomprimeix el ZIP a C:\projectes (el ZIP ja conte SubterraMars/).
+Fes una copia de seguretat de scripts/main.gd abans de substituir-lo.
+
+PROVA UNICAMENT DUES PARETS RECTES DEL BIOMA OXIDAT (nivells 1 a 3).
+F5 inicia el joc principal; F9 mostra o amaga la prova.
+
+Diferencia amb la F57:
+- Cerca una posicio consecutiva a una distancia fixa calculada segons
+  l'amplada real del sprite, recorreguda per la geometria del contorn.
+- Exigeix avanar cap a la dreta i un tram amb orientacio compatible.
+- Evita l'eleccio erronia de centres de segments molt propers.
+- Manté el sprite, l'escala i la perspectiva que funcionaven a la F56.
+- Si no hi ha tram recte prou llarg, NO dibuixa les dues peces.
+
+LIMITACIO: el gir local cap a l'interior en les corbes requerira
+sprites de transicio/corba amb la perspectiva correcta. No es gira
+un sprite isometric pla per simular una altra cara.
+
+La boira dels corredors continua corregida i les entrades decoratives
+continuen desactivades. No es canvien rutes, col·lisions o saves.
+
+Aquesta prova s'ha inspeccionat estaticament, pero no s'ha executat amb Godot.

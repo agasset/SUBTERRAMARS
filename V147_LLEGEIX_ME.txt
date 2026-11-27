@@ -1,0 +1,13 @@
+SUBTERRA: MARS · V147 · Galeries alternatives entre sales veines
+
+Sobre V146. Substitueix scripts/world_generator.gd.
+
+Canvis:
+- El planificador intenta connectar sales veines amb boques lliures abans de segellar-les.
+- S'elimina el filtre preliminar de linia recta a les galeries opcionals.
+- El planificador F2 segueix validant corbes, obstacles, separacions i orientacions.
+- Prova fins a 30 parelles de sales i fins a 4 combinacions de boques per parella.
+- No es modifiquen les 19 connexions principals ni la geometria de les sales.
+- Les boques sense ruta validada continuen segellades.
+
+Necessita expedicio nova. No executat dins Godot.

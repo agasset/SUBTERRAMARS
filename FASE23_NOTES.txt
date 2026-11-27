@@ -1,0 +1,14 @@
+FASE 23 — AJUST D’ESCALAT I NITIDESA
+
+Canvis principals:
+- cave_ambience.gd: forats, gemes i formacions altes ja NO escalen segons la variant.
+- main.gd: jaciments minerals reduïts i recentrats per acostar-los al look definit de les roques normals.
+- main.gd: barrancs dibuixats amb una amplada objectiu més ajustada, per evitar inflar els sprites.
+
+Objectiu visual:
+- Prendre les roques normals com a referència de nitidesa i mida.
+- Evitar l’efecte borrós/pixelat causat per ampliar massa els assets.
+
+Fitxers inclosos:
+- SubterraMars/scripts/main.gd
+- SubterraMars/scripts/cave_ambience.gd

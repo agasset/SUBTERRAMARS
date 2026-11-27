@@ -1,0 +1,6 @@
+SUBTERRA: MARS V156 - Correcció sintaxi Godot
+
+Basat en V155. Substitueix scripts/main.gd.
+Correcció: bloc _generate_with_visible_progress, línies 1264-1283, convertides de 4 espais per nivell a tabulacions.
+No es modifica el comportament del programa.
+Descomprimeix aquest ZIP al directori PARE de SubterraMars i accepta sobreescriure.

@@ -1,0 +1,6 @@
+V138 - Boira de sales revisada
+Instal·lar dins de Projectes, sobre V137.
+Modifica main.gd i cave_lighting.gd.
+La descoberta dins la sala ja no depen del blocatge de la mascara de navegacio; la boira de parets del PNG es revela segons zones visitades.
+Les galeries conserven la boira progressiva.
+Validacio Godot pendent.

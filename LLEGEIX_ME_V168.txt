@@ -1,0 +1,18 @@
+SUBTERRA: MARS V168 - PROVA HIBRIDA (BASE V166)
+
+Experimental: a partir de la llavor es proposa primer una xarxa de 20 nodes i 19 enllacos;
+despres se seleccionen les sales de pixel art segons les boques necessaries;
+finalment es comprova CADA connexio amb les boques reals, les sales i les altres galeries.
+Si falla qualsevol validacio, es recupera el generador V166 sense bloquejar la partida.
+Les galeries provades prioritzen una corba simple (V164) i tenen retorn al cami anterior.
+La decoracio rocosa canvia entre tres perfils, com a la prova V167.
+El mapa guardat no canvia; fes una RUN NOVA per provar els canvis.
+
+Instal·lacio: descomprimeix a la carpeta PARE de SubterraMars, sobre una copia del projecte V166.
+Per tornar a V166, restaura scripts/world_generator.gd del ZIP V166,
+scripts/gallery_geometry.gd de V164 i scripts/main.gd de V163.
+Millor encara: conserva copia completa abans de la instal·lacio.
+Comprovat: integritat ZIP i comprovacions textuals. NO s'ha executat a Godot.
+
+LIMITACIÓ: la xarxa hibrida es una proposta experimental. Quan no es validen les
+19 galeries, el generador original V166 pren el relleu, sense utilitzar la proposta.

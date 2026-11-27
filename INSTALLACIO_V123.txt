@@ -1,0 +1,17 @@
+SUBTERRA: MARS — V123 / CORRECCIO D'ERROR world.caves
+
+Descomprimeix dins de Projectes, sobre la V122.
+Substitueix nomes SubterraMars/scripts/world_generator.gd.
+
+CANVI:
+La V122 retornava {} quan fallaven els 48 intents de generacio F2.
+main.gd intentava accedir a world.caves, causant errors en cadena.
+La V123 evita el diccionari buit fent servir una disposicio antiga de reserva
+amb un avis explicable al depurador.
+
+LIMITACIO IMPORTANT:
+La reserva NO implementa la nova geometria F2 ni els quatre models
+calibrats. Aquesta versio corregeix el bloqueig, pero el planificador
+procedural estricte segueix pendent de millorar.
+
+No s'ha executat Godot en aquest entorn.

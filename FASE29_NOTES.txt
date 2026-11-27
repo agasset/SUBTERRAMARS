@@ -1,0 +1,18 @@
+SUBTERRA: MARS - FASE 29 (CRISTALLS I JACIMENTS HD)
+
+Instal·lació: còpia de seguretat i extreu aquest ZIP dins C:\\projectes.
+Basat en els scripts de la fase 27; compatible amb els assets de la fase 28.
+
+Inclou 80 PNG: 5 cristalls + 5 jaciments per cada un dels vuit biomes.
+Separació per component de transparència, mai per cel·la rectangular.
+Marge transparent mínim de 20 píxels.
+
+Fitxers modificats: scripts/main.gd i scripts/cave_ambience.gd.
+- L'ambient de gemes de cova utilitza els 5 cristalls nous.
+- Els jaciments minables utilitzen 5 variants noves, escollides determinísticament.
+- El tipus real de mineral, la mineria, els clics i els desaments no canvien.
+- Les altres categories d'ambient i els barrancs mantenen els assets existents.
+- Aquesta versió no incorpora distinció cromàtica garantida entre ferro, quars i magnetita; el tipus real continua sent el del sistema de mineria.
+
+Limitacions: no s'ha executat Godot; comprovar al joc que els assets nous
+encaixin amb el sòl i que el botó/clic de mineria continuï funcionant.

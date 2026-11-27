@@ -1,0 +1,13 @@
+SUBTERRA MARS V124 - 20 SALES PRIMER, GALERIES DESPRES
+
+Aplicar sobre V123: descomprimeix a Projectes/
+
+- Fase 1: col.locacio aleatoria de 20 sales amb 255 unitats de separacio minima entre centres.
+- Fase 2: xarxa d'expansio de 19 connexions amb grau maxim 4 i sense creuaments rectilinis previs.
+- Les sales escullen models de 1/2/3/4 boques segons les connexions reals.
+- Les galeries es planifiquen i comproven amb el codi F2 existent.
+- Sense retorn silencios al sistema de galeries antigues del primer bioma.
+- Si falla una distribucio es prova una altra; si fallen totes, el joc registra l'error i evita iniciar un nivell buit.
+
+LIMITACIONS: no executat a Godot. No es pot garantir que es completin les 20 sales.
+F3 i F4 continuen disponibles. Inicia expedicio nova.

@@ -1,0 +1,2 @@
+V191 - Arc procedural amb mida lligada a l'amplada real de la galeria.
+Només s'ha ajustat la boca esquerra de prova.

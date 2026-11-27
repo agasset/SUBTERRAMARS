@@ -1,0 +1,12 @@
+SUBTERRA: MARS V146
+
+Millores:
+- Barra doble de progrés: generació general + connexions obligatòries 0/19.
+- Detalls dels intents de camí durant la construcció de la xarxa principal.
+- Terra de galeria amb material i escala UV exactament iguals al terra de les sales (per bioma).
+- Llums a terra amb un marc d'encaix i resplendor millorada, preservant els trams descoberts.
+
+Instal·lació: extreure dins de Projectes sobre la V145.
+Fitxers: scripts/main.gd i scripts/world_generator.gd.
+Cal partida nova per regenerar geometries; visualització de terra/llums s'aplica a les existents.
+Sense validació d'execució Godot.

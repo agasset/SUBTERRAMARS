@@ -1,0 +1,19 @@
+SUBTERRA: MARS - V133
+
+Instal·lacio:
+  Extreu aquest ZIP dins la carpeta Projectes, sobre la V132.
+  Substitueix SubterraMars/scripts/world_generator.gd.
+  Inicia una expedicio nova (les runs existents conserven el mapa antic).
+
+Canvis:
+  - La xarxa principal de 19 galeries ja no depen de completar-ne 28.
+  - Fins a 9 galeries opcionals: les fallades no invaliden el nivell.
+  - Es conserva la varietat de models: 3 sales d'1 boca,
+    4 sales de 2, 7 de 3 i 6 de 4.
+  - Fins a 8 intents de distribucio i 12 proves de connexio opcional.
+  - No es tornen a utilitzar galeries antigues si la generacio falla.
+  - Els models amb boques sense connexio registren quines no s'han usat.
+
+ATENCIO: codi revisat estructuralment, pero no executat a Godot.
+Si no es poden trobar ni les 19 galeries principals, el joc
+retorna un error de generacio i conserva la partida anterior.
