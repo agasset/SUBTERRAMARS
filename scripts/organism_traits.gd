@@ -43,7 +43,8 @@ static func roll(family: String, traits: Dictionary, rng: RandomNumberGenerator)
 
 static func decode(id: String, traits: Dictionary) -> Dictionary:
 	var recipe := id.split("~")
-	if recipe.size() != traits.size() + 2 or recipe[1] != "2":
+	var extended: bool=recipe.size()==traits.size()+5 and recipe[1]=="3"
+	if not extended and (recipe.size() != traits.size() + 2 or recipe[1] != "2"):
 		return {}
 	var result := {}
 	var index := 2
@@ -53,6 +54,16 @@ static func decode(id: String, traits: Dictionary) -> Dictionary:
 			return {}
 		result[key] = value
 		index += 1
+	if extended:
+		for offset in range(3):
+			if not recipe[index+offset].is_valid_int(): return {}
+		var plan:=recipe[index].to_int()
+		var adaptation:=recipe[index+1].to_int()
+		var biome:=recipe[index+2].to_int()
+		if plan<0 or plan>9 or adaptation<0 or adaptation>4 or biome not in [1,4,7,10,13,16,19,20]: return {}
+		result["body_plan"]=plan
+		result["adaptation"]=adaptation
+		result["origin_biome"]=biome
 	return result
 
 static func display_name(id: String, family_name: String, origin_biome: int) -> String:

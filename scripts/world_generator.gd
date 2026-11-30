@@ -7,7 +7,9 @@ const WORLD_RECT := Rect2(0, 0, 2200, 1500)
 const MIN_DISTANCE := 205.0
 const CELL_SIZE := 10.0
 const GRID_SIZE := Vector2i(220, 150)
-const GENERATOR_VERSION := "v223-direct-procedural-restored"
+const GENERATOR_VERSION := "v225-room-size"
+const PREVIEW_GENERATOR_VERSION := "v224-oxide-room-clearance"
+const ROOM_RADIUS_GROWTH := [0.16, 0.08, 0.0]
 const ROOM_TEMPLATE_COUNT := 500
 const GALLERY_TEMPLATE_COUNT := 150
 const LAYOUT_SEED_VERSION := "p0b-6-separated"
@@ -47,11 +49,16 @@ static func _seed_for(seed_value: int, domain: String, index: int) -> int:
 
 # Minimum clear space between cave boundaries / gallery edges (world units).
 const CAVE_CLEARANCE := 20.0
+# Provisional presentation margin for the taller oxidized shells; stored
+# coordinates remain authoritative, and old saves are never re-laid out.
+const OXIDIZED_CAVE_CLEARANCE := 100.0
+static func cave_clearance(biome: int) -> float:
+	return OXIDIZED_CAVE_CLEARANCE if biome==1 else CAVE_CLEARANCE
 const GALLERY_CLEARANCE := 15.0
 const GALLERY_SAMPLE_STEP := 10.0
 const LAYOUT_RETRIES := 8
 
-static func generate(seed_value: int, final_level: bool = false, biome: int = 1, progress: Callable = Callable()) -> Dictionary:
+static func generate(seed_value: int, final_level: bool = false, biome: int = 1, progress: Callable = Callable(), larger_rooms: bool = true) -> Dictionary:
 	# V223: generador procedural validat en la V170; no executa el sistema
 	# de boques prefabricades V122 ni reconnecta les sales a sprites PNG.
 
@@ -59,7 +66,7 @@ static func generate(seed_value: int, final_level: bool = false, biome: int = 1,
 	var style: Array = BIOME_GEOMETRY.get(biome, [])
 	var geometry: Array[Dictionary] = []
 	for i in range(count):
-		geometry.append(_cave_shape(seed_value, i, style, biome, final_level))
+		geometry.append(_cave_shape(seed_value, i, style, biome, final_level, larger_rooms))
 	var generated: Dictionary = {}
 	var used_fallback := false
 	var attempts := 0
@@ -79,7 +86,7 @@ static func generate(seed_value: int, final_level: bool = false, biome: int = 1,
 			var candidate := Vector2(rng.randf_range(bound + 24.0, WORLD_RECT.size.x - bound - 24.0), rng.randf_range(bound + 24.0, WORLD_RECT.size.y - bound - 24.0))
 			var clear := true
 			for previous in range(placements.size()):
-				if placements[previous].distance_to(candidate) < bound + float(geometry[previous].bound_radius) + CAVE_CLEARANCE:
+				if placements[previous].distance_to(candidate) < bound + float(geometry[previous].bound_radius) + cave_clearance(biome):
 					clear = false
 					break
 			if clear:
@@ -110,7 +117,7 @@ static func generate(seed_value: int, final_level: bool = false, biome: int = 1,
 	var ravines: Array[Dictionary] = _add_occasional_ravines(seed_value, int(generated.entry), caves, corridors, obstacles, masks)
 	if not _mask_is_connected(masks.walkable):
 		push_warning("WorldGenerator: walkable mask requires verification for this layout")
-	return {"seed": seed_value, "version": GENERATOR_VERSION, "caves": caves, "corridors": corridors, "obstacles": obstacles,
+	return {"seed": seed_value, "version": GENERATOR_VERSION if larger_rooms else PREVIEW_GENERATOR_VERSION, "caves": caves, "corridors": corridors, "obstacles": obstacles,
 		"entry": generated.entry, "objective": count - 1 if final_level else -1, "attempts": attempts, "fallback": used_fallback,
 		"cell_size": CELL_SIZE, "grid_size": GRID_SIZE, "terrain_mask": masks.terrain, "walkable_mask": masks.walkable, "ravines_v1": ravines}
 
@@ -234,11 +241,13 @@ static func _v39_wall_modules(contour: PackedVector2Array) -> Array[Dictionary]:
 				"contour_side": i})
 	return modules
 
-static func _cave_shape(seed_value: int, index: int, style: Array, biome: int, final_level: bool) -> Dictionary:
+static func _cave_shape(seed_value: int, index: int, style: Array, biome: int, final_level: bool, larger_rooms: bool = true) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _seed_for(seed_value, "cave_geometry", index)
 	var size_class: int = index % 3
 	var radius: float = [52.0, 75.0, 105.0][size_class] * rng.randf_range(0.89, 1.11) * (0.62 if final_level else 0.78)
+	if larger_rooms:
+		radius *= 1.0 + float(ROOM_RADIUS_GROWTH[size_class])
 	var template_id: int = _room_template_id(seed_value, index, biome)
 	var contour: PackedVector2Array = _room_template_contour(template_id, radius, rng, style)
 	var modules: Array[Dictionary] = []
@@ -323,7 +332,7 @@ static func _assemble_layout(seed_value: int, points: Array[Vector2], shapes: Ar
 		var a: Dictionary = caves[i]
 		for j in range(i + 1, caves.size()):
 			var b: Dictionary = caves[j]
-			if a.position.distance_to(b.position) < float(a.bound_radius) + float(b.bound_radius) + CAVE_CLEARANCE:
+			if a.position.distance_to(b.position) < float(a.bound_radius) + float(b.bound_radius) + cave_clearance(biome):
 				return {}
 	var possible: Array[Dictionary] = []
 	for i in range(caves.size()):
@@ -587,6 +596,26 @@ static func _route_exit(cave: Dictionary, route: PackedVector2Array, reverse: bo
 	var fallback_direction: Vector2 = (route[route.size() - 2] - route[route.size() - 1]).normalized() if reverse else (route[1] - route[0]).normalized()
 	return {"position": _exit_position(cave, fallback_direction), "direction": fallback_direction}
 
+static func gallery_width_at(corridor: Dictionary, point: Vector2) -> float:
+	if not corridor.has("width_a") and not corridor.has("width_b"):
+		return float(corridor.width)
+	var route: PackedVector2Array = corridor.points
+	var total := 0.0
+	var along := 0.0
+	var best_along := 0.0
+	var nearest := INF
+	for i in range(route.size()-1):
+		var length := route[i].distance_to(route[i+1])
+		var closest := Geometry2D.get_closest_point_to_segment(point,route[i],route[i+1])
+		var distance := point.distance_squared_to(closest)
+		if distance < nearest:
+			nearest = distance
+			best_along = along+route[i].distance_to(closest)
+		along += length
+		total += length
+	var t := smoothstep(0.0,1.0,best_along/maxf(0.001,total))
+	return lerpf(float(corridor.get("width_a",corridor.width)),float(corridor.get("width_b",corridor.width)),t)
+
 static func _build_masks(caves: Array[Dictionary], corridors: Array[Dictionary], obstacles: Array[Dictionary]) -> Dictionary:
 	var mask := PackedByteArray()
 	mask.resize(GRID_SIZE.x * GRID_SIZE.y)
@@ -595,6 +624,8 @@ static func _build_masks(caves: Array[Dictionary], corridors: Array[Dictionary],
 		var center: Vector2 = cave.position
 		var contour: PackedVector2Array = cave.contour
 		var radius: float = cave.radius * 1.35
+		# Biome contours may extend beyond the original radial envelope.
+		for vertex in contour: radius=maxf(radius,vertex.length()+CELL_SIZE)
 		var min_x := maxi(0, floori((center.x - radius) / CELL_SIZE))
 		var max_x := mini(GRID_SIZE.x - 1, ceili((center.x + radius) / CELL_SIZE))
 		var min_y := maxi(0, floori((center.y - radius) / CELL_SIZE))
@@ -613,6 +644,7 @@ static func _build_masks(caves: Array[Dictionary], corridors: Array[Dictionary],
 			var steps := maxi(1, ceili(start.distance_to(finish) / (CELL_SIZE * 0.45)))
 			for step in range(steps + 1):
 				var world_point := start.lerp(finish, float(step) / float(steps))
+				radius_cells = ceili(gallery_width_at(corridor,world_point)*0.5/CELL_SIZE)
 				var cell := Vector2i(floori(world_point.x / CELL_SIZE), floori(world_point.y / CELL_SIZE))
 				for oy in range(-radius_cells, radius_cells + 1):
 					for ox in range(-radius_cells, radius_cells + 1):

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <!-- Stacked field-storage cases -->
+  <path fill="#08131b" d="M3 13h12v15H3zM16 8h13v20H16zM2 27h28v3H2z"/>
+  <path fill="#273541" d="M4 14h10v12H4zM17 9h11v17H17z"/>
+  <!-- Case bevels and steel edges -->
+  <path fill="#59666f" d="M4 14h10v2H4zm13-5h11v2H17zM4 24h10v2H4zm13 0h11v2H17z"/>
+  <path fill="#9aa5aa" d="M5 15h1v8H5zm13-4h1v12h-1zM13 16h1v7h-1zm13-4h1v12h-1z"/>
+  <!-- Reinforced orange corners -->
+  <path fill="#ed8734" d="M4 14h3v2H4zm7 0h3v2h-3zm-7 9h3v3H4zm7 0h3v3h-3zm6-14h3v2h-3zm8 0h2v2h-2zm-8 14h3v3h-3zm8 0h2v3h-2z"/>
+  <path fill="#ffbc62" d="M5 14h2v1H5zm-1 10h1v1H4zm14-15h2v1h-2z"/>
+  <!-- Handles, locks and cyan status strips -->
+  <path fill="#111d26" d="M7 11h6v3H7zm14-5h6v3h-6z"/>
+  <path fill="#89969d" d="M8 10h4v2H8zm14-5h4v2h-4z"/>
+  <path fill="#42dfe2" d="M8 18h4v2H8zm12-3h5v2h-5z"/>
+  <path fill="#b5ffff" d="M9 18h2v1H9zm13-3h2v1h-2z"/>
+  <path fill="#111d26" d="M7 21h2v2H7zm14 4h2v2h-2z"/>
+  <path fill="#73828a" d="M3 30h27v1H3z"/>
+</svg>

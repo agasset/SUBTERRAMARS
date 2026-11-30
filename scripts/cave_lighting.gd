@@ -7,7 +7,10 @@ var reveal_radius := 1.0
 var reveal_level := -1
 var reveal_seed := 0
 var previous_mask: ImageTexture
-const MASK_PADDING := 8
+const MASK_PADDING := 32
+var _room_mask_cells: Dictionary = {}
+var _room_mask_world := 0
+var _cover_group_cells := {}
 func begin_room_reveal(cave: Dictionary) -> void:
 	if mask==null: return
 	var game=get_parent()
@@ -48,7 +51,7 @@ func _draw() -> void:
 	if game._wall_editor_active: return
 	# F45: actualitza la mascara quan s'obre un tram visible de galeria.
 	var gallery_visibility := hash([game.walked_gallery_spans, game.completed_gallery_traces, game.selected_cave, game.inspection_corridor_id, game.isometric_passage_id]) if game._biome_at_depth(game.current_level) == 1 else 0
-	var key := hash([game.world.seed, game.current_level, game.revealed_mask, game.explored_caves, gallery_visibility])
+	var key := hash([game.world.seed, game.current_level, game.revealed_mask, game.explored_caves, gallery_visibility,game._campaign_gallery_cover_visibility_key,game._joined_room_visual_fog_revision])
 	if mask == null or key != signature:
 		var _v31_mask_start: int = Time.get_ticks_msec()
 		signature = key
@@ -72,8 +75,20 @@ func _draw() -> void:
 			# L'exploracio parcial segueix igual; aquest marge nomes s'aplica
 			# quan la sala ja ha assolit el llindar de descoberta.
 			if game.V169_PROCEDURAL_ROOMS_TEST:
+				var room_world := hash([game.world.seed,game.current_level,game.world.grid_size])
+				if room_world!=_room_mask_world:
+					_room_mask_world=room_world
+					_room_mask_cells.clear()
+				var rock: Dictionary=game._joined_room_wall_data.get(cave.id,{})
+				var room_key:=hash([cave.id,rock.get("cache_signature",0),rock.has("visual_fog_cells")])
+				if _room_mask_cells.has(room_key):
+					for index in _room_mask_cells[room_key]: bytes[index]=255
+					continue
+				var room_cells := PackedInt32Array()
 				var cell_size: float = float(game.world.cell_size)
-				var edge_margin: float = cell_size * 3.0
+				# Only the visual mask: the taller shared shell needs its crown
+				# exposed around an already scanned floor, not a flat fog cut.
+				var edge_margin: float = cell_size * 10.0
 				var edge_margin_squared: float = edge_margin * edge_margin
 				var floor_bounds: Rect2 = Rect2(cave.position + cave.contour[0], Vector2.ZERO)
 				for corner in cave.contour:
@@ -94,6 +109,11 @@ func _draw() -> void:
 									break
 						if floor_visible:
 							bytes[(cy + MASK_PADDING) * padded.x + cx + MASK_PADDING] = 255
+							room_cells.append((cy+MASK_PADDING)*padded.x+cx+MASK_PADDING)
+				for index in rock.get("visual_fog_cells",[]):
+					bytes[index]=255
+					room_cells.append(index)
+				_room_mask_cells[room_key]=room_cells
 				continue
 			var bounds := Rect2(cave.position + cave.contour[0], Vector2.ZERO)
 			for corner in cave.contour: bounds = bounds.expand(cave.position + corner)
@@ -116,6 +136,7 @@ func _draw() -> void:
 		# No revelem corredors encara ocults ni alterem revealed_mask/desaments.
 		if game._biome_at_depth(game.current_level) == 1:
 			_f45_clear_rendered_corridor_fog(game, bytes, padded)
+			_clear_campaign_gallery_cover_fog(game,bytes,padded)
 		var image := Image.create_from_data(padded.x,padded.y,false,Image.FORMAT_R8,bytes)
 		if mask != null and mask.get_size() == Vector2(image.get_size()): mask.update(image)
 		else: mask = ImageTexture.create_from_image(image)
@@ -124,6 +145,8 @@ func _draw() -> void:
 			_v31_last_warning_msec = Time.get_ticks_msec()
 			print("[SUBTERRA PERF V31] Reconstruccio mascara boira: %d ms" % _v31_mask_ms)
 	var shader := material as ShaderMaterial
+	var visual: Dictionary = preload("res://scripts/cave_visual_style.gd").profile(game._biome_at_depth(game.current_level))
+	shader.set_shader_parameter("shadow_ink",Vector3(visual.shadow.r,visual.shadow.g,visual.shadow.b))
 	var active: bool = reveal_elapsed<2.0 and reveal_level==game.current_level and reveal_seed==int(game.world.seed)
 	shader.set_shader_parameter("reveal_progress",reveal_elapsed/2.0 if active else 1.0)
 	shader.set_shader_parameter("previous_revealed",previous_mask if previous_mask!=null else mask)
@@ -132,6 +155,7 @@ func _draw() -> void:
 	shader.set_shader_parameter("revealed", mask)
 	shader.set_shader_parameter("screen_origin", game.call("_world_to_screen", Vector2.ZERO))
 	shader.set_shader_parameter("iso_vertical_ratio", game.call("_v29_lighting_iso_ratio"))
+	shader.set_shader_parameter("preview_all_drawn_visible", game._procedural_gallery_test)
 	shader.set_shader_parameter("zoom", game.zoom_level)
 	shader.set_shader_parameter("grid_size", Vector2(game.world.grid_size)+Vector2.ONE*MASK_PADDING*2)
 	shader.set_shader_parameter("mask_offset",Vector2.ONE*MASK_PADDING*float(game.world.cell_size))
@@ -159,6 +183,18 @@ func _draw() -> void:
 	var radii := PackedFloat32Array()
 	var colors := PackedColorArray()
 	var view := get_viewport_rect().grow(150)
+	# Gallery sources take priority and stay under the covered-tunnel pass.
+	if game._cave_at_position(game.unit_position)<0:
+		for corridor in game.world.corridors:
+			if not game._point_inside_corridor(game.unit_position,corridor): continue
+			for lamp in game._gallery_light_sites(corridor):
+				if not game._gallery_lamp_installed(corridor,int(lamp.index)): continue
+				if game._gallery_roof_hides_fixtures() and game.unit_position.distance_to(lamp.position)>30.0: continue
+				var point: Vector2 = game._world_to_screen(lamp.position)
+				if view.has_point(point) and positions.size()<32:
+					positions.append(point)
+					radii.append(38.0*game.zoom_level)
+					colors.append(Color(1.0,0.78,0.43,1.45))
 	var profile: int = [1,4,7,10,13,16,19,20].find(game._biome_at_depth(game.current_level))
 	var crystal_colors := [Color("ffb35b"),Color("78e9ff"),Color("a4eaff"),Color("a0e357"),Color("ff7847"),Color("73efce"),Color("ffe196"),Color("a9f5ff")]
 	for detail in game.world.get("ambience_v1", []):
@@ -171,26 +207,28 @@ func _draw() -> void:
 		colors.append(crystal_colors[maxi(0,profile)])
 	for cave in game.world.caves:
 		if not game.call("_room_is_fully_lit", cave.id): continue
-		for corner in game.call("_room_lantern_corners", cave.contour):
-			var point: Vector2 = game.call("_world_to_screen", game.call("_room_lamp_anchor", cave, corner))
+		for location in game.call("_room_lamp_locations", cave):
+			var point: Vector2 = game.call("_world_to_screen", location) - Vector2(0.0, 12.0 * game.zoom_level)
 			if view.has_point(point) and positions.size() < 32:
 				positions.append(point)
-				radii.append(38.0 * game.zoom_level)
-				colors.append(Color("ffba70"))
+				radii.append((36.0 if profile==0 else (40.0 if game._procedural_gallery_test else 32.0)) * game.zoom_level)
+				colors.append(Color(Color("b4dce6") if game._procedural_gallery_test and profile==1 else Color("ffba70"),0.68 if profile==0 else 0.58))
+		if game.V169_PROCEDURAL_ROOMS_TEST:
+			var wall: Dictionary = game._joined_room_wall_data.get(cave.id,{})
+			for socket in wall.get("sockets",[]):
+				if not game._mouth_light_is_known(int(socket.get("corridor_id",-1))): continue
+				var inward := -0.45 if Vector2(socket.direction).y < -0.25 else 0.30
+				var point: Vector2 = game._world_to_screen(cave.position)+game._render_project_delta(socket.center-Vector2(socket.direction)*(float(wall.wall_thickness)+float(socket.width)*inward))*game.zoom_level
+				if view.has_point(point) and positions.size()<32:
+					positions.append(point)
+					radii.append(float(socket.width)*0.85*game.zoom_level)
+					colors.append(Color(0.64,0.88,1.0,0.68) if game._procedural_gallery_test and profile==1 else Color(1.0,0.83,0.63,0.68))
 		for pool in game.call("_room_surface_details", cave):
 			var point: Vector2 = game.call("_world_to_screen", pool.position)
 			if view.has_point(point) and positions.size() < 32:
 				positions.append(point)
 				radii.append(22.0 * game.zoom_level)
 				colors.append(Color("55d4df"))
-	for corridor in game.world.corridors:
-		if not game.completed_gallery_traces.has(corridor.id): continue
-		for i in range(0, corridor.points.size(), 12):
-			var point: Vector2 = game.call("_world_to_screen", corridor.points[i])
-			if view.has_point(point) and positions.size() < 32:
-				positions.append(point)
-				radii.append(24.0 * game.zoom_level)
-				colors.append(Color("ffba70"))
 	# Pad fixed-size shader arrays without introducing phantom lights.
 	var count := positions.size()
 	positions.resize(32); radii.resize(32); colors.resize(32)
@@ -198,11 +236,26 @@ func _draw() -> void:
 	shader.set_shader_parameter("lamps", positions)
 	shader.set_shader_parameter("radii", radii)
 	shader.set_shader_parameter("inks", colors)
+	var fills := PackedVector4Array()
+	if game._biome_at_depth(game.current_level)==1:
+		for target in game._scenery_occlusion_targets:
+			if fills.size()>=48: break
+			var rect: Rect2 = target.get("screen_rect",Rect2())
+			if rect.size.x<=0.0 or not view.intersects(rect): continue
+			var center := rect.get_center()
+			var radius := rect.size*0.58
+			fills.append(Vector4(center.x,center.y,radius.x,radius.y))
+	shader.set_shader_parameter("object_fill_count",fills.size())
+	fills.resize(48)
+	shader.set_shader_parameter("object_fill_bounds",fills)
 	draw_rect(get_viewport_rect(), Color.WHITE)
 
 # Una sala completada ha de mostrar EXACTAMENT el PNG, incloses les
 # parets altes; les galeries continuen depenent de la boira de recorregut.
 func _v138_reveal_room_art(game, cave: Dictionary, bytes: PackedByteArray, padded: Vector2i, complete: bool) -> bool:
+	# Procedural rooms do not use the old room PNG. Its transparent cutouts
+	# (including removed props) must never punch holes in the real rock fog.
+	if game.V169_PROCEDURAL_ROOMS_TEST: return false
 	var record: Dictionary = game._v44_art_record(cave)
 	if record.is_empty():
 		return false
@@ -269,7 +322,10 @@ func _f45_clear_rendered_corridor_fog(game, bytes: PackedByteArray, padded: Vect
 		# V141: seleccionar o apuntar a una galeria no equival a recórrer-la.
 		# Només una travessa completada allibera tota la boira del túnel.
 		# En cas contrari, alliberem exclusivament els intervals ja caminats.
-		if game.completed_gallery_traces.has(corridor.id):
+		if game._procedural_gallery_test and game._procedural_test_gallery_stubs.has(corridor.id):
+			# Preview-only visibility: never mark an external gallery completed.
+			spans.append(game._procedural_test_gallery_stubs[corridor.id])
+		elif game.completed_gallery_traces.has(corridor.id):
 			spans.append(corridor.points)
 		else:
 			spans = game._drawn_gallery_spans(corridor)
@@ -305,3 +361,43 @@ func _f45_clear_rendered_corridor_fog(game, bytes: PackedByteArray, padded: Vect
 						var near_opposite: bool = Geometry2D.get_closest_point_to_segment(low_point, a, b).distance_squared_to(low_point) <= radius * radius
 						if near_floor or near_wall or near_opposite:
 							bytes[(y + MASK_PADDING) * padded.x + x + MASK_PADDING] = 255
+
+func _clear_campaign_gallery_cover_fog(game, bytes: PackedByteArray, padded: Vector2i) -> void:
+	# Expose only the projected rock of known, actually drawn roof sections.
+	# The saved navigation/discovery mask is never changed here. Group four
+	# neighbouring rings to bound the work when the cached visual mask updates.
+	var cell_size: float = game.world.cell_size
+	for cover in game._campaign_visible_gallery_covers:
+		var rings: Array = cover.outer_rings
+		for first in range(0,rings.size()-1,4):
+			var group_key := hash([game.world.seed,game.current_level,cover.origin,rings.slice(first,mini(first+4,rings.size()-1)+1),padded,cell_size])
+			if _cover_group_cells.has(group_key):
+				for index in _cover_group_cells[group_key]: bytes[index]=255
+				continue
+			if _cover_group_cells.size()>512: _cover_group_cells.clear()
+			var group_cells := PackedInt32Array()
+			var points := PackedVector2Array()
+			for ring_index in range(first,mini(first+4,rings.size()-1)+1):
+				for vertex: Vector3 in rings[ring_index]:
+					points.append(Vector2(cover.origin)+Vector2(vertex.x,vertex.z-vertex.y*0.8216446921/0.57))
+			var polygon := Geometry2D.convex_hull(points)
+			if polygon.size()<3: continue
+			var bounds := Rect2(polygon[0],Vector2.ZERO)
+			for point in polygon: bounds=bounds.expand(point)
+			bounds=bounds.grow(cell_size*0.75)
+			var low := Vector2i((bounds.position/cell_size).floor()).max(-Vector2i.ONE*MASK_PADDING)
+			var high := Vector2i((bounds.end/cell_size).ceil()).min(Vector2i(game.world.grid_size)+Vector2i.ONE*(MASK_PADDING-1))
+			for y in range(low.y,high.y+1):
+				for x in range(low.x,high.x+1):
+					var point := (Vector2(x,y)+Vector2.ONE*0.5)*cell_size
+					var visible := Geometry2D.is_point_in_polygon(point,polygon)
+					if not visible:
+						for i in range(polygon.size()-1):
+							if Geometry2D.get_closest_point_to_segment(point,polygon[i],polygon[i+1]).distance_squared_to(point)<=cell_size*cell_size*0.5625:
+								visible=true
+								break
+					if visible:
+						var index := (y+MASK_PADDING)*padded.x+x+MASK_PADDING
+						bytes[index]=255
+						group_cells.append(index)
+			_cover_group_cells[group_key]=group_cells

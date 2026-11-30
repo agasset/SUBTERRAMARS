@@ -99,6 +99,7 @@ static func ensure(game) -> void:
 				if point.distance_to(rock.position) < (28 if kind == 1 else 22): clear = false
 			for other in placed:
 				if point.distance_to(other.position) < (32 if kind == 1 or other.kind == 1 else 24): clear = false
+				if preload("res://scripts/prop_spacing.gd").overlaps(game._procedural_test_floor_point(point),Vector2(26,30),game._procedural_test_floor_point(other.position),Vector2(26,30)): clear = false
 			for pool in game._room_surface_details(cave):
 				if point.distance_to(pool.position) < 26: clear = false
 			if not clear: continue
@@ -149,7 +150,8 @@ static func _illustrated_texture(biome: String, kind: String, variant: int) -> T
 	if illustrated_cache.has(cache_key):
 		return illustrated_cache[cache_key]
 	var category: String = {"gem": "gem", "spike": "spike", "pit": "pit"}.get(kind, kind)
-	var path: String = "res://assets/sprites/environment_hd/%s/%s_%02d.png" % [biome, category, variant]
+	var collection := "ambient_variants" if biome == "glacial" else "environment_hd"
+	var path: String = "res://assets/sprites/%s/%s/%s_%02d.png" % [collection, biome, category, variant]
 	var raw_image: Image = Image.new()
 	var result: Texture2D = null
 	if raw_image.load(path) == OK and not raw_image.is_empty():
@@ -190,20 +192,24 @@ static func draw(game, detail: Dictionary, force_hole: bool = false) -> void:
 	var px: Vector2 = detail.position
 	var choice: int = posmod(hash([game.world.seed, game.current_level, detail.get("cave_id", -1), px, kind, detail.get("variant", 0)]), 10) + 1
 	var sprite: Texture2D = null
-	if kind == 0:
+	if biome == "crystalline":
+		sprite = game._crystalline_object_texture(kind_name,choice-1)
+	elif biome == "oxidized":
+		var original_path := "res://assets/sprites/environment_hd/oxidized/gem_%02d.png" % choice
+		if kind == 1: original_path = "res://assets/sprites/environment_final/oxidized/spike_01.png"
+		if kind == 2: original_path = "res://assets/sprites/environment_final/oxidized/pit_01.png"
+		var unique_path: String = game._unique_room_prop_path(detail,"ambience_v1",original_path)
+		sprite = game._environment_verified_texture(unique_path)
+		if sprite == null: return
+		kind = 2 if "/pit_" in unique_path else (0 if "/gem_" in unique_path else 1)
+	elif biome == "glacial":
+		# Glacial uses the complete approved Oxidized-derived mirror set.
+		# Do not fall back to the older parallel Glacial/Crystalline art.
+		sprite = game._glacial_ambient_texture(kind_name, choice - 1)
+	elif kind == 0:
 		sprite = game._hires_v2_texture("gem", choice - 1)
-	elif biome == "oxidized" and (kind == 1 or kind == 2):
-		# FASE 37: forats (2 variants) i estalagmita aprovats.
-		var asset_path: String = ""
-		if kind == 1:
-			asset_path = "res://assets/sprites/environment_final/oxidized/spike_01.png"
-		else:
-			asset_path = "res://assets/sprites/environment_final/oxidized/pit_%02d.png" % (posmod(choice - 1, 2) + 1)
-		sprite = game._environment_verified_texture(asset_path)
-		if sprite == null:
-			return
 	else:
-		sprite = _illustrated_texture(biome, kind_name, choice)
+		sprite = game._hd_environment_sprite(kind_name,choice-1) if game._procedural_gallery_test and biome=="crystalline" else _illustrated_texture(biome, kind_name, choice)
 	if sprite == null:
 		return
 	var dimensions := sprite.get_size()

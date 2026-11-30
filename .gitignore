@@ -1,3 +1,7 @@
 .godot/
 .godot_user/
 *.tmp
+*.log
+tmp/
+__pycache__/
+*.py[cod]

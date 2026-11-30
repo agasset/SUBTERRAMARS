@@ -5,6 +5,7 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	var game = get_parent()
 	if game.surface_mode or not game.analysis_mode or game.world.is_empty(): return
+	if game._procedural_gallery_test and not OS.get_cmdline_user_args().has("--show-test-signal"): return
 	game._draw_signal_ranges(self)
 	game._draw_beacon_waves(game._world_to_screen(game.world.caves[game.world.entry].position), game._beacon_range() * game.zoom_level, game.ISO_VERTICAL_RATIO, game.LEVEL_EXIT_BEACON_COLOR, self)
 	for room in game.deployed_beacons:

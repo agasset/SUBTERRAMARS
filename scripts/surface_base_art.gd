@@ -6,18 +6,29 @@ const MODULES = preload("res://assets/sprites/base_exterior_moduls.png")
 const ROCKS = preload("res://assets/sprites/roques_variants.png")
 const LANTERN = preload("res://assets/sprites/fanals.png")
 const FLOOR_LIGHT = preload("res://assets/sprites/llum_galeria.png")
+const SERVICE_MODULES = preload("res://assets/sprites/base_service_modules_v1.png")
 
 var decoration_seed := -1
 var rocks: Array[Dictionary] = []
 var module_hit_image: Image
+var service_hit_image: Image
 const MODULE_ENTRIES := [
 	{"source": Rect2(810,5,650,530), "point": Vector2(70,-280), "width":235.0, "action":"catalog"},
 	{"source": Rect2(70,65,650,465), "point": Vector2(-160,-180), "width":230.0, "action":"inventory"},
-	{"source": Rect2(65,580,650,400), "point": Vector2(265,-140), "width":175.0, "action":"workshop"},
-	{"source": Rect2(830,560,550,425), "point": Vector2(-230,60), "width":115.0, "action":"workshop"},
+	{"source": Rect2(65,580,650,400), "point": Vector2(265,-140), "width":175.0, "action":"research"},
+	{"source": Rect2(830,560,550,425), "point": Vector2(-230,60), "width":115.0, "action":"equipment"},
+]
+const SERVICE_ENTRIES := [
+	{"source": Rect2(640,0,640,640), "point": Vector2(390,180), "width":170.0, "action":"portals"},
+	{"source": Rect2(0,0,640,640), "point": Vector2(395,-320), "width":172.0, "action":"refinery"},
+	{"source": Rect2(0,640,640,640), "point": Vector2(-390,-300), "width":165.0, "action":"relics"},
+	{"source": Rect2(640,640,640,640), "point": Vector2(-400,210), "width":165.0, "action":"storage"},
 ]
 
 func module_action_at(point: Vector2, hatch: Vector2, scale: float) -> String:
+	var service_action := _service_module_action_at(point, hatch, scale)
+	if not service_action.is_empty():
+		return service_action
 	if module_hit_image == null: module_hit_image = MODULES.get_image()
 	for i in range(MODULE_ENTRIES.size() - 1, -1, -1):
 		var module: Dictionary = MODULE_ENTRIES[i]
@@ -28,6 +39,21 @@ func module_action_at(point: Vector2, hatch: Vector2, scale: float) -> String:
 		var uv := (point-area.position)/area.size
 		var pixel := Vector2i(source.position + uv * source.size)
 		if module_hit_image.get_pixelv(pixel).a >= 0.2: return module.action
+	return ""
+
+func _service_module_action_at(point: Vector2, hatch: Vector2, scale: float) -> String:
+	if service_hit_image == null:
+		service_hit_image = SERVICE_MODULES.get_image()
+	for i in range(SERVICE_ENTRIES.size() - 1, -1, -1):
+		var module: Dictionary = SERVICE_ENTRIES[i]
+		var source: Rect2 = module.source
+		var size := Vector2(module.width, module.width * source.size.y / source.size.x) * scale
+		var area := Rect2((_point(module.point, hatch, scale) - size * Vector2(0.5, 0.96)).round(), size)
+		if not area.has_point(point): continue
+		var uv := (point - area.position) / area.size
+		var pixel := Vector2i(source.position + uv * source.size)
+		if service_hit_image.get_pixelv(pixel).a >= 0.2:
+			return str(module.action)
 	return ""
 
 func _point(local: Vector2, origin: Vector2, scale: float) -> Vector2:
@@ -78,11 +104,14 @@ func draw(canvas: CanvasItem, viewport_size: Vector2, hatch: Vector2, scale: flo
 	# Back-to-front order is based on each module's ground contact.
 	for module in MODULE_ENTRIES:
 		_sprite(canvas, MODULES, module.source, _point(module.point, hatch, scale), module.width * scale)
+	for module in SERVICE_ENTRIES:
+		_sprite(canvas, SERVICE_MODULES, module.source, _point(module.point, hatch, scale), module.width * scale)
 	for lamp in [Vector2(-310, -110), Vector2(330, -90), Vector2(-170, 160), Vector2(170, 155)]:
 		var feet := _point(lamp, hatch, scale)
 		canvas.draw_colored_polygon(_ellipse(feet, Vector2(18, 7) * scale), Color(1.0, 0.65, 0.32, 0.08))
 		_sprite(canvas, LANTERN, Rect2(310, 35, 275, 790), feet, 12 * scale, Vector2(0.5, 0.98))
-	for item in [[Vector2(-160, -150), "HÀBITAT"], [Vector2(70, -250), "CONTROL"], [Vector2(265, -110), "ENERGIA"], [Vector2(-230,90), "TALLER"]]:
+	for item in [[Vector2(-160, -150), "INVENTARI"], [Vector2(70, -250), "CATÀLEG"], [Vector2(265, -110), "INVESTIGACIÓ"], [Vector2(-230,90), "EQUIP"],
+		[Vector2(395,-290), "REFINADORA"], [Vector2(-390,-270), "RELÍQUIES"], [Vector2(-400,240), "MAGATZEM"], [Vector2(390,210), "PORTALS"]]:
 		var position := _point(item[0], hatch, scale)
 		var text_scale := clampf(scale, 0.85, 1.8)
 		canvas.draw_string_outline(ThemeDB.fallback_font, position + Vector2(-40, 6) * text_scale,

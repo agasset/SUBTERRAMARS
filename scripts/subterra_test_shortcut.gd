@@ -1,11 +1,19 @@
 extends Node
-## F2 obre/tanca la prova de les dues coves des de qualsevol pantalla normal.
+## F2 obre/tanca la prova pixel art des de qualsevol pantalla normal.
 const TEST_SCENE := "res://scenes/test_two_oxidized_rooms.tscn"
+const PROCEDURAL_TEST_SCENE := "res://scenes/test_five_procedural_rooms.tscn"
 const NORMAL_SCENE := "res://scenes/main.tscn"
 
 func _input(event: InputEvent) -> void:
-    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F2:
-        var current := get_tree().current_scene
-        var in_test: bool = current != null and current.scene_file_path == TEST_SCENE
+    if not (event is InputEventKey and event.pressed and not event.echo):
+        return
+    var destination := ""
+    var current := get_tree().current_scene
+    var current_path := current.scene_file_path if current != null else ""
+    if event.keycode == KEY_F2:
+        destination = NORMAL_SCENE if current_path == TEST_SCENE else TEST_SCENE
+    elif event.keycode == KEY_F7 and event.ctrl_pressed and event.shift_pressed and not event.alt_pressed and not event.meta_pressed:
+        destination = NORMAL_SCENE if current_path == PROCEDURAL_TEST_SCENE else PROCEDURAL_TEST_SCENE
+    if not destination.is_empty():
         get_viewport().set_input_as_handled()
-        get_tree().call_deferred("change_scene_to_file", NORMAL_SCENE if in_test else TEST_SCENE)
+        get_tree().call_deferred("change_scene_to_file", destination)

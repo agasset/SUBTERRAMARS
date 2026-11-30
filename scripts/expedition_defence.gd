@@ -400,6 +400,9 @@ func recover_click(game, point: Vector2) -> bool:
 		if game.unit_position.distance_to(item.position)>24:
 			game._action_notice("ACOSTA’T ALS MATERIALS PER RECUPERAR-LOS")
 			return true
+		if int(item.iron) + int(item.quartz) + int(item.magnetite) > game._backpack_free_space():
+			game._action_notice("NO HI HA PROU ESPAI A LA MOTXILLA")
+			return true
 		item.recovered=true
 		game.materials_in_pack+=int(item.iron)
 		game.quartz_in_pack+=int(item.quartz)
@@ -519,7 +522,7 @@ func attach_footer(_game, _parent: Control, _slot: int) -> void:
 	# Ja no hi ha cap botó per disparar: es dispara clicant el depredador.
 	pass
 
-func build_ui(game, inventory: Control, weapon_upgrades: Control, shield_upgrades: Control, shield_repairs: Control, weapon_repairs: Control, weapon_modifiers: Control, shield_modifiers: Control) -> void:
+func build_ui(game, inventory: Control, weapon_upgrades: Control, shield_upgrades: Control, shield_repairs: Control, weapon_repairs: Control, weapon_modifiers: Control, shield_modifiers: Control, weapon_supplies: Control) -> void:
 	weapon_label=game._add_inventory_slot(inventory,"Projector de polsos")
 	weapon_label.tooltip_text="Clica el depredador per disparar. El projector gasta càrrega i es desgasta; canvia la bateria de polsos quan s’esgoti i repara el desgast al taller."
 	shield_label=game._add_inventory_slot(inventory,"Escut personal")
@@ -557,7 +560,7 @@ func build_ui(game, inventory: Control, weapon_upgrades: Control, shield_upgrade
 	game._add_workshop_offer(weapon_repairs,"Reparació del projector","Restaura la integritat física del projector al 100%. La càrrega és independent.",weapon_repair_button)
 	weapon_battery_button=game._button("COMPRA BATERIA · 1 FERRO",Vector2.ZERO,Vector2.ZERO)
 	weapon_battery_button.pressed.connect(func() -> void: buy_weapon_battery(game))
-	game._add_workshop_offer(weapon_repairs,"Bateria de polsos","Compra una bateria completa per 1 ferro, com la bateria del casc. La integritat física es repara per separat.",weapon_battery_button)
+	game._add_workshop_offer(weapon_supplies,"Bateria de polsos","Compra una bateria completa per 1 ferro, com la bateria del casc. La integritat física es repara per separat.",weapon_battery_button)
 	game._add_equipment_modifiers(weapon_offer,"arma",weapon_modifiers)
 	game._add_equipment_modifiers(shield_offer,"escut",shield_modifiers)
 	game._add_modifier_menu(weapon_label.get_parent(),"arma")
@@ -653,6 +656,9 @@ func refresh_ui(game) -> void:
 					part.disabled = int(state.get("weapon_batteries", 0)) <= 0 or pulse_percent > 10.0
 					part.tooltip_text = "Canvia la bateria de polsos quan estigui al 10% o menys · %d recanvis" % int(state.get("weapon_batteries", 0))
 					part.queue_redraw()
+	if game.has_method("_update_pulse_battery_supply"):
+		game._update_pulse_battery_supply()
+	if game.inventory_strip_meters.has(20):
 		game.inventory_strip_meters[20].value = 100.0 * float(state.shield) / (40.0 + 20.0 * float(state.shield_tier))
 	if not is_instance_valid(weapon_label): return
 	if inventory_bars.size()==5:
@@ -683,9 +689,14 @@ func refresh_ui(game) -> void:
 		var researched: bool = tier>=MAX_DEFENCE_TIER or game._technology_unlocked("shield" if shield else "weapon", tier+2)
 		button.text="MÀXIM" if tier>=MAX_DEFENCE_TIER else ("INVESTIGA NIVELL %d" % (tier+2) if not researched else "MILLORA · %d FERRO" % iron)
 		button.disabled=tier>=MAX_DEFENCE_TIER or not researched or not game._can_upgrade_equipment(iron,0)
+		var next_tier: int = game._equipment_preview_tier(tier)
+		if tier < MAX_DEFENCE_TIER and next_tier == tier:
+			button.text = "LÍMIT DE BIOMA"
+			button.tooltip_text = game._equipment_next_zone_hint()
+		else:
+			button.tooltip_text = ""
 		var label := shield_offer if shield else weapon_offer
-		var next_tier := mini(tier+1,MAX_DEFENCE_TIER)
-		var level_text := "Nv. %d" % (tier+1) if tier>=MAX_DEFENCE_TIER else "Nv. %d → %d" % [tier+1,next_tier+1]
+		var level_text := "Nv. %d" % (tier+1) if next_tier == tier else "Nv. %d → %d" % [tier+1,next_tier+1]
 		label.text="%s · càrrega màxima %d" % [level_text,40+20*next_tier] if shield else "%s · %d dany · %d u · càrrega %d" % [level_text,18+7*next_tier,70+8*next_tier,roundi(weapon_capacity(next_tier))]
 
 func radar_hint(game) -> Dictionary:

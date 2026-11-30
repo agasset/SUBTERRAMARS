@@ -1,5 +1,29 @@
 # Estat de traspàs
 
+Actualització 01/12/2026 — correcció visual de sala Glacial: el terra ara pren la textura i les esquerdes de Coves Oxidades i es tenyeix a blau pissarra; les boques reutilitzen les entrades il·lustrades aprovades, les espatlles de galeria comparteixen la geometria de paret d'Oxidades amb paleta freda, i la runa petita del perímetre conserva la transparència mentre rep una tinta glacial. També s'han corregit les comes que faltaven a les taules de textures de bioma. `git diff --check` correcte; Godot no és disponible al PATH, així que no he pogut reimportar ni validar el resultat visualment en partida.
+
+Actualització 01/12/2026 — ampliació de la substitució visual glacial segons la correcció d’Albert: els tres lots ambientals no eren tot el treball aprovat. S’ha creat `assets/sprites/glacial_mirror_v1/` a partir del conjunt complet d’equivalències Oxidades aprovat, mantenint dimensions, siluetes i transparència i aplicant la paleta mat blau-gris amb gel discret. La campanya Glacial ara usa aquestes variants per a ambient, roques, barrancs, vetes/esquerdes, minerals, boques i murs; el catàleg també deixa d’exposar els packs glacials antics. No es carreguen exclusives cristal·lines al Glacial. Les exclusives i fita pròpia de Cristal·lines es mantenen al seu bioma; les fites Oxidades i R1 de paret queden excloses de la conversió. Les fosses ambientals descartades no s'assignen a sales ni apareixen al catàleg (les fosses de sala fan servir el lot HD aprovat). Godot no és disponible al PATH: queda pendent reimportar els PNG nous i comprovar-ho visualment en partida; cal reiniciar l’editor/joc perquè les textures noves entrin al catàleg de recursos.
+
+Actualització 30/11/2026 — inici de reemplaçament dels conjunts visuals dels biomes: Albert especifica que els nous equivalents basats en Coves oxidades han de substituir els sprites actuals dels biomes, no conviure com a variants paral·leles. Es mantenen només les peces exclusives i els landmarks de cada bioma. Lots glacials aprovats i aplicats: gemmes, fosses i espigues 01–10 a `ambient_variants/glacial/`, conservant llenços i alfa de les fonts. Diferenciació visual: Glacial = pissarra blau grisenca mat amb gebre/gel discret; Cristal·lines = roca mineral amb quars evident, facetes i vetes. Generador de lots de revisió a `tools/generate_biome_mirror_batch.py`; la revisió es farà de 10 en 10 abans de reemplaçar cada conjunt. Godot no és disponible al PATH; encara no hi ha verificació runtime d’aquest canvi.
+
+Actualització 30/11/2026 — correcció de càrrega runtime dels tres lots glacials aprovats: `cave_ambience.gd` ara llegeix gemmes, fosses i espigues glacials des de `ambient_variants/glacial`, on s’han reemplaçat les imatges antigues. Abans, el joc encara llegia gemmes de `environment_hires_v2` i fosses/espigues de `environment_hd`, de manera que els lots aprovats no es veien a partida. No s’han canviat les altres famílies ni les peces exclusives. Cal reiniciar la partida en execució perquè es buidin les textures en memòria. Godot no és disponible al PATH per fer una comprovació runtime.
+
+Actualització 29/11/2026 — landmarks oxidades 04–12 renovats per igualar la definició, textura de blocs, ombres i paleta dels landmarks 01–03. Roca tenyida al marró vermellós fosc de la gemma de referència, amb fissures taronges preservades; llenços transparents 418×418 i siluetes diferents. Eliminats fragments diminuts despresos. Comparativa 01–12 a `docs/referencies/catalogue_biomes/landmark_01_12_revisio.png`; atles font a `landmarks_04_12_color_pedra_referencia_gemma.png`. Importació Godot 4.7.2 correcta i `biome_catalogue_check.gd` ha renderitzat les 1.283 entrades dels vuit perfils sense errors. No s’ha canviat la col·locació procedural ni les dades de sala.
+
+Actualització 29/11/2026 — paleta de gemmes de Coves oxidades corregida segons la captura d’Albert: roca fosca marró-vermellosa apagada i cristalls taronja viu amb reflexos daurats; eliminada la base gris-mauva i els contorns vermells saturats. Renovats `ambient_variants/oxidized/gem_01–10.png` perquè la generació de sales utilitzi aquests tons, i `environment_hd/oxidized/pit_01.png` (variant 3 exacta). Les gemmes 06–10 no tenien variant 3 al catàleg; s’hi han afegit cinc sprites diferents a `environment_hires_v3/oxidized/`. La variant ambiental del pou també segueix la paleta per coherència. Font i comparativa a `docs/referencies/catalogue_biomes/gemmes_colors_taronja_atles.png`, `gemmes_variant3_06_10_colors_atles.png` i `gemmes_i_pou_variants_3_revisio.png`. Sales, col·lisions i llavors no s’han canviat. Reimportació Godot 4.7.2 correcta; `biome_catalogue_check.gd` renderitza les 1.283 entrades i `room_prop_art_check.gd` passa les 50 llavors amb assignació determinista i sense repeticions.
+
+Actualització 29/11/2026 — revisió de vetes i duplicats del catàleg oxidat: renovats els nou sprites que Albert ha assenyalat (`vein_01` HD variant 2 i les variants demanades de `ground_veins/vein_01–05,07,08,10`) amb costures d’or fragmentades i encastades al relleu, no línies soltes. Eliminats els tres fitxers demanats: `environment_hd/oxidized/spike_01.png` i `ground_veins/oxidized/vein_06.png`, `vein_09.png`; retirades també les referències preload d’aquests dos últims. No s’han tocat altres biomes. Captura de revisió a `docs/referencies/catalogue_biomes/variants_vetes_noves.png`. Importació headless Godot 4.7.2 correcta; `biome_catalogue_check.gd` passa les 1.278 entrades als vuit perfils, `environment_art_ready_check.gd` passa les 139 textures transparents precàrregues i `room_prop_art_check.gd` passa 50 llavors amb art únic i determinista.
+
+Actualització 29/11/2026 — correcció de les variants ambientals oxidades: substituïdes les 30 imatges antigues de `ambient_variants/oxidized` per art isomètric nou a les famílies `gem`, `pit` i `spike` (10 variants cadascuna). S’han conservat noms, dimensions de llenç i transparència perquè mantinguin l’escala existent; no s’han canviat col·lisions ni ubicacions. Integrades a les mateixes famílies del selector runtime (`gem`, `pit`, `spike`) amb precàrrega explícita, evitant que apareguin tard. El catàleg ordena els recursos per categoria existent i amaga el nom tècnic de la carpeta a la graella; les alternatives amb el mateix nom es numeren i l’origen continua al detall ampliat. Importació headless Godot 4.7.2 correcta; `environment_art_ready_check.gd` verifica 139 textures immediates amb vores transparents i `room_prop_art_check.gd` passa 50 llavors sense repeticions, amb assignacions deterministes i món intacte. `biome_catalogue_check.gd` executat amb OpenGL i correcte als vuit perfils (1.281 recursos, totes les pàgines, ampliació i pestanyes). Limitació: pendent revisar una sala jugable amb les noves peces, ja que les proves de catàleg no substitueixen la comprovació de composició runtime.
+
+Actualització 29/11/2026 — renovació real de les variants ambientals oxidades: regenerades les variants `02–10` de `crack`, `gem`, `rock`, `pit`, `ravine`, `spike` i `vein` amb il·lustracions HD noves, mantenint les `01` de referència i les mateixes categories/noms que consumeix el joc. La família `landmark` conserva `01–03` i incorpora `04–12` nous. Els atles s’han retallat a sprites individuals i substitueixen els assets HD previs a `assets/sprites/environment_hd/oxidized/`; els selectors ja apunten a aquests fitxers i els recursos són aprovats/precarregats, sense càrrega tardana. Importació headless Godot 4.7.2 completada; `environment_art_ready_check.gd` confirma 109 sprites carregats i alpha transparent, `room_prop_art_check.gd` confirma assignacions estables i úniques en 50 llavors. No es modifica la col·lisió ni la generació de sales. Limitació: queda pendent veure una captura interactiva del joc amb la sala completa.
+
+Actualització 29/11/2026 — ambientació del bioma oxidat connectada: el selector de sala ara reparteix l’art HD existent dins les categories `gem`, `rock`, `landmark`, `pit`, `spike`, `ravine`, `crack` i `vein`, mantenint les identitats de família i evitant repetir el mateix PNG a la mateixa sala. Les peces `01` finals de pous, estalagmites, barrancs i vetes s’han preservat quan servien de referència; les noves variants s’inclouen al registre de recursos aprovats perquè siguin carregables des del primer dibuix. Afegides nou fites d’arcs rocosos (`landmark_04–12`) a la categoria existent. No canvia cap col·lisió, ubicació, llavor ni dada de partida. Importació headless de Godot 4.7.2, `environment_art_ready_check.gd` (109 sprites aprovats, alpha transparent i càrrega immediata) i `room_prop_art_check.gd` (50 llavors, assignació estable i sense repeticions) superats. Límit: no s’ha fet captura visual interactiva d’una sala completa.
+
+Actualització 29/11/2026 — quars esgotat: substituït `ore_quars_esgotat.png` per la mateixa composició de roca oxidada que el jaciment de quars intacte, sense cristalls. S’ha conservat el llenç (427×412), la zona d’ancoratge i l’escala de dibuix; `ore_quars_intacte.png` no s’ha modificat. Generat a partir del sprite intacte i encaixat a la seva mateixa àrea visible. Importació headless de Godot 4.7.2 completada sense errors.
+
+Actualització 29/11/2026 — mostres HD de coves oxidades: creats nou variants per família de `ravine_02–10`, `spike_02–10` i `vein_02–10`, mantenint els `*_01` com a referència. Les planxes originals es conserven a `assets/sprites/environment_hd/oxidized/` i s'han separat amb Godot 4.7.2 en PNG individuals transparents de 418×418. `pit_02–10` ja havien estat actualitzats a HD en la fita anterior; es conserven juntament amb `pit_01`. Generació i separació executades sense errors. Són recursos de la carpeta HD/proves i encara no s'han connectat als catàlegs de runtime; pendent comparar-los dins la sala i decidir quins s'integren.
+
 Fons exterior corregit segons la revisió d’Albert: el paisatge amb horitzó i cel no compartia la perspectiva dels mòduls. Ara `terreny_marcia_isometric.png` mostra només terreny marcià en projecció isomètrica ortogràfica, amb escala uniforme, roques baixes als marges i espai central pla. Substituïda només la textura de fons del renderer exterior; mòduls, ascensor, player i estat de partida es mantenen. Asset generat amb ImageGen integrada, referència de perspectiva dels mòduls i prompt registrat a `docs/PROMPTS_BASE_EXTERIOR.md`. Primera proposta conservada com a històrica.
 
 Importació headless i renderitzat OpenGL sense errors; captures a 1440×900, 1920×1080 i 1024×768 regenerades, composició integrada de 1440×900 inspeccionada. Proves automatitzades d’estat immutable, àrea de clic de l’ascensor i descens/retorn al mateix món superades. Pendent revisió artística d’Albert en partida.
@@ -1197,3 +1221,1578 @@ Verificat `main.gd --check-only`, `expedition_defence.gd --check-only`, importac
 - El taller exigeix haver investigat el nivell abans de fabricar-lo; fabricar-lo ja no gasta punts de recerca, però sí materials.
 - Compatibilitat amb perfils anteriors sense nous camps i reconeixement dels nivells equipats d'una partida antiga.
 - Pendent: executar prova Godot 4.7, verificar interfície/desament en run real, integrar polsos i escut, equilibrar costos i dissenyar recompenses de profunditat complementàries.
+
+## 2026-11-27 — Prova visual de sales procedurals i galeries
+
+- L'escena `scenes/test_five_procedural_rooms.tscn` genera el món amb el generador actual (llavor fixa 134050, seleccionada entre les primeres 50 per la disposició connectada més propera a l'arc inferior vertical) i tria cinc sales del graf real: una inicial a l'esquerra, la sala 2 com a centre, una sala gran a la dreta, una sala addicional a l'esquerra de la 2 i una sota la sala gran. Quatre galeries es renderitzen amb el mateix `main.gd`, geometria, col·locació procedural d'objectes i renderitzador isomètric de la partida.
+- La selecció afavoreix flora/fauna presents i sales amb eixos de contorn coherents entre les sales 1, 2 i 3; no mou sales, galeries ni espècies per construir la imatge. La prova revela només el contingut generat d'aquestes cinc sales per poder-lo inspeccionar.
+- Les boques es marquen descobertes als dos extrems de cada galeria. Les sales tenen números 01–05 i etiquetes col·locades al costat més lliure de les sortides; s'hi afegeix una rosa N/E/S/O fixa a la pantalla.
+- F7 obre la prova i està configurat per tornar a `main.tscn`; F2 continua reservat per a la prova d'imatges pixel art. La prova no recupera la partida desada, atura la simulació, amaga el HUD i desactiva els desaments per protegir el perfil.
+- Verificat amb Godot 4.7.2: execució interactiva de l'escena mostra cinc sales, quatre galeries, els arcs, les etiquetes 01–05 i la rosa N/E/S/O. La sala inferior queda a 40.8 unitats horitzontals i 315.9 verticals de la sala gran; els eixos projectats de les sales 1, 2 i 3 coincideixen (0 rad). Per aquesta llavor, les cinc sales tenen fauna=1, flora=1 i jaciments=4.
+- Limitació: Godot informa de càrrega directa d'alguns PNG (avís d'exportació). El volum d'objectes és el procedural real d'aquesta llavor, no s'ha forçat densitat, i per tant varia si se'n tria una altra. La tornada visual amb F7 encara no queda confirmada.
+- Següent pas: revisar amb Albert la composició i iterar terra, parets, boques, arcs i il·luminació al renderitzador compartit.
+
+### Rosa de direccions projectada — 27/11/2026
+
+- El contorn, els braços, la fletxa nord i les posicions N/E/S/O utilitzen `_iso_project_relative`, igual que el terra de les sales (compressió vertical 0.57). La rosa queda aplanada sobre el mateix pla; les lletres es mantenen llegibles.
+- Verificat: Godot 4.7.2 `main.gd --check-only`, codi 0. Pendent: inspecció visual interactiva d'aquest ajust.
+
+### Drecera de la prova — 27/11/2026
+
+- La drecera vigent passa a Ctrl+Maj+F7 per obrir/tancar la prova de cinc sales; substitueix F7 sola arran del conflicte comunicat per Albert amb l'editor. Actualitzat també el text de pantalla.
+- Pendent: confirmar la recepció de la combinació en l'execució integrada a l'editor.
+
+### Aplanament visual comú a les cinc sales — 27/11/2026
+
+- Albert confirma que totes les sales de la prova han de tenir la mateixa proporció visual del terra que la sala 2. S'aplica una transformació de presentació vertical per sala, calculada amb els límits del contorn; totes donen una relació alçada/amplada projectada de 0.541. La sala 2 conserva escala 1; les altres tenen factors 1.463, 1.012, 0.484 i 1.416.
+- L'ajust és exclusiu de la prova: les dades originals de sales, coordenades, màscares, llocs d'objectes i galeries es conserven. Terra, parets, boques i ancoratges d'objectes comparteixen la projecció ajustada; la presentació de les galeries s'interpola entre sales. Per tant, la prova ara inclou aquest ajust visual autoritzat i ja no reprodueix les proporcions originals de cada terra.
+- Implementada la inversa numèrica per convertir coordenades de pantalla a coordenades lògiques. Pendent comprovar interaccions exhaustivament; la simulació de la prova continua aturada.
+- Verificat: inspecció interactiva de les cinc sales i quatre unions, especialment la sala 4; comprovació de parseig i execució headless de 120 fotogrames amb Godot 4.7.2, codi 0. Corregida també la triangulació del fons de la rosa. Persisteix l'avís conegut de càrrega directa del PNG de paret.
+- Següent pas: revisió visual d'Albert abans d'estendre aquest criteri a la partida normal.
+
+### Rosa amb braços isomètrics diagonals — 27/11/2026
+
+- Ajust visual sol·licitat per Albert: els braços, la fletxa i les etiquetes de la rosa giren 45 graus abans de la compressió vertical 0.57. N queda a dalt a la dreta, E a baix a la dreta, S a baix a l'esquerra i O a dalt a l'esquerra. L'anell conserva la forma el·líptica. Aquest gir afecta el dibuix de la rosa; la projecció i coordenades del món no giren.
+
+### Correcció de l'alineació de la rosa — 27/11/2026
+
+- Albert precisa que la rosa ha de compartir els eixos de les sales. Es retira el gir afegit de 45 graus de l'ajust anterior: braços, fletxa i etiquetes utilitzen directament `_render_project_delta`, amb X sense gir i Y multiplicada per 0.57, igual que la projecció base del terra. N/S segueixen l'eix vertical i E/O l'horitzontal. L'ajust de proporcions per sala de la prova continua sent independent de l'orientació dels eixos.
+
+### Rosa isomètrica i referències de boques equivalents — 27/11/2026
+
+- Criteri vigent després de l'aclariment d'Albert: rosa amb eixos diagonals isomètrics i vuit direccions. N queda a dalt a la dreta i E a baix a la dreta, amb compressió vertical 0.57; és una convenció de rumbs de la prova, no un gir de les coordenades del món.
+- Les boques de les quatre galeries mostren `Sxx-Byy DIRECCIÓ`: sala de la prova i identificador de galeria estable per llavor. La direcció es calcula amb la sortida real projectada (incloent l'ajust visual de cada sala) i es compara amb els mateixos vuit braços de la rosa. Això permet referenciar arcs amb un identificador únic i una orientació visual coherent.
+- Verificat: escena headless amb Godot 4.7.2, 90 fotogrames, codi 0. Pendent revisar visualment les noves etiquetes i la llegibilitat de la rosa. Persisteix l'avís conegut del PNG de paret.
+
+### Correcció dels objectes invisibles a la prova — 27/11/2026
+
+- La captura d'Albert confirma que el recompte de flora/fauna/jaciments no acreditava la presència visual dels objectes. La prova havia desactivat `_process`, que també alimenta el carregador asíncron de textures ambientals: les peticions quedaven pendents i els sprites no es dibuixaven.
+- La prova manté actiu únicament el carregador de textures a `_process`, amb retorn immediat abans de la simulació. També prepara explícitament les roques i l'ambientació amb `_ensure_solid_room_rocks`, el mateix pas de preparació de la partida subterrània. No s'ha augmentat manualment la densitat.
+- Verificat amb Godot 4.7.2: arrencada headless després de preparar el contingut, codi 0; execució interactiva final mostra roques, formacions i jaciments en les sales, incloses 3 i 5 abans buides. Recompte de les cinc sales: 8 roques sòlides i 10 elements ambientals, a més dels llocs científics existents. La simulació de recursos i moviment continua aturada. Persisteixen els avisos coneguts de càrrega directa de PNG.
+
+### Oclusió dels objectes pel mur frontal — 27/11/2026
+
+- Corregida a la prova la superposició assenyalada per Albert a la sala 4: abans tot el perímetre es dibuixava sota els objectes, i les bases dels sprites cobrien la cara frontal de la paret. Ara les parets posteriors es dibuixen abans dels objectes i el mur proper després. La classificació utilitza la normal dels trams originals, conservant els retalls de les boques i la continuïtat de textura; els arcs continuen a la capa final.
+- Verificat amb Godot 4.7.2: escena headless de 90 fotogrames, codi 0; inspecció interactiva amb zoom de la sala 4 confirma que la base de la formació frontal queda tapada pel mur. Canvi limitat a la prova, pendent revisió d'Albert abans d'estendre'l a la partida.
+
+### Galeries més rectes al pla de les sales — 27/11/2026
+
+- A petició d'Albert, les quatre galeries de la prova es presenten amb un tram central recte entre les boques projectades i transicions curtes als extrems (8% per extrem). Es retira del tram central la deformació variable que hi introduïa l'aplanament de les sales. La secció transversal es conserva en el pla del terra, amb la mateixa compressió vertical 0.57.
+- La transformació compartida situa també els llums al traçat ajustat. Les coordenades, el graf i la màscara originals no canvien; aquest és un ajust visual de la prova amb la simulació aturada. Les galeries conserven la direcció que correspon a les dues boques, sense forçar totes les connexions a un únic angle de pantalla. La inversa numèrica de pantalla s'amplia a dos eixos; les interaccions de navegació continuen pendents de comprovació.
+- Verificat amb Godot 4.7.2: inspecció interactiva de les quatre connexions i comprovació de parseig, codi 0. Es veuen els trams centrals rectes, els llums i les unions amb les boques. Següent pas: revisió visual d'Albert; valorar el trasllat del criteri al generador abans d'aplicar-lo a una partida amb moviment.
+
+### Corbes suaus mantenint el pla de les galeries — 27/11/2026
+
+- Albert demana moderar la rectitud. El traçat visual de la prova incorpora ara una corba suau `sin²(PI*t)` al pla del terra, abans de la projecció 0.57. La desviació és acotada al 8% de la llargada i a 0.9 amplades de galeria; sentit i intensitat varien determinísticament segons llavor i galeria. Els extrems mantenen desplaçament i pendent addicionals zero, més la transició curta existent amb les boques.
+- La secció transversal segueix la normal de la tangent de la corba, conservant l'amplada. Llums i terra utilitzen la mateixa transformació. Continua sent una presentació exclusiva de la prova estàtica: no es modifiquen el graf ni les rutes lògiques de la partida.
+- Verificat: parseig amb Godot 4.7.2, codi 0, i inspecció interactiva de les quatre galeries amb les corbes i unions visibles. Següent pas: revisió d'Albert de la intensitat de curvatura.
+
+### Explorador mòbil a la prova visual — 27/11/2026
+
+- Activat el moviment de l'explorador amb clic esquerre. La prova construeix un AStarGrid2D sobre la màscara transitable original, restringit a les cinc sales i quatre galeries seleccionades; respecta els obstacles preparats pel joc. El clic tria una cel·la transitable segons la seva posició projectada, evitant dependre de la inversa aproximada a les galeries deformades.
+- El jugador recorre coordenades lògiques i es dibuixa amb la mateixa transformació que terra i galeries. La càmera manté la seva referència; els rètols de sala s'aparten quan taparien el jugador. Es manté aturada la simulació de consum, incidents, recompenses i desament de la prova. Aquesta navegació de previsualització no substitueix les regles d'expedició de la partida normal.
+- Verificat: parseig Godot 4.7.2, codi 0, i prova interactiva amb clics de sala 2 a sala 3 i després a sala 5. Observat el desplaçament/arribada i el canvi dels rètols per deixar visible el jugador. Pendent revisar totes les boques amb zoom, interrupció de ruta i replanificació durant el moviment.
+
+### Totes les boques reals de les cinc sales — 27/11/2026
+
+- Albert detecta amb F3 connexions reals que la prova amagava. Ara s'inclouen totes les connexions internes entre les cinc sales (6 galeries, dues més que abans). Les altres sis galeries amb un extrem en aquestes sales mostren un tram inicial del recorregut original de 90–150 unitats i un final difuminat. Es descobreix la boca local, sense dibuixar ni explorar la sala externa ni marcar la travessa com a completada.
+- Els retalls de paret, arcs i etiquetes consumeixen el mateix conjunt de sortides. Les galeries parcials tenen dibuix explícit, independent del filtre de travesses completes. La previsualització mostra tota la geometria dibuixada sense boira; la il·luminació i la boira de la partida normal conserven el comportament habitual. Els trams externs són visuals: la navegació de prova continua limitada a les cinc sales i les sis connexions internes.
+- Verificat: parseig amb Godot 4.7.2 i execució interactiva final, sense errors de script observats. Comparades les boques amb F3 activat i desactivat: sis trams externs visibles i arcs a les boques de les cinc sales, amb les sales remotes absents. Pendent: revisió amb zoom de cada unió i moviment per les dues connexions internes afegides.
+
+### Alineació dels llums de galeria — 27/11/2026
+
+- Corregit l'eix del sprite D: l'anàlisi dels píxels lluminosos del PNG aprovat dona pendent −0.568; el calibratge anterior utilitzava −36/88 (−0.409). S'ajusta la base artística a (88, −50), mantenint l'asset original i la projecció del pla del terra.
+- La tangent del llum es calcula ara amb dos punts del recorregut després de la transformació visual de la prova. L'eix transversal és perpendicular a aquesta tangent al pla del terra, abans de la compressió isomètrica; evita que la deformació de la galeria introdueixi una inclinació diferent al sprite. L'halo comparteix aquesta mateixa base.
+- Verificat: parseig Godot 4.7.2, codi 0; inspecció interactiva ampliada de galeries diagonals i de la corba 3–5 mostra els tubs orientats amb el recorregut. No s'han canviat la densitat ni els marges de separació de les boques. El calibratge del sprite també s'aplica a la partida normal; pendent inspecció d'una expedició normal amb aquest ajust.
+
+### Ancoratge dels llums al terra corbat — 27/11/2026
+
+- En revisar la captura ampliada, es detecta que els llums de galeria prenien la posició del centreline original, mentre el terra ja s'havia ajustat a la corba visual de la prova. Això podia deixar-los descentrats respecte de la franja de terra. Ara la posició, igual que la tangent i l'orientació, utilitza el mateix mapatge del terra.
+- Verificat amb Godot 4.7.2: parseig de `scripts/main.gd` amb `--check-only`, codi 0; escena de cinc sales oberta de nou per inspecció visual. La geometria i el graf lògics de les galeries no canvien.
+
+### Centrat de les llums respecte del terra de galeria — 27/11/2026
+
+- Albert assenyala que els llums han d'anar pel mig de la galeria. La causa era que la malla del terra es projectava respecte d'un origen sense corba, tot i que els seus vèrtexs ja estaven transformats. Això desplaçava la franja sencera respecte de les llums. Ara l'origen de la malla també passa pel mapatge del terra; les llums i el paviment comparteixen la mateixa línia central deformada.
+- Verificat: parseig Godot 4.7.2 (`--check-only`), codi 0; escena de prova oberta després del canvi i inspecció general del traçat. La inspecció ampliada d'Albert continua sent útil per validar l'aspecte final.
+
+### Ajust fi del centre dels llums — 27/11/2026
+
+- La captura d'Albert encara mostrava un desplaçament lateral. La causa restant era calcular el centre projectant la línia central teòrica: amb la deformació, no coincidia exactament amb el punt mig entre les dues vores visibles. Ara es calcula una línia de centre a partir dels punts mitjans de les vores ja transformades; posició, tangent i orientació dels llums segueixen aquesta línia.
+- Verificat amb Godot 4.7.2: parseig `--check-only`, codi 0, i inspecció interactiva de la prova de cinc sales amb les vores i els llums visibles. La malla del terra també comparteix l'origen transformat. No s'han canviat les dades ni l'amplada lògica de les galeries.
+
+### Correcció del desplaçament de la franja — 27/11/2026
+
+- La inspecció de la captura mostra que el canvi anterior d'origen de la malla podia desplaçar el terra respecte de la boca i crear una falca negra. Es recupera l'origen original de la malla. Els llums ara prenen el punt mig entre les vores transformades, projectat amb el mateix origen relatiu de la malla; així se centra el llum sense moure el terra ni la unió de la boca.
+- Verificat: parseig Godot 4.7.2 `--check-only`, codi 0, i `git diff --check`. També s'ha obert una còpia temporal aïllada amb el codi actual: la inspecció ampliada mostra els llums centrats sobre el terra renderitzat i la boca sense la falca negra.
+
+### Vores compartides entre terra i llums — 27/11/2026
+
+- Detectada una discrepància que les correccions anteriors no resolien: el renderer de galeria artística utilitza amplada 0.86, però els llums rebien vores calculades amb 0.65. En una projecció relativa a la primera vora això produeix orígens diferents. Ara els llums utilitzen 0.86 en aquesta mateixa branca, conservant 0.65 al renderer que dibuixa amb 0.65.
+- Verificat: parseig Godot 4.7.2, codi 0. Pendent comprovació visual ampliada amb la nova versió carregada; les afirmacions visuals anteriors no acreditaven aquest cas.
+
+### Llum de galeria sense cara inferior — 27/11/2026
+
+- El dibuix del llum retalla la cara lateral inferior mitjançant els UV del sprite original. Conserva els píxels de la cara superior, tub, marc i cargols; s'aplica tant al llum encès com apagat. PNG originals conservats.
+- Verificat: parseig Godot; pendent inspecció visual ampliada del retall.
+
+### Amplada compartida de galeries i boques — 27/11/2026
+
+- Introduïda `_gallery_floor_width` com a font comuna d'amplada per terra, llums, retalls i peus dels arcs. Eliminada la franja 0.86 independent del terra: totes aquestes peces utilitzen ara 0.65. Els peus dels arcs de galeries completes es calculen amb les vores del recorregut complet que retalla la paret, en lloc d'un stub amb tangent diferent.
+- El criteri queda centralitzat per poder validar-lo i aplicar-lo coherentment al conjunt del joc. Verificat el parseig amb Godot 4.7.2, codi 0; pendent validació visual ampliada, especialment de sortides parcials i contorns còncaus. Aquesta fita no acredita encara la resolució de totes les unions.
+
+### Orientació a totes les boques — 27/11/2026
+- Les connexions internes utilitzen tangents Hermite derivades de les direccions de les dues boques. Les sortides parcials comencen dins la sala i travessen la boca amb un tram recte segons la seva direcció. Arc i retall consumeixen el mateix stub parcial que el terra.
+- Parseig Godot correcte; pendent validació visual de totes les unions abans d'estendre el criteri a la partida.
+
+- Rectificació: el canvi de tangents de connexions internes encara no s'ha aplicat; l'edició ha fallat abans d'escriure. En aquesta passada només s'han aplicat els trams inicials i la geometria compartida de les sortides parcials. La resta continua pendent.
+
+### Model volumètric de l'arc pilot — 27/11/2026
+
+- Creat `scripts/pixel_arch_model.gd`: arc amb dovelles de roca volumètriques, profunditat, càmera ortogràfica i llum. Albert autoritza el model 3D com a recurs per orientar l'arc; el món del joc continua sent 2D. A la sala 02 de la prova, cada boca mostra una textura de SubViewport de 192 px, filtrada amb nearest, amb orientació derivada de la boca.
+- Aquesta primera integració renderitza el model fora de pantalla; encara no és un atlas de sprites precalculats. Cal validar visualment peus, angles i estil, i després congelar renders per evitar el cost de càmeres actives. El PNG frontal generat es conserva a assets/arches/rock_arch_pixel_v1.png com a referència, sense ús al joc.
+- Verificat: parseig Godot 4.7.2, codi 0. Pendent execució i revisió visual; no es dona per aprovat l'encaix.
+
+### Encaix del model d'arc — 27/11/2026
+- Corregida la càmera ortogràfica: look_at s'executava abans d'entrar a l'arbre i no orientava la càmera. Ara es defineix la rotació explícita. El sprite s'ancora projectant els dos peus 3D i fent-los coincidir amb els dos extrems de la boca, amb compensació de pendent.
+- Parseig correcte; execució headless no substitueix inspecció visual.
+
+### Arc volumètric a totes les boques de la prova — 27/11/2026
+
+- A petició d'Albert, el model d'arc s'aplica a totes les sales de la prova i a les sortides parcials. La memòria de renders identifica cada boca per sala i galeria, evitant compartir accidentalment orientació entre els dos extrems d'una connexió.
+- Verificat: parseig Godot 4.7.2. Pendent revisió visual conjunta. La partida normal continua pendent de validació del pilot abans d'estendre'n l'activació.
+
+### Estabilització dels arcs laterals — 27/11/2026
+
+- Les captures mostren arcs gairebé de cantell i alçada exagerada. L'alçada es calculava dividint per la distància dels peus del model ja escorçada. Ara deriva de l'amplada al pla del terra i de l'escala ortogràfica sense gir. El gir es limita a 64.8 graus per preservar l'obertura a 192 píxels; la transformació dels peus manté l'encaix amb la boca. Límit provisional per al pilot 2D.
+- Parseig Godot correcte; pendent validació visual dels angles laterals. No es considera aprovat encara.
+
+### Signe del gir i càmera coherent — 27/11/2026
+
+- Corregit el signe del yaw de l'arc: la rotació Y de Godot projecta la profunditat amb el signe contrari al que utilitzava el pilot. Eliminat el límit de gir. La càmera utilitza elevació asin(0.57), igualant el factor de compressió del terra 2D. Això evita compensar una orientació invertida amb un cisallament que reduïa arcs laterals a una línia.
+- Parseig correcte; pendent comprovació visual amb nova execució. Les captures anteriors acrediten el defecte, no la correcció.
+
+### Eliminació de la deformació dels arcs — 27/11/2026
+
+- La captura confirma deformació severa en dividir pel component X dels peus projectats, gairebé zero a les boques laterals. Eliminada la transformació de cisallament: ara només escala uniforme i ancoratge al punt mig dels peus. Restaurat el signe del yaw segons la projecció de profunditat de la càmera. El comentari anterior sobre el signe era incorrecte.
+- Parseig Godot correcte. Pendent comprovació visual; no es considera resolt l'encaix fins a observar la nova execució.
+
+### Cara dels arcs segons la fletxa de sortida — 27/11/2026
+
+- Criteri explícit d'Albert: la cara de cada arc mira cap enfora segons la fletxa de la boca. El yaw ara deriva de `exit_info.direction`, amb normal +Z del model alineada a la direcció exterior; ja no es dedueix de la línia entre interseccions amb el contorn. Aplicat a totes les boques de la prova. Els peus continuen definint centre i escala uniforme.
+- Parseig Godot 4.7.2 correcte. Pendent comprovació visual amb nova execució; activació fora de la prova encara pendent de validació global.
+
+### Direcció projectada de l'arc S04-B25 — 27/11/2026
+
+- La direcció del model ara deriva dels mateixos dos punts projectats que el rètol de direcció de la boca. Així incorpora també la deformació visual de proporcions de la sala 04 i de les altres sales, abans de recuperar el vector al pla del terra i calcular yaw.
+- Parseig correcte; pendent revisió visual del cas assenyalat per Albert.
+
+### Boca de cova volumètrica — 27/11/2026
+
+- Substituïdes les dovelles regulars del model per roques angulars irregulars amb llavor fixa. Tres capes reculades formen una entrada curta de túnel oberta, amb enfosquiment progressiu interior. Es conserva la normal exterior +Z, càmera ortogràfica, escala uniforme i ancoratge de les boques del pilot. Mateixa funcionalitat i orientació que els arcs.
+- Parseig Godot correcte; pendent execució visual i validació d'estil, mida i profunditat. Canvi limitat a la representació del model, sense regenerar geometria transitable.
+
+### Entrada 3D basada en la referència de cova d'Albert — 27/11/2026
+
+- Model adaptat a la referència aportada: set anells de roca fosca amb profunditat real, estalactites minerals irregulars, llum taronja a la boca i blava a l'interior. Reconstrucció interpretada a partir d'una sola vista; no és una conversió exacta de la imatge. Conserva el sistema de gir i ancoratge del pilot.
+- Parseig correcte; pendent inspecció visual i revisió de la profunditat en orientacions laterals. Colors i llums són provisionals per comparar amb la referència.
+
+### Visor girable de boca 3D — 27/11/2026
+
+- Afegida escena cave_entrance_viewer.tscn per inspeccionar la geometria real del mateix model del pilot: arrossegar gira, roda apropa, 1 frontal, 2 lateral, 3 posterior. Render de baixa resolució amb nearest. Encara és prototip geomètric; la imatge pixel art generada no s'ha convertit automàticament en geometria ni textures.
+- Parseig del visor correcte. Visor llançat per inspecció; acabat artístic i correspondència exacta amb la referència pendents.
+
+### Reconstrucció de la volta — 27/11/2026
+- Afegida superfície contínua de túnel amb seccions irregulars i textura de roca existent, filtrada nearest. Primera correcció del buit entre pedres del prototip. Encara no equival a la referència aprovada: cal treballar frontal i textures. Parseig del visor correcte; revisió visual pendent.
+
+### Revisió visual de la reconstrucció — 27/11/2026
+
+- Substituïdes les pedres arrodonides per plaques angulars texturades, més estalactites i major resolució de render (384). Inspecció interactiva confirma que encara es veu massa tubular i fosc respecte de la referència. Afegit terra al túnel i aclarits materials de plaques després d'aquesta inspecció.
+- Parseig correcte; el resultat artístic continua pendent i no es dona per equivalent a la referència. No s'ha obtingut una reconstrucció fidel només amb aquests ajustos.
+
+### Irregularitat i vora interior del túnel — 27/11/2026
+
+- Variades mides, radi, angles i profunditat de les plaques amb llavor fixa; silueta asimètrica. La superfície contínua interior sobresortia sota les roques com una segona làmina d'arc, tenyida de blau per la llum. S'ha reculat la seva vora i ampliat el radi per integrar-la dins del gruix de les plaques.
+- Parseig correcte; pendent revisió visual frontal i lateral del solapament.
+
+### Retirada de la làmina interior separada — 27/11/2026
+
+- L'ajust anterior de radi no eliminava la separació observada per Albert. Retirada del model la superfície `_rock_vault`: les mateixes sis capes de roca volumètrica formen ara la boca i l'interior, sense una segona làmina independent sota el sostre.
+- Parseig correcte; pendent comprovació visual de les juntes entre plaques.
+
+### Entrada encastada sense terra propi — 27/11/2026
+
+- Criteri d'Albert: l'entrada s'encasta a la paret rocosa de la sala i utilitza el terra de la sala/galeria. Eliminada tota la geometria de paviment del model. La peça queda oberta inferiorment, amb marc rocós i profunditat reculada; +Z continua identificant la cara exterior.
+- Parseig del visor correcte. Pendent revisar visualment l'encastament amb el mur i el paviment real.
+
+### Textura extreta de la referència de la boca — 27/11/2026
+
+- Copiada la referència aportada a assets/arches/cave_mouth_reference.png. Les plaques utilitzen regions de roca de la mateixa imatge amb AtlasTexture i nearest, excloent terra i buit del túnel. Conservada la geometria sense paviment. És un primer mapatge per fragments, no una projecció contínua exacta de tota la il·lustració.
+- Parseig correcte; visor reiniciat per revisió visual del material.
+
+### Referència confirmada del conjunt de sala — 27/11/2026
+
+- Albert confirma la sala de referència amb boques excavades integrades. Imatge preservada a docs/referencies/sala_pilot_integrada_20261127.png i criteris incorporats a GUIA_VISUAL.md. Pilot previst: sala 02.
+- Aquesta fita és de disseny: no s'ha implementat encara l'acabat integrat de la sala. Els models de boca actuals són prototips no aprovats com a resultat final. Següent pas: reconstruir el mur del pilot amb el mateix material i massa rocosa de les entrades, conservant el món procedural.
+
+### Revisió de boca com a peça de mur — 27/11/2026
+
+- Adaptat el model a la referència de sala integrada: profunditat reduïda de sis a tres capes, llavi menys sortint i espatlles/coronament de roca que creixen cap al mur, mantenint lliure el pas. Estalactites escurçades per no ocupar excessivament l'obertura. Sense paviment propi; direcció exterior i ancoratge conservats.
+- Parseig correcte. Aquesta revisió prepara la peça per encastar-la: encara cal construir la continuïtat de textura i volum amb el mur del pilot i revisar-ne l'oclusió en joc.
+
+### Blau reservat a l'interior — 27/11/2026
+
+- Corregida la selecció de fragments de textura: alguns contenien minerals cian i apareixien fora. Ara les plaques exteriors utilitzen només regions de roca càlida; llum blava reculada i amb abast reduït per concentrar-la dins del túnel. Parseig correcte; pendent revisió visual dels materials.
+
+### Définició et mapatge des plaques — 27/11/2026
+
+- La captura revela repetició de la il·lustració sencera sobre les cares: AtlasTexture en material 3D no resolia el retall com en CanvasItem. Substituït per textures independents creades amb Image.get_region de les zones càlides seleccionades. Resolució del render augmentada a 768, mantenint nearest. Aquest canvi corregeix el mapatge i la definició, no equival encara a una textura artística contínua pròpia.
+- Parseig correcte; pendent inspecció visual de l'acabat i comprovació del cost del pilot amb múltiples viewports.
+
+### Material de roca amb detall ampliat — 27/11/2026
+
+- Generada textura pixel art específica de roca amb esquerdes i relleu, assets/arches/cave_rock_detail_v1.png. Les plaques utilitzen fragments de 384 px en lloc de petits retalls de la referència. Render ampliat a 1536 per al visor. Cal reduir/congelar renders abans d'usar molts viewports simultanis al joc.
+- Eina image_gen integrada; prompt: textura de roca volcànica marciana vermella, pixel art definit, plaques irregulars, esquerdes i vores escantonades, sense blau ni boca dibuixada. Parseig correcte; comparació visual amb player/objectes pendent.
+
+### Prova del material detallat a totes les boques — 27/11/2026
+
+- La prova de cinc sales consumeix el mateix model actualitzat del visor a totes les boques. Textura de roca detallada i orientació exterior compartides. Les càmeres de boques estàtiques es renderitzen una sola vegada per evitar el cost continu de múltiples renders 1536 px; el visor continua interactiu.
+- Parseig correcte; oberta escena de cinc sales per comparar el conjunt. Validació visual global pendent d'Albert.
+
+### Mur pilot de la sala 02 — 27/11/2026
+
+- Primera representació de mur estratificat amb textura cave_rock_detail_v1 compartida amb les boques. Segueix els spans del perímetre ja retallats per les sortides, amb plaques, coronament amb gruix i variació determinista. Tres estrats posteriors i un frontal baix; conserva les passades d'oclusió. Implementació 2D de cares projectades, no model 3D complet del mur.
+- Parseig correcte. Pendent inspecció visual de juntes, proporció amb boques i continuïtat; no es considera encara resolta la integració artística.
+
+### Peça pilot de paret amb gruix constant — 27/11/2026
+
+- Albert confirma gruix constant i demana validar una paret aïllada abans de continuar la sala. Afegida create_wall i escena thick_wall_viewer.tscn: sòlid tancat de 2.4 × 1.3 × 0.6 amb material de roca compartit i controls de gir del visor. Dimensions provisionals d'autoria. La cara frontal, el coronament i els laterals pertanyen a un únic volum.
+- Parseig correcte. Visor de paret obert; pendent validació visual del volum abans d'aplicar-lo al contorn procedural. El mur de sala 02 anterior no es considera aprovat.
+
+### Paret pilot sense textura — 27/11/2026
+
+- Aclariment d'Albert: primer definir parets, gruix i forma; afegir detalls després. Retirada la textura de create_wall i substituïda per material gris neutre. La boca conserva el seu material per separat.
+- Parseig correcte; visor de paret reiniciat.
+
+### Gruix constant neutre a la sala 02 — 27/11/2026
+
+- Substituït el mur de plaques del pilot per cares sòlides grises sense textura, alçada contínua per tram i gruix constant de 12 unitats lògiques (conversió provisional 20 unitats/model × 0.6 del visor). Manté paret posterior de 30 i frontal de 10, provisionals; retirats relleus aleatoris i coronaments separats. Normal exterior calculada amb sentit del contorn. Es conserven retalls de boques i passades d'oclusió.
+- Parseig correcte. Prova oberta; pendents revisió visual de gruix i unions a cantonades, especialment contorns còncaus. Encara no és una extrusió unificada amb unions resoltes.
+
+### Unions laterals del mur neutre — 27/11/2026
+
+- La captura mostra salts en els laterals perquè cada tram escollia una normal independent. El contorn exterior ara comparteix vèrtexs desplaçats segons la bisectriu de cada cantonada; els punts retallats de les boques interpolen aquest mateix contorn. Gruix perpendicular constant als segments, amb límit de prolongació a angles extrems.
+- Parseig correcte; pendent comprovació visual de laterals còncaus i oclusió de cares.
+
+### Comparació geomètrica a totes les sales — 27/11/2026
+
+- Activat el mur neutre de gruix constant a les cinc sales de la prova i material gris també a les boques, sense llums de color del model. Els retalls de les sortides s'apliquen al coronament i a la cara exterior del gruix, no només a la cara interior.
+- Parseig correcte. Pendent validació visual dels exemples i dels extrems de mur. El renderer encara subdivideix el contorn en trams: no és encara una malla única soldada, i les unions a angles còncaus poden requerir correccions. No es dona per acabada la integració boca/mur.
+
+### Objectes davant de boques i mur posterior — 27/11/2026
+
+- Les boques de la prova es dibuixaven després de tots els objectes, tapant formacions altes com a la captura de sala 04. Ara es dibuixen abans dels objectes ordenats per profunditat. El mur posterior continua abans dels objectes i el frontal conserva la passada posterior per ocloure les bases.
+- Parseig correcte; pendent validació visual del solapament de les formacions i de l'explorador amb les entrades.
+
+### Mur més alt amb continuïtat sobre els arcs — 27/11/2026
+
+- A petició d'Albert, alçada del mur derivada de la boca més ampla de cada sala, amb marge superior de 14 unitats. Afegida franja de mur i coronament damunt dels passos: el retall ja no visualitza una separació fins al cel. Aplicat a les cinc sales del pilot, inclòs mur frontal segons petició d'incloure els arcs al mur.
+- Parseig correcte. Proporció d'alçada respecte del render d'entrada provisional i pendent verificació visual; cal revisar també l'oclusió d'objectes amb el frontal ara més alt.
+
+### Recuperació de visibilitat interior — 27/11/2026
+
+- La captura de sala 01 confirma que elevar el frontal i afegir-hi llinda amagava tota la sala. Recuperada representació seccionada frontal baixa (10 unitats), sense llinda frontal; mantingut gruix constant. Reduït marge del mur posterior a 5 unitats i proporció provisional d'alçada sobre boca a 0.8 de l'amplada.
+- Parseig correcte; pendent validació visual de l'encaix vertical dels arcs posteriors. La relació d'alçada continua provisional i no substitueix obtenir les cotes reals del model.
+
+### Gruix del mur relacionat amb el de la boca — 27/11/2026
+
+- El gruix deixa d'utilitzar només les 12 unitats fixes del pilot i deriva de la profunditat aproximada 0.82 del model de boca respecte de la seva amplada 1.82. Es pren l'escala mitjana de les boques de cada sala per conservar gruix constant al seu perímetre. Si les boques tenen escales diferents, la coincidència exacta individual encara requereix normalitzar-ne la profunditat.
+- Parseig correcte. Pendent validació visual i correcció de l'ancoratge compartit amb el terra.
+
+### Cota del frontal seccionat — 27/11/2026
+
+- La captura mostra la franja frontal elevada sobre els peus de les entrades. Corregida la cota: el coronament del frontal seccionat queda al paviment i la cara baixa cap enfora; abans s'aixecava 10 unitats sobre el paviment. Parets posteriors conserven creixement vertical. Mateixa projecció del terra per totes les cares.
+- Parseig correcte. Pendent inspecció visual dels peus dels models i de les unions laterals: aquest canvi corregeix la franja frontal, no acredita tots els ancoratges.
+
+### Colors de diagnosi de boques i murs — 27/11/2026
+- Boques del pilot en blau i parets en gris per distingir geometries i solapaments. Color provisional de diagnosi. Parseig correcte; prova reiniciada.
+
+### Boques frontals i ancoratge a la sortida — 27/11/2026
+
+- Corregida la passada de boques: posteriors abans dels objectes, frontals després del mur frontal per evitar fanals pintats sobre la roca de la boca. La regla anterior de totes les boques abans dels objectes era massa general.
+- El model ara pren el centre de `exit_info.position` projectat, compartit amb el pas de galeria i la fletxa, i escala segons amplada de galeria; ja no s'ancora al punt mig d'interseccions irregulars amb el contorn. Gruix del mur exterior conservat.
+- Parseig correcte. Pendent inspecció visual de l'encastament amb el mur: aquest canvi no acredita encara la coincidència entre cares del model i contorn extrudit.
+
+### Escala de zoom de les boques — 27/11/2026
+
+- Corregida regressió introduïda en passar l'amplada de boca a unitats lògiques: faltava multiplicar l'escala final per zoom_level. Ara mida i posició del model comparteixen el zoom del terra i del mur. Parseig correcte; prova reiniciada, pendent comparació visual a dos nivells de zoom.
+
+### Correspondència amb el buit projectat — 27/11/2026
+
+- La captura confirma que mida lògica i centre de sortida no coincidien amb el buit retallat després de deformar les proporcions de sala. Recuperats centre entre interseccions de vores i amplada projectada del buit, conservant el factor de zoom i l'orientació governada per la fletxa. La correcció anterior d'ancoratge a exit_info.position no resolia l'encaix i es retira.
+- Parseig correcte. Pendent validació visual: aquesta correcció aproxima centre i mida, però les boques obliqües al contorn encara necessiten una junta compartida real.
+
+### Retirada de l'escala segons interseccions irregulars — 27/11/2026
+
+- La captura de sala 05 confirma que l'amplada entre interseccions de contorn disparava la mida de les boques. Retirat aquest ajust: recuperada amplada de galeria amb zoom i centre lògic de boca projectat. Orientació segons fletxa conservada. El mur s'haurà d'adaptar a aquestes boques estables, sense redimensionar-les per cobrir buits.
+- Parseig correcte. Encaix del mur pendent; no s'afirma resolt.
+
+### Prova de mur continu sense boques — 27/11/2026
+
+- A petició d'Albert, ocultes totes les boques i retirats els retalls de sortida exclusivament a la prova. Mur continu al voltant de les cinc sales; graf, galeries i navegació lògics conservats. Aquesta presentació tanca visualment els passos per diagnosticar contorn i gruix abans de reincorporar les entrades.
+- Parseig correcte; prova reiniciada. Revisió visual del perímetre pendent.
+
+### Mur de contorn amb geometria 3D real — 27/11/2026
+
+- Substituït el renderer manual de cares 2D pel model room_wall_model.gd: malla de cares interiors/exteriors, coronament i base sobre contorns compartits. Alçada interpolada als vèrtexs per transició contínua posterior/frontal. Càmera ortogràfica amb factor 0.57, origen projectat amb unproject_position i escala de zoom compartida. Dues capes transparents (posterior/frontal) per l'oclusió amb objectes 2D. Boques continuen ocultes per validar només el mur.
+- Parseig correcte. Pendent execució visual de la malla i validació d'encaix amb terra; no s'afirma encara resolt el conjunt. Renderer anterior preservat com a legacy sense ús al pilot.
+
+### Revisió de normals del mur 3D — 27/11/2026
+
+- La captura de sala 03 mostra aspecte inflat i encaix incorrecte amb paviment. Eliminat suavitzat entre coronament i cares verticals, substituït per normals planes per cara. Això corregeix només la lectura de superfícies, no acredita la geometria ni la separació de capes. Cal revisar alineació i contorn abans d'aprovar el mur.
+- Parseig correcte. Resultat global continua no validat.
+
+### Aïllament del mur posterior — 27/11/2026
+
+- A petició d'Albert, retirada la capa frontal del pilot. Només es mostra la meitat posterior del mur 3D, amb coronament uniforme de 30 unitats per eliminar variació d'alçada durant la diagnosi. Boques continuen ocultes.
+- Parseig correcte; prova reiniciada per revisar només aquesta geometria. Ancoratge i encaix visual encara pendents de validació.
+
+### Aclariment: només tram del fons — 27/11/2026
+- Albert es refereix al tram superior del perímetre, no a tota la meitat posterior amb laterals. Filtrat el mur 3D per normal exterior orientada al fons (Y menor de -0.65); frontals i flancs ocults. Parseig correcte; prova reiniciada.
+
+### Sentit de normals i arestes del mur — 27/11/2026
+
+- La captura confirma que el filtre de fons seleccionava el frontal. Corregit signe de normal tenint en compte que Vector2.orthogonal de Godot retorna (y,-x). Corregit també el sentit del desplaçament exterior. Afegides arestes de diagnosi blau fosc (incloses ocultes) a la malla 3D per veure gruix, base i coronament.
+- Parseig correcte; prova reiniciada per revisió del tram del fons. Línies provisionals de diagnosi.
+
+### Selecció contínua del mur del fons — 27/11/2026
+
+- Retirat filtre per normal de cada cara, que deixava buits quan el perímetre girava. Ara es tria una cadena contínua entre extrems esquerre/dret del contorn, seleccionant la de menor Y mitjana. Manté concavitats sense saltar segments. Parseig correcte; prova reiniciada, pendent inspecció visual.
+
+### Perímetre 3D complet — 27/11/2026
+
+- Reactivada la cadena frontal complementària: el mur 3D envolta tot el perímetre, mantenint línies de diagnosi i boques ocultes. Alçades compartides als vèrtexs amb transició posterior alta/frontal seccionat per conservar visibilitat interior. Mateix contorn exterior i gruix per ambdues capes.
+- Parseig correcte; prova reiniciada. Pendent revisar el conjunt, especialment unions entre capes i cantonades.
+
+### Boques visibles sobre mur 3D complet — 27/11/2026
+
+- Reactivat el dibuix de boques blaves a totes les sales del pilot, amb ordre posterior/frontal i direcció exterior. Conservat mur gris amb arestes. El model 3D de mur encara és continu: els retalls de pas a la malla queden pendents d'integrar, així que aquesta vista serveix per comparar ancoratges i solapaments.
+- Parseig correcte; prova reiniciada.
+
+### Mur seguint el perfil de les boques — 27/11/2026
+
+- Primer retall volumètric dels passos: contorn mostrejat cada 2 unitats i cota inferior del mur que segueix un perfil arquejat segons centre, direcció i amplada de cada boca. El buit travessa tot el gruix i conserva coronament damunt del pas. Ja no és una paret completa sota el sprite de l'entrada.
+- El perfil és encara una aproximació semicircular, no la silueta exacta de les roques irregulars del model. Parseig correcte; prova reiniciada per validar buits i juntes, especialment arcs frontals.
+
+### Retorn abans del perfil de boques — 27/11/2026
+- A petició d'Albert, desfet únicament l'últim retall arquejat del mur i el mostreig dens associat. Recuperat mur 3D continu amb boques visibles superposades. Parseig correcte; prova reiniciada.
+
+### Pilot de transició obliqua S02-B09 — 27/11/2026
+
+- Afegides espatlles volumètriques grises de transició a S02-B09: connecten laterals del model de boca amb les interseccions reals del mur, transformades al sistema local de l'entrada. Profunditat asimètrica segons obliqüitat. Orientació de boca conservada.
+- Parseig correcte. Primer blocatge de laterals; sostre continu, retall del mur i acabat irregular encara pendents. No es dona per integrada la unió ni s'estén a la resta.
+
+### Sostre i retall pilot S02-B09 — 27/11/2026
+
+- Afegit pont superior sòlid entre els laterals de transició i el mur oblic. Retall local a la malla del mur S02-B09, elevant-ne la base només sobre l'amplada del pas i conservant roca per damunt. Altres boques no modificades.
+- Parseig correcte. Retall per segments, encara aproximat; pendent inspecció visual i refinament de la junta abans d'estendre.
+
+### Transició pilot també a S02-B22 — 27/11/2026
+- Estesa la transició de laterals i sostre a S02-B22, conservant S02-B09. El mur accepta múltiples retalls locals. Parseig correcte; prova reiniciada per revisió visual.
+
+### Volta corbada de transició — 27/11/2026
+
+- La captura de S02-B22 mostra que el pont pla travessava la boca. Substituït per dues superfícies de volta corbada que segueixen el radi del model fins al pla oblic del mur; laterals de transició reduïts als peus. Aplicat als dos pilots S02-B09/B22.
+- Parseig correcte. Retall del mur encara aproximat i possible solapament a la junta; pendent validació visual. No es considera acabat.
+
+### Base del mur a cota del paviment — 27/11/2026
+
+- Base del model de mur canviada de -10 a 0 per compartir cota amb peus de boca i terra. Eliminada la franja de mur sota els arcs. Retalls pilot S02-B09/B22 conservats.
+- Parseig correcte; prova reiniciada per revisar l'ancoratge visual.
+
+### Mur cap a l'interior del perfil — 27/11/2026
+
+- A petició d'Albert, el contorn de sala passa a ser el límit exterior del mur. El gruix s'aplica cap a dins invertint el desplaçament anterior. Base a cota 0 i amplada constant del pilot conservades.
+- Parseig correcte; prova reiniciada. Pendent revisar cantonades còncaves, encaix de boques i interferència visual amb objectes; màscara transitable original encara no adaptada a aquesta prova visual.
+
+### Retall complet de la falca darrere del pas — 27/11/2026
+
+- Als pilots S02-B09/B22 el retall elimina seccions senceres del gruix del mur dins la petjada del pas, en lloc d'elevar-ne la base i deixar una falca penjant. Mostreig del contorn cada 1.5 unitats per acotar el tall. El model de transició conserva la volta superior.
+- Parseig correcte. Retall discret, pendent inspecció visual de vores i segellat de cares als extrems; no és encara una booleana exacta contra el model rocós.
+
+### Tractament actual a totes les boques del pilot — 27/11/2026
+
+- Estesa la transició 3D de laterals/volta i el retall complet del gruix a totes les boques visibles de les cinc sales, incloses sortides parcials. Eliminada selecció exclusiva S02-B09/B22. Es mantenen colors gris/blau i arestes de diagnosi.
+- Parseig correcte; prova reiniciada per comparar casos. Retalls discrets i segellat de juntes encara pendents de validació visual.
+
+### Oclusió compartida entre mur i boques — 27/11/2026
+
+- Les boques del pilot es renderitzen dins del mateix món 3D que la capa de mur corresponent. Retirat l'overlay complet de sprite de boca: el depth buffer resol ara el solapament de la roca amb el mur dins de cada capa. Mateix centre, direcció exterior i escala en unitats del model.
+- El model transferit és la boca rocosa; les antigues peces de transició de l'overlay no s'utilitzen en aquest render integrat. Parets i boques mantenen colors de diagnosi. Parseig correcte; pendent inspecció visual de talls, unions i classificació entre capes.
+
+### Aproximació del mur als brancals — 27/11/2026
+
+- Reduït el retall a l'amplada lliure interior i classificat pel centre de cada secció, en lloc de qualsevol cantonada del gruix. El criteri anterior eliminava una falca extra als costats de boques obliqües i separava el mur dels brancals. Les roques laterals poden solapar el mur dins el depth buffer compartit.
+- Parseig correcte. Ajust encara discret; pendent inspecció visual de S05-B07 i altres casos. No es dona per resolta la junta exacta.
+
+### Alçada de transició del mur als brancals — 27/11/2026
+
+- La captura evidencia que el mur arribava a la boca en planta però tenia coronament gairebé a zero al frontal. Afegida pujada gradual d'alçada prop de cada entrada, segons amplada i direcció del model. Conservat retall del pas i gruix. Això aborda una cota diferent del retall horitzontal anterior.
+- Parseig correcte. Pendent comprovació visual: proporció i distància de transició provisionals, sense afirmar encara junta segellada.
+
+### Pont geomètric i material de roca compartit — 27/11/2026
+
+- Afegida transició al mateix món 3D del mur i boca: extrems calculats on el contorn interior talla els laterals del pas, transformats al sistema local del model. Connexió de laterals i volta a aquests punts. Reactivat material rocós a les boques i aplicat cave_rock_detail_v1 al mur i juntes, amb projecció triplanar en superfícies sense UV.
+- Parseig correcte. Pendent execució visual de juntes, escala de textura i retalls; no es considera acreditat el segellat de tots els casos.
+
+### Previsualització sense arestes — 27/11/2026
+- Retirades les línies de geometria del render de murs a petició d'Albert. Material i geometria conservats. Parseig correcte; prova reiniciada.
+
+### Separació del mur respecte de les boques — 27/11/2026
+
+- A petició d'Albert, retirades les peces pont entre mur i entrada i ampliat el marge del retall a 0.95 amplades per costat. El mur s'atura abans de les roques de la boca per comparar-les separades. Material rocós conservat.
+- Parseig correcte; prova reiniciada. Marge provisional de diagnosi.
+
+### Parets ocultes a la prova — 27/11/2026
+- A petició d'Albert, desactivat dibuix de murs del pilot i recuperades boques com a renders independents. Sales, terra, objectes i galeries conservats. Parseig correcte; prova reiniciada.
+
+### Restauració de boques sense transicions — 27/11/2026
+
+- Retirada la crida residual add_junction del render independent de boques, que havia deixat làmines de transició tapant l'obertura després d'ocultar els murs. Desactivat material blau de diagnosi: recuperada textura cave_rock_detail_v1 del model. Parets continuen ocultes.
+- Parseig correcte; prova reiniciada per revisar boques netes.
+
+### Petit desplaçament interior de les boques — 27/11/2026
+
+- Boques del pilot desplaçades visualment 8 unitats lògiques cap a dins al llarg de l'eix contrari a la direcció de sortida. Gir, escala i dades originals de sortida conservats. Valor provisional per revisió d'Albert.
+- Parseig correcte; prova reiniciada. El traçat i la màscara no es desplacen amb aquest ajust de presentació.
+
+### Mur visible només a sala 03 — 27/11/2026
+- Reactivat mur 3D texturat exclusivament a sala 03 del pilot. La resta continuen sense parets. Boques independents amb desplaçament interior actual conservades. Parseig correcte; prova reiniciada.
+
+### Essai d'alignement des boques amb el perfil — 27/11/2026
+
+- A petició d'Albert, el pilot orienta ara les boques segons la normal exterior del segment de contorn més proper, en lloc de la fletxa de sortida. Centre projectat al mateix segment; retirat desplaçament interior de 8 unitats. Aquesta és una nova comparació visual explícita, no una modificació del graf ni de les direccions lògiques de galeria.
+- Parseig correcte; prova reiniciada. Cal valorar l'alineació amb el mur i després resoldre la transició del recorregut de galeria si es confirma el criteri.
+
+### Contracte boca alineada amb galeria a la regeneració del pilot — 27/11/2026
+
+- Albert demana boca alineada amb galeria. A la preparació de cada món de prova es deriven direction_a/b de la tangent local del recorregut a cada sortida; door_a/b comparteixen direcció. Retirat gir visual independent segons perfil del mur i centre desplaçat: boca torna al punt de sortida original. Regeneració amb la mateixa llavor per comparar.
+- Parseig correcte. Aplicació limitada al pilot; encara cal validar tangent del recorregut visual deformat, inversió de rutes i coherència de navegació abans de portar la regla al generador normal.
+
+### Amplada de galeria entre dues boques — 27/11/2026
+
+- Confirmat per Albert: boca ampla i boca estreta poden connectar amb transició contínua d'amplada al llarg de la galeria. Criteri documentat a ARQUITECTURA_PROCEDURAL.md. Mateix perfil per terra, entrades, mur i màscara transitable.
+- Encara no implementat: el pilot continua utilitzant amplada única per galeria. Següent fita: dades d'amplada per extrem i geometria compartida, abans de modificar només el dibuix.
+
+### Primer perfil d'amplades per extrem aplicat al pilot — 27/11/2026
+
+- Regeneració del pilot assigna width_a/width_b deterministes segons radi de cada sala (mínim provisional 18), amb versió 1 al món. Interpolació smoothstep per distància acumulada compartida a WorldGenerator.gallery_width_at. Vores del terra i mida de boques del renderer independent utilitzen el perfil. Màscares reconstruïdes abans de preparar navegació; _build_masks admet l'amplada local i manté compatibilitat amb galeries antigues d'amplada única.
+- Parseig correcte. Encara pendent validació de rutes invertides, col·lisions, retalls del mur 3D (que encara reben amplada única), cost de cerca de galeria al renderer i comprovació visual. El canvi no està generalitzat a la generació normal ni desat com a migració de partides. No es considera refeta tota la integració.
+
+### Contorn local ajustat a les galeries — 27/11/2026
+
+- El pilot remostreja el perímetre i aplana localment el voltant de cada boca en un pla perpendicular a la tangent de la galeria, amb transició smoothstep acotada segons amplada de l'extrem. Centre de boca i recorregut conservats. Ajust abans de preparar projecció de sales i reconstruir màscares.
+- Parseig correcte. Pendent validació de contorns simples, boques properes, objectes i connexió transitable; aquesta primera deformació local no constitueix encara una garantia de generació vàlida per campanya.
+
+### Bloqueig d'arrencada amb contorns detallats — 27/11/2026
+
+- Reproduït a la prova de cinc sales: el món es generava en 168 ms, però la preparació dels fanals quedava fent una cerca combinatòria O(n^4) sobre el perímetre remostrejat. Acotada la cerca a 24 candidats distribuïts per longitud de perímetre; el contorn detallat de paret es conserva. Galeries sense amplades per extrem recuperen consulta constant d'amplada.
+- Verificat: tests/lantern_contour_check.gd amb 512 vèrtexs, quatre punts separats sobre el contorn, resultat estable i memòria cau; 7 ms. Execució headless de test_five_procedural_rooms.tscn finalitzada amb exit 0, contingut i dibuix preparats. Arrencada gràfica comprovada amb les cinc sales visibles, sense pantalla de generació bloquejada; registre mostra aproximadament 57 fps després de carregar recursos.
+- Persistixen avisos previs de càrrega d'imatges de recursos; no s'ha verificat exportació. Aquesta correcció acredita l'arrencada de la prova, no l'acabat visual de parets i boques ni una bateria completa de llavors.
+
+### Pilot de volum continu S02-B22 — 27/11/2026
+
+- Autoritzat per Albert després de revisar la proposta: implementada exclusivament S02-B22 amb scripts/portal_wall_pilot.gd. Substitueix el render independent d'aquesta boca per un sòlid continu: dos trams de mur segueixen el perímetre local, transicions curtes fins als peus compartits, cara inferior arquejada, coronació per sobre de l'obertura i gruix cap a dins. Materials plans gris i blau per diferenciar mur i zona d'arc. La resta de boques i la paret de sala 03 conserven el tractament anterior.
+- Fa servir centre i tangent de la sortida existent i amplada de l'extrem de galeria. Un sol render ortogràfic per al conjunt, amb ancoratge al terra i escala comuna amb el món 2D; sense nous offsets en pantalla. Geometria calculada una vegada, remostreig acotat a 67 seccions. No canvia graf, màscares ni estat de partida.
+- Verificat: tests/portal_wall_pilot_check.gd passa en 8 orientacions (peus coincidents a les unions, gruix interior, obertura sense base i alçada de coronació); parseig de main.gd correcte; prova headless de cinc sales arriba al dibuix sense errors de script. Revisió gràfica real de conjunt, un canvi de zoom amb roda i detall a zoom 8 mitjançant argument de desenvolupament --portal-pilot-closeup. Captura: referencies/pilot_s02_b22_volum_20261127.jpg. Prova deixada oberta ampliada a l'entrada.
+- Limitacions: volum net provisional, sense textura ni blocs rocosos; només dos trams adjacents, amb finals visibles perquè el perímetre no es completa en aquest pilot. El mur frontal es mostra alt expressament per inspeccionar l'obertura; el rebaix de visibilitat, ordenació fina amb objectes, pendents reals, boques properes, contorns còncaus extrems i actualització de col·lisions queden pendents abans de generalitzar. La prova d'orientacions és de dades; no equival a vuit revisions gràfiques.
+
+### Sala 02 completa amb mur continu texturat — 27/11/2026
+
+- Petició d'Albert després d'aprovar S02-B22: estendre a tota la sala i afegir textura. Implementat només a sala 02 de la prova. portal_wall_pilot.room_geometry ordena les cinc entrades per distància al perímetre, acota els laterals segons separació entre boques i cus les peces aprovades als trams restants del contorn, inclosa la unió circular final. Gruix interior constant 5.4105 unitats, derivat del pilot aprovat; 390 seccions en aquesta llavor.
+- Murs i obertures comparteixen albedo cave_rock_detail_v1, projecció triplanar i escala espacial. No es dibuixen arcs independents addicionals a sala 02. Una geometria amb dues capes de render transparent, càmera i escala comunes: fons abans d'objectes i frontal després. Alçada frontal reduïda entre boques, elevació progressiva cap als arcs. Memòria cau invalidada en preparar de nou la prova. Les altres sales conserven el tractament anterior.
+- Verificat: arrencada headless de la prova arriba a dibuix amb cinc boques, sense errors de script; tests/portal_wall_pilot_check.gd passa els vuit girs anteriors i dos anells complets de cinc obertures amb amplades diferents, contorn horari/antihorari, gruix constant, pas sense sòcol, alçades vàlides, tancament i triangulació dels perímetres. git diff --check correcte. Revisió gràfica real amb sala 02 sencera i texturada; captura referencies/sala02_mur_continu_texturat_20261127.jpg. Deixada oberta amb --room-wall-closeup (zoom 4).
+- Limitacions: pendent aprovació visual d'Albert de l'extensió completa. Es conserva el model 2D, dades i màscares; no s'han convertit els murs visuals en nous obstacles. Sense validació de pendents reals, generació de campanya ni contorns extrems. Acabat de superfície amb textura existent; no s'han afegit blocs ni relleu rocós nous. Els avisos antics de càrrega d'imatges en altres models continuen; no s'ha validat exportació.
+
+### Estalactites a la coronació de sala 02 — 27/11/2026
+
+- A petició d'Albert i segons la referència adjunta, afegides formacions penjants facetades a la vora interior superior del mur continu de sala 02. Mides, separació, inclinació i color lleugerament variables, deterministes per llavor de món i identitat de sala. Arrel encastada a la coronació, dos anells angulars i punta desviada; mateixa textura i escala triplanar que el mur, amb reflex càlid suau per distingir-les del fons.
+- Decoració generada una vegada i renderitzada en les mateixes capes estàtiques de mur, sense nodes per estalactita. Límit de 220 formacions; exclosa la vora frontal baixa. Damunt d'arcs la llargada s'acota al gruix de roca disponible, amb marge sobre l'obertura. Sense canviar perímetre, peus de boques, dades transitables ni navegació.
+- Verificat: tests/portal_wall_pilot_check.gd passa, incloent determinisme, diferència entre llavors, recompte acotat, exclusió de vora baixa i marge de les puntes sobre l'obertura. Arrencada headless de la prova completa amb exit 0 i sense errors de script. Revisió visual de sala 02: primer ajust massa dissimulat, corregida exposició del relleu i normals; versió final visible amb textura i reflex càlid. Captura referencies/sala02_estalactites_20261127.jpg. Prova deixada oberta.
+- Limitació: aplicació només a sala 02; la densitat, longituds i força del reflex continuen provisionals per revisió d'Albert. No és una reproducció de la il·lustració ni un canvi d'il·luminació general. Exportació i pendents de campanya no verificats.
+
+### Transició irregular entre mur i terra a sala 02 — 27/11/2026
+
+- Albert demana integrar molt més el peu de la paret amb el terra. Afegida transició de tres capes: talús rocós baix encastat al mur, grava i roques facetades amb la base enterrada lleugerament al terra, i franja de pols texturada amb amplada irregular i alpha que arriba a zero cap al terra original. Mateixa roca del mur; sense línia exterior opaca contínua.
+- ground_contact es calcula una vegada amb llavor estable, un màxim de 360 roques petites i una exclusió geomètrica de totes les boques segons amplada i eix. No crea obstacles nous. El talús i les roques comparteixen les capes estàtiques de mur; la pols es dibuixa al pla del terra abans de parets i objectes, amb la projecció i zoom comuns. Afegit helper de preparació de dades compartit entre les dues representacions del contacte.
+- Verificat: tests/portal_wall_pilot_check.gd passa, incloent determinisme del contacte, recompte de runa acotat i totes les petjades fora dels passos, mantenint proves anteriors de mur i estalactites. Arrencada headless exit 0 sense errors de script ni triangulació; corregits polígons de pols degenerats en corbes mitjançant triangles explícits amb filtre d'àrea. Revisió visual de sala 02 al joc, amb grava al peu de les parets i cinc passos lliures. Captura referencies/sala02_transicio_terra_20261127.jpg; prova deixada oberta i centrada a sala 02.
+- Limitacions: aplicació visual només a sala 02 de la prova; no generalitzat a campanya ni validat amb pendents reals. Densitat, amplada i volum provisionals pendents de revisió visual d'Albert. Es mantenen les màscares de navegació existents; decoració baixa no bloquejant.
+
+### Sostre parcial, volum de formacions i llum de cova a sala 02 — 27/11/2026
+
+- Albert demana gruix visible a estalactites/estalagmites, un tram de sostre per ancorar-les, roques al voltant de boques i llums/ombres. Afegit voladís parcial al fons: volum amb superfície superior, cantell gruixut i cara inferior, integrat al mur. Perfil de profunditat continu i determinista per evitar arestes espúries en trams molt subdividits. La resta de la sala queda oberta.
+- Estalactites eixamplades i arrelades a l'alçada interpolada de la cara inferior del voladís; a la resta continuen a la coronació. Afegides estalagmites facetades dretes des de les acumulacions del peu del mur (màxim 32), amb bases més amples. Totes són malles amb secció de set cares i profunditat, renderitzades dins de les capes estàtiques del joc 2D.
+- Roques angulars a les dues cares de cada boca: 15 per cara, 150 en aquesta sala de cinc entrades. Cada pedra respecta l'envolupant de l'arc tenint en compte el seu radi; peus i pas existents conservats. No s'ha canviat la màscara ni afegit col·lisions a la decoració.
+- Il·luminació direccional amb ombres de les malles, font càlida sota el tram de sostre i ambient reduït per donar contrast. Reflex emissiu de les formacions rebaixat per deixar que reaccionin a la llum. Ombres suaus de contacte al terra 2D per roques i estalagmites: aproximació gràfica, separada dels shadow maps del volum d'autoria. No s'ha substituït la il·luminació/simulació general del joc.
+- Verificat: tests/portal_wall_pilot_check.gd passa incloent sostre parcial només al fons, determinisme del perfil, bases dretes i petjades lliures, 150 pedres fora de l'envolupant de pas i regressions anteriors. Arrencada headless de la prova amb exit 0, sense errors de script/triangulació. Revisió visual interactiva: primera versió amb arestes massa fines, corregida amb variació espacial contínua; versió final revisada amb volum i il·luminació. Captura referencies/sala02_sostre_volum_llum_20261127.jpg; prova deixada oberta a sala 02. git diff --check correcte.
+- Limitacions: només sala 02 del pilot; intensitats, ombres, formes i densitats provisionals per revisió d'Albert. El terra 2D no rep shadow maps físics d'aquestes malles; rep ombres de contacte aproximades. Sense validació d'exportació, pendents de campanya o altres llavors de sales completes.
+
+### Revisió del sostre, llum, integració del peu i prova de galeries — 27/11/2026
+
+- Albert rebutja la llegibilitat de la versió anterior: sostre poc visible, il·luminació insuficient i estalactites estranyes; demana una capa més clara de mur a terra i provar parets de galeria. Aquesta revisió no es considera aprovada pel fet de superar proves tècniques.
+- Voladís posterior eixamplat aproximadament a l'alçada del mur, amb cantell més gruixut, superior més clar i cara inferior diferenciada. Projecció cap a la sala en una direcció estable: l'offset segons cada petita normal plegava el llavi. Corregides normals de cares interiors/exteriors i coronacions; la il·luminació podia actuar per la cara equivocada amb el material de doble cara.
+- Estalactites limitades al tram de sostre, menys denses, arrels més amples i tres anells fins a la punta. Arrel segueix la posició i alçada interpolada del sostre. Estalagmites més curtes i amples. Retirat l'emissiu de les formacions perquè responguin a la llum. La font càlida té més abast/intensitat; afegides taques suaus de llum càlida, ombra sota el voladís i reflex fred a les boques sobre el terra 2D. Les taques de terra són una aproximació gràfica; no són shadow maps físics.
+- Capa de contacte amb terra reforçada: faldó amb dos pendents, alçada encastada al mur i amplada espacial contínua de 1.7–2.8 gruixos, amb pols difuminada i grava existents. Passos exclosos segons la mateixa geometria d'obertures.
+- Prova de parets a quatre galeries internes connectades a sala 02 (B09, B13, B21, B22); les sortides parcials no s'estenen cap a sales ocultes. Vores extretes del mateix terra amb amplades per extrem, retall de recorregut entre boques i la mateixa projecció deformada. Dos laterals oberts, gruix cap a fora del pas, fons alt i frontal baix; alçada augmenta als extrems per arribar als brancals. Render estàtic reutilitzat, material i normals compartits amb sala. No es tanca cap extrem amb una paret transversal.
+- Verificat: tests/portal_wall_pilot_check.gd passa, amb nou cas de galeria d'amplada variable, vores interiors idèntiques al terra, laterals separats i normals superiors consistents; manté regressions de boques, sostre parcial, formacions i exclusió de passos. Prova completa headless exit 0, sense errors de script/triangulació; registre confirma quatre galeries (36/57/62/58 seccions). Revisió visual real després de corregir normals i plegaments, amb sostre, capa de peu i galeries visibles. Captura referencies/sala02_revisio_sostre_i_galeries_20261127.jpg. Prova deixada oberta a sala 02. git diff --check correcte.
+- Limitacions: intensitats, sostre, formacions, talús i alçades de galeria continuen provisionals pendents de revisió d'Albert. Les altres sales mantenen models anteriors, per tant l'encaix de l'altre extrem de galeria encara no és una integració de campanya. No es modifica navegació ni s'afegeixen col·lisions; tampoc s'han validat pendents reals, exportació o totes les llavors.
+
+### Retirada dels detalls rebutjats i recuperació de base — 27/11/2026
+
+- Albert rebutja el resultat complet amb captura: el conjunt no queda bé. Retirats de la presentació activa de sala 02 el sostre plegat, estalactites/estalagmites experimentals, el faldó 3D que deixava plaques dins de la sala i les pedres afegides com a cadena sobre els arcs. Es conserva la geometria contínua de mur i boques, la textura, grava baixa i pols difuminada del peu.
+- clean_presentation crea una còpia de les dades amb detalls descartats desactivats; no modifica el sòlid base ni esborra la implementació experimental. Retirada la font càlida del sostre i els reflexos freds de prova; llum direccional més moderada i ambient neutre. Galeries de prova conservades amb alçada d'extrem limitada a 14 unitats per reduir masses de roca als encaixos.
+- Verificat: proves de regressió anteriors passen, afegida comprovació que la presentació neta preserva exactament perímetres i obertures, conserva la grava, desactiva les peces descartades i no muta les dades originals. Prova headless completa exit 0. Revisió gràfica real de la base simplificada; captura referencies/sala02_base_recuperada_20261127.jpg. Deixada oberta la prova.
+- Aquesta és una correcció de la comparació visual rebutjada, no una aprovació del conjunt ni una implementació definitiva de sostre/formacions. El sostre, les estalactites i l'acabat d'il·luminació necessiten un replantejament acotat abans de reintroduir-los. Les galeries continuen provisionals i no generalitzades a campanya.
+
+### Extensió de la base neta a totes les sales i galeries de prova — 27/11/2026
+
+- Albert demana aplicar el tractament actual a totes les sales i galeries. Les cinc sales de la prova utilitzen ara el mur continu amb les 18 boques integrades, textura compartida, grava baixa i pols difuminada al peu. Substituït també el model anterior de sala 03. Es mantenen desactivats sostre, formacions i talús rebutjats; ambient neutre i frontal rebaixat per llegibilitat.
+- Parets als dos laterals de les sis galeries internes i les sis sortides parcials. Segueixen les vores del mateix terra i les amplades variables, amb gruix fora del pas i sense tancaments transversals. A les sortides parcials l'opacitat cau progressivament al final del tram visible; no es genera ni revela la sala oculta. Geometria i renders reutilitzats en memòria cau, invalidats en regenerar la prova.
+- Verificat: tests/portal_wall_pilot_check.gd supera les regressions; execució headless completa amb exit 0 i sense errors de script o triangulació. Registre confirma cinc anells (255/327/360/390/284 seccions) i dotze galeries. Corregides les petites cares de pols degenerades en projecció amb zoom llunyà. Revisió gràfica real de conjunt i zoom sobre sala 03, amb les unions cap a sales 02 i 05 visibles. Captura de conjunt: referencies/totes_sales_parets_netes_20261127.jpg.
+- Abast: prova de cinc sales, llavor 134050. No s'ha generalitzat el render a la campanya ni modificat màscares o col·lisions; pendents reals, exportació i altres llavors continuen sense validar. Els avisos previs de càrrega d'imatges d'altres recursos es mantenen. L'extensió està implementada per revisar-la, sense considerar-la una aprovació visual d'Albert.
+
+### Roca oxidada més fosca i contrast de llum — 27/11/2026
+
+- Albert demana abaixar el color de la textura de parets i túnels, enfosquir-la, donar-li aspecte de cova oxidada i fer que la llum es noti més. Nou material espacial cave_oxidized_rock.gdshader per a la base neta de les cinc sales i totes les galeries: textura existent conservada, projecció triplanar, saturació 0.42, brillantor 0.82 i tint marró apagat. També el comparteix la grava. No s'ha modificat la imatge original ni la geometria.
+- Ambient del render de roca reduït de 0.65 a 0.42 i llum direccional de 0.8 a 0.75. A la prova, llum ambiental de la capa 2D reduïda de 0.72 a 0.58, contrast dels fanals i del feix augmentat i tint cian del feix rebaixat perquè es conservi el color de la roca. Les llums de sala de la capa compartida utilitzen ara les ubicacions reals dels fanals amb l'alçada del llum, en lloc de punts de reserva desplaçats.
+- La versió transparent del material només s'utilitza a les sortides parcials que es difuminen; els murs complets conserven escriptura de profunditat opaca. Sense emissió de la roca. Els valors són un ajust visual provisional per revisar, no una decisió artística definitiva.
+- Verificat: arrencada headless completa exit 0, regressions de portal_wall_pilot_check.gd correctes i execució gràfica real sense errors de shader o script al registre. Revisada sala 02 amb galeries adjacents, material enfosquit i resplendors locals visibles. Captura referencies/parets_oxid_fosc_llum_20261127.jpg; prova deixada oberta a sala 02. Es mantenen els avisos previs d'importació d'altres imatges. No s'ha validat exportació ni ombrejat físic sobre el terra 2D; el feix i les llums locals continuen sent la capa d'il·luminació 2D compartida. Següent pas: revisió d'Albert del to i contrast.
+
+### Grava i pols entre parets i terra de galeria — 27/11/2026
+
+- Albert demana estendre la integració amb roques i terra també a les galeries. Afegides dues franges obertes de contacte a cadascuna de les dotze galeries visibles de la prova (sis internes i sis parcials): grava facetada amb bases lleugerament enterrades, fragments més grans ocasionals i pols texturada que perd opacitat cap al centre. Material de roca oxidada compartit amb els murs; pols de to apagat i ombres de contacte sobre el terra.
+- Franges calculades a partir de les mateixes vores del terra i de la seva amplada variable. Amplada limitada al 18% del pas per costat; centre preservat. Cada lateral es recorre per separat, sense franges transversals a les boques. Distribució determinista per llavor i galeria, amb separacions irregulars i màxim de 180 pedres per costat. No s'afegeix talús 3D ni col·lisions. Dades i malles estàtiques en la memòria cau existent.
+- A les sortides parcials, roques, pols i ombres segueixen la mateixa opacitat que els murs, sense peces opaques al final del tram difuminat. Compartit el dibuix del contacte de sales i galeries per mantenir projecció i zoom coherents.
+- Verificat: nou cas GALLERY_CONTACT_OK dins tests/portal_wall_pilot_check.gd, amb determinisme, variació per llavor, presència als dos laterals, centre lliure en amplada decreixent, absència de franges transversals i alpha de grava/pols coherent; regressions anteriors correctes. Arrencada headless final exit 0, sense errors de script ni triangulació. Revisió gràfica real de sala 02 i galeries adjacents; captura referencies/galeries_transicio_roques_terra_20261127.jpg. Prova deixada oberta. Es mantenen els avisos previs d'importació d'altres recursos.
+- Limitacions: decoració visual només a la prova de cinc sales i aquesta llavor; no validada en pendents reals o exportació. Densitat i amplada provisionals per revisió d'Albert. Següent pas: revisar l'acabat a diferents nivells de zoom i altres llavors abans de portar-lo a campanya.
+
+### Retirada de les parets de galeria — 28/11/2026
+
+- Albert rebutja amb captura l'encaix de les parets de galeria a S02-B19 i demana retirar-les. Eliminades les tres crides actives del render de galeries (contacte amb terra, mur posterior i frontal). Això retira murs, grava, pols i ombres associats de les sis galeries internes i sis sortides parcials de la prova. Les funcions experimentals es conserven inactives.
+- Es conserven el terra i els llums de galeria, recorreguts i màscares, i les parets, boques integrades i contacte amb terra de les cinc sales. La retirada evita generar els renders de murs de galeria i la seva memòria cau.
+- Verificat: arrencada headless de la prova exit 0, cinc murs de sala presents i cap generació de mur de galeria al registre. Revisió gràfica real de sala 02: S02-B19 sense la massa de roca del lateral de túnel; les cinc connexions adjacents mostren terra sense murs. Captura referencies/galeries_sense_parets_20261128.jpg. Prova deixada oberta. Es mantenen els avisos previs d'importació d'altres recursos; no s'ha verificat exportació.
+- Següent pas: revisar l'acabat de les boques i sales amb Albert abans de reprendre qualsevol experiment de murs de galeria.
+
+### Prova de túnels completament coberts — 28/11/2026
+
+- Albert demana provar galeries tapades amb transparència local al pas de l'explorador. Afegit scripts/covered_gallery.gd: closca buida amb dotze trams transversals arquejats, gruix de roca, cara interior, cantells d'extrem i bases laterals; cap tap al pas ni terra propi. Les vores són les del paviment existent, remostrejades entre boques i projectades amb les mateixes deformacions de la prova. Variació de superfície determinista i atenuada als extrems. Aplicada a sis connexions i sis sortides parcials; aquestes últimes conserven la difuminació al final visible.
+- Coberta renderitzada una vegada a 1024 x 1024 amb la roca oxidada compartida, llum direccional i ambient. Ombres de la closca desactivades per evitar que la cara interior afegeixi ombra opaca; el volum es llegeix amb normals i il·luminació. El món continua sent 2D: aquesta malla només produeix una imatge d'autoria. No es modifiquen llavor, graf, màscares, posicions, recursos ni descobertes.
+- Transparència resolta sobre la imatge 2D amb una malla d'alpha, radi de 34 unitats escalat amb el zoom i centre a l'explorador. Només s'activa fora de sala i dins del recorregut de la galeria. En sortir torna a dibuixar-se la imatge completa. La malla de transparència es reutilitza mentre no canvien posició relativa o zoom; no requereix tornar a renderitzar el volum. Es mantenen inactius els laterals i la grava/pols de galeria rebutjats. Les parets de les sales es dibuixen sobre les unions.
+- Verificat: tests/covered_gallery_check.gd passa en vuit orientacions amb recorregut corb i amplada decreixent, interior obert al terra, valors finits, gruix sobre l'interior, determinisme, difuminació parcial i alpha local sense mutar la geometria. Regressions de portal_wall_pilot_check.gd correctes. Arrencada headless final exit 0, dotze cobertes generades, sense errors de script. Execució gràfica real: coberta completa i ordre de moviment cap a B09, amb explorador visible en una zona transparent, i retorn a sala 02 amb coberta tancada. Captures referencies/galeries_cobertes_20261128.jpg i referencies/galeria_coberta_pas_20261128.jpg.
+- Limitacions: prova llavor 134050, sense aprovació visual final. En captures successives s'han observat zones fosques intermitents fora de la finestra local; s'ha pogut revisar una captura estabilitzada amb la resta de cobertes visible, però cal aclarir la composició/captura abans de considerar l'acabat definitiu. Encaix als extrems, visibilitat en altres zooms, pendents reals i exportació pendents. Es mantenen els avisos previs d'importació d'altres imatges. Següent pas: revisar amb Albert si prefereix aquesta composició coberta i polir-ne els encaixos abans de portar-la a campanya.
+
+### Entrades de galeria més fosques — 28/11/2026
+
+- Albert demana enfosquir les entrades. Aplicat tint d'ombra a les cares interiors dels arcs integrats (0.72 a la cara interior i 0.36 sota l'arc), preservant exterior i textura. Cara interior dels túnels coberts enfosquida i cantells dels extrems amb to de roca més fosc. No es modifica la geometria ni la transparència local de seguiment.
+- Ombra de contacte al paviment de cada boca, calculada amb centre, eix i amplada dels sockets existents. Gradient amb alpha zero als laterals i extrems, màxim 0.48 sota l'entrada; dibuix abans de parets, fanals i explorador. No crea taps ni obstacles. Aplicació a totes les entrades de les cinc sales de prova.
+- Verificat: arrencada headless exit 0 sense errors de script ni triangulació. Revisió gràfica real de sala 02 amb les entrades enfosquides i textura conservada; captura referencies/entrades_mes_fosques_20261128.jpg. Prova deixada oberta. git diff --check correcte; avisos previs d'importació d'altres imatges conservats.
+- Limitacions: ombra de paviment aproximada en 2D i intensitats provisionals; aquesta modificació no acredita resolta la limitació de composició/captura registrada a la prova de cobertes. No s'ha verificat exportació o pendents de campanya. Següent pas: revisar amb Albert la intensitat de foscor.
+
+### Alçada i profunditat de les cobertes a les boques — 28/11/2026
+
+- Les captures d'Albert mostren la coberta massa baixa a les boques del davant de sala 02 i superposada al mur a S01-B21. Els extrems ara comparteixen centre, eix i amplada real amb els sockets de boca; s'encasten 0.75 gruixos dins del mur. La coronació es calcula amb l'amplada de la boca, independentment de la deformació del terra, i una espatlla alta es transforma gradualment en la secció arrodonida del túnel.
+- Profunditat compartida en el render d'autoria entre closca completa i malles dels murs de les dues sales adjacents. Aquestes últimes només escriuen profunditat; la imatge de coberta queda transparent on un mur és més proper. Es compon una sola imatge després dels murs de sala: oculta la cara posterior de les boques del davant i respecta les parets que queden davant de les galeries del fons. Sense particions manuals que exposin cares interiors entre capes. Les malles de sala es reutilitzen en memòria cau.
+- Resolució de coberta ajustada a 768 x 768, interior buit i difuminació de sortides parcials conservats. Transparència local de pas continua sobre una malla 2D reutilitzada. Món, llavor, graf, màscares i simulació no canvien; els volums només produeixen imatges 2D estàtiques.
+- Més contrast de llum a la prova: ambient 2D de 0.58 a 0.46, força dels fanals de 1.10 a 1.55 i radi de 38 a 52 unitats. Interior de boca amb tint 0.55 i inferior 0.22; interior de coberta i cantells també més foscos. Ombra gradual del paviment amb màxim 0.68. Són valors provisionals; la capa de llum 2D no aporta ombres físiques al terra.
+- Verificat: tests/covered_gallery_check.gd passa en vuit orientacions amb amplada decreixent, determinisme, interior obert, difuminació parcial, revelat local reversible, alçada segons boca real, alineació dels sockets i oclusors traslladats amb prioritats de profunditat. Arrencada headless final de la prova exit 0, cinc murs i dotze cobertes, sense errors de script/triangulació. Revisió gràfica real de S01-B21 i sala 02 a diferents zooms: la coberta deixa de tapar el mur posterior i oculta les cares posteriors de B13/B22. Captures referencies/coberta_s01_b21_profunditat_20261128.jpg i referencies/cobertes_unio_sala02_20261128.jpg. Prova oberta a sala 02.
+- Regressions de tests/portal_wall_pilot_check.gd correctes després del canvi; git diff --check correcte.
+- Limitacions: només visor de cinc sales, llavor 134050; espatlles i llum pendents de valoració d'Albert. No s'han validat pendents reals, altres llavors ni exportació. Es mantenen avisos previs de càrrega d'imatges i captures intermitents amb zones fosques; una actualització de zoom ha permès revisar la composició completa, sense donar aquesta incidència per resolta. Següent pas: revisió d'Albert de l'encaix i el contrast abans d'estendre-ho a campanya.
+
+### Correcció de la franja fosca sobre S02-B19 — 28/11/2026
+
+- Albert detecta una alteració a la boca S02-B19. Comparació gràfica amb les cobertes desactivades: el rectangle fosc persisteix, per tant no és una superposició del túnel. El tint afegit per enfosquir l'entrada s'aplicava a tota la cara interior del mur SOBRE l'arc, fins a la coronació, amb límits rectes entre boca i ales del mur.
+- Retirat aquest tint de la cara vertical: material i textura tornen a ser continus amb la resta del mur. Es conserva el tint fosc de la superfície sota l'arc, interior de coberta i ombra gradual al paviment. Geometria, gruix, obertura, col·lisions i navegació conservats. La correcció és compartida per totes les boques del visor.
+- Afegits arguments de diagnosi al visor: --no-gallery-covers per comparar sense cobertes i --portal-b19-closeup per obrir la prova centrada en aquesta boca. No modifiquen dades procedurals ni la presentació per defecte.
+- Verificat: tests/portal_wall_pilot_check.gd passa, inclòs PORTAL_SHADE_OK en vuit orientacions (cares verticals uniformes, intradós fosc, alpha opac); tests/covered_gallery_check.gd també passa. Revisió gràfica real de S02-B19 abans i després, primer sense coberta i després amb cobertes actives: eliminada la franja rectangular fosca. Captura referencies/s02_b19_ombra_mur_corregida_20261128.jpg. Visor deixat obert en aquest detall.
+- Limitacions: l'obertura es veu obliqua en aquesta projecció; no s'ha redissenyat el pas ni canviat la seva direcció. Abast del visor de cinc sales, llavor 134050; avisos previs d'imatges i limitacions d'exportació/captura continuen vigents. Següent pas: revisió d'Albert d'aquest acabat.
+- Arrencada headless completa final amb exit 0, cinc murs i dotze cobertes, sense errors de script/triangulació; git diff --check correcte.
+
+### Pedretes pixelades a parets i boques — 28/11/2026
+
+- Albert proposa crear pedretes basades en tres captures de les formacions existents i posar-les per les parets i boques de les sales. Nou atles transparent de dotze variants, generat amb ImageGen: blocs angulars, fragments de columna i grups baixos de runa, amb colors de basalt oxidat i llum càlida. Recurs assets/sprites/cave_rubble/oxidized_rubble_v1.png; prompt complet i procedència a assets/sprites/cave_rubble/GENERACIO.md. No s'utilitzen les captures com a terreny ni es modifica el recurs original generat.
+- scripts/cave_rubble.gd distribueix grups deterministes al peu interior del mur, amb buits irregulars, mides variades i detalls addicionals als dos brancals de cada boca. Disposició en les mateixes coordenades de terra projectat que el mur, independent del zoom; màxim de 160 peces/grups per sala. A la llavor actual: 61/61/92/31/77 peces/grups a sales 01–05, 322 en total.
+- Les petjades respecten l'amplada completa dels passos, el radi de cada pedra i un marge lateral. Posicions dins del perímetre interior; peces merament decoratives, sense canvis en graf, màscares, col·lisions, recursos, descoberta o posicions d'unitats. Es conserven les parets i cobertes actuals.
+- La nova capa substitueix el dibuix de la grava 3D negra de la base neta, mantenint pols i geometria de contacte. Ombres de contacte petites lligades als nous sprites. Pedres ordenades per profunditat amb l'explorador, fanals i objectes, segons la projecció de la prova; parets del davant i cobertes continuen ocloent-les. Mateixa capa d'il·luminació 2D, sense emissió afegida.
+- Verificat: importació Godot headless correcta; arrencada headless completa exit 0 sense errors de script/triangulació. tests/cave_rubble_check.gd passa amb determinisme, variació per llavor, límit de peces, dos sentits del contorn, deu brancals en cinc boques, passos lliures i dotze regions amb alpha transparent i roca opaca. Regressions de portal_wall_pilot_check.gd i covered_gallery_check.gd correctes. Revisió gràfica real de sala 02 a escala de sala i detall de S02-B19, amb pedres visibles i interiors lliures. Captura referencies/pedretes_parets_boques_20261128.jpg; visor obert en aquest detall.
+- Limitacions: només visor de cinc sales de la llavor 134050; densitat, paleta i mides provisionals per valoració d'Albert. Són sprites amb volum dibuixat; ombres de contacte i llum 2D, sense ombra física nova sobre el terra. No s'han validat altres llavors de campanya, pendents reals ni exportació. Es conserven els avisos previs de càrrega d'altres imatges i la limitació de captures intermitents ja registrada. Següent pas: revisió d'Albert abans d'estendre aquest recurs a campanya.
+
+### Pedres interiors i escletxes existents a les parets — 28/11/2026
+
+- Albert demana repartir també les pedretes pel mig de les sales i posar a les parets les escletxes que ja existeixen. Reutilitzat l'atles de dotze pedres per crear grups petits a l'interior, amb llavor pròpia, distàncies entre grups i nombre adaptat a l'àrea. Reserves visuals al voltant de flora, fauna, minerals, formacions existents, fanals i accessos, i franges lliures des del centre fins a cada boca. Intent de col·locació acotat; en sales atapeïdes es proven pedres soltes sense forçar grups damunt d'altres elements.
+- A la prova actual s'afegeixen 9/9/22/5/16 peces a sales 01–05 (61 en total), conservant les pedres del peu dels murs i dels brancals. Mateixa ordenació per profunditat, escala amb zoom, ombra de contacte i capa de llum 2D. Cap canvi en la màscara transitable, col·lisions, unitats, reserves, recompenses o descoberta.
+- scripts/cave_wall_cracks.gd reutilitza directament environment_final/oxidized/crack_01.png, crack_02.png i crack_03.png. Distribució determinista sobre cares interiors altes del mur; exclou obertures i vores frontals baixes. Les textures es projecten en la base tangent/vertical de la paret dins del material d'autoria, amb alpha, restricció de normal i distància a la superfície per evitar marques flotants, taques als coronaments o projecció a la cara oposada. Ressalt emissiu moderat (0.18), sense afegir fonts de llum que alterin l'ambient global. El resultat continua sent la imatge 2D estàtica de sala, no una nova escena de joc 3D.
+- A la llavor actual: 4/4/6/3/5 escletxes per sales 01–05, 22 en total. Les escletxes existents del terra es conserven. Memòria cau de sala i profunditat de cobertes compartides preservades; no s'ha regenerat el món ni creat cap nou PNG.
+- Verificat: tests/cave_rubble_check.gd inclou grups interiors deterministes, exclusions, passos lliures i cas de terra completament ocupat que termina sense col·locacions forçades. tests/cave_wall_cracks_check.gd comprova dues orientacions del contorn, determinisme, límit, posició entre base i coronament, bases ortogonals, exclusió de boques i ús de les tres textures. Les proves han detectat una normal no perpendicular en una transició de contorn, corregida amb la normal geomètrica de la cara. Regressions de portal_wall_pilot_check.gd i covered_gallery_check.gd correctes.
+- Revisió gràfica real de sala 02 amb pedres petites al centre i escletxes visibles sobre la roca del mur posterior, sense rectangles opacs ni errors de shader al registre. Captura referencies/pedres_interiors_escletxes_mur_20261128.jpg; visor obert a sala 02. L'acabat continua pendent de valoració d'Albert. Abast: cinc sales de llavor 134050; altres llavors de campanya, pendents reals i exportació no verificats. Es conserven els avisos previs d'imatges i la limitació de captures intermitents registrada anteriorment.
+- Arrencada headless completa final amb exit 0, cinc murs i dotze cobertes; confirmades les col·locacions de les cinc sales, sense errors de script/triangulació. git diff --check correcte.
+
+### Imatges originals conservades, gruix exterior i profunditat de boca — 28/11/2026
+
+- Albert demana revisar la definició, la foscor de les entrades i fer més gruixudes les parets. Aclareix expressament després: «no facis canvis a les imatges», «estan bé com estan». Aquesta indicació preval: retirada la connexió de la prova d'atles simplificat i eliminada la còpia nova del projecte. Continuen actius oxidized_rubble_v1.png i crack_01/02/03 originals, sense retocs ni substitucions. L'atles de pedres té el mateix SHA-256 que el fitxer original generat. No reprendre la simplificació dels PNG sense una nova petició d'Albert.
+- El canvi de definició queda limitat al render: dimensions de destí de pedres arrodonides a píxels sencers, filtre nearest existent conservat i imatge d'autoria del mur amb resolució de 1536–2048 segons extensió (objectiu de vuit mostres per unitat). Es reutilitza un render estàtic; el zoom no regenera art ni dades. Això evita ampliació innecessària del render de mur però no recupera tots els detalls d'un sprite que es mostra molt petit.
+- Nou widen_outward a portal_wall_pilot.gd: conserva exactament contorn interior, alçades interiors, corba inferior de cada arc, peus i sockets. Amplia només la cara exterior, amb variació espacial contínua i coronació exterior lleugerament més alta, per donar massa rocosa. Profunditat nominal afegida de vuit unitats; reducció acotada si el contorn exterior deixaria de triangular-se. A sales 01/02/03/05 s'apliquen vuit unitats; a sala 04 l'extensió es limita a 1.0368 per la seva concavitat. La geometria de profunditat compartida amb les cobertes utilitza el nou sòlid.
+- Substituït l'antic gradient curt del paviment per cave_entrance_shadow.gd: una malla 2D en memòria cau, alpha progressiu des de l'aproximació al llindar, interior profund fins a 0.97 i vores laterals suaus. L'ombra arriba a foscor intensa prop del pla de boca i segueix el gruix ampliat, evitant que el primer tram de túnel continuï taronja lluminós. Es dibuixa sota fanals, objectes i unitats; no genera cap tap ni obstacle. El tint de paret per sobre de l'arc continua sense la franja rectangular rebutjada.
+- Verificat: tests/wall_mass_check.gd passa amb els dos sentits de contorn, geometria interior i arcs inalterats, creixement exterior, determinisme, contorn vàlid, límit de resolució i gradient progressiu amb aproximació transparent i vores suaus. Regressions de cave_rubble_check.gd, cave_wall_cracks_check.gd, portal_wall_pilot_check.gd i covered_gallery_check.gd correctes. Arrencada headless completa final exit 0, cinc murs i dotze cobertes, sense errors de script/triangulació.
+- Revisió gràfica real a sala 05: massa exterior més ampla, recursos originals visibles i S05-B12 amb fons fosc que es difumina cap a l'entrada. Captura referencies/parets_gruix_exterior_entrades_20261128.jpg; visor obert a sala 05, nou argument de diagnosi --room-five-closeup. Abast: visor de cinc sales, llavor 134050; gruix i intensitat provisionals pendents de valoració d'Albert. La sala 04 té ampliació reduïda per seguretat geomètrica. No verificades altres llavors de campanya, pendents reals ni exportació; avisos previs de càrrega d'altres imatges i limitació de captures intermitents conservats.
+
+### Transparència local de murs i contacte de boques laterals — 28/11/2026
+
+- Albert demana fer una mica transparents les parets quan tapen objectes, flora, fauna o l'explorador, i revisar el cantell visible de les boques laterals de sala 05. Les imatges originals continuen intactes; no hi ha retocs d'assets.
+- scripts/scenery_occlusion.gd projecta els triangles de la malla d'autoria i n'indexa la profunditat en cel·les. Comprova mostres de la caixa visual de cada element contra geometria més propera a la càmera. Només es creen màscares locals si el sòlid tapa l'element; opacitat mínima de mur 0.28, amb vores suaus i resta de la imatge opaca. S'aplica al mur frontal i a les cobertes que se superposen a una sala; es conserva la finestra més transparent que segueix l'explorador dins del túnel.
+- La llista de candidats prové dels mateixos objectes que han superat les regles normals de visibilitat: flora/fauna realment visibles, jugador, minerals, roques/formacions, objectes d'ambient, relíquies, accessos i fanals. No inclou espècies desconegudes, rastres fantasma, ni la grava decorativa petita. Cap canvi de boira, descoberta, màscares, ruta, coordenades o recursos. A la prova s'ha retirat l'antic esvaïment de l'explorador en acostar-se a una boca: ara la transparència del sòlid en preserva la visibilitat.
+- La màscara es compon sobre les imatges 2D en memòria cau, sense tornar a renderitzar volums. Geometria d'oclusió i consultes de targets estàtics reutilitzades; memòria de consultes limitada. Subdivisió de la malla d'alpha concentrada als contorns de les finestres, per evitar una graella densa sobre tota la sala durant el moviment.
+- Comparació visual sense cobertes: el cantell negre de les boques laterals també és present al mur. Afegida transició de cobertura només a l'intradós en contacte amb el terra (fins a dues unitats), amb mostreig espacial fix al render d'autoria; suavitza la unió amb l'ombra de paviment. Les cares verticals, coronació, forma del pas i profunditat de la sala romanen opaques i geomètricament inalterades. La boca superior conserva el seu gradient acceptat.
+- Verificat: tests/scenery_occlusion_check.gd comprova geometria davant/darrere, absència de màscara per targets al davant, translació entre sales, alpha local i restauració sense candidats, vèrtexs finits i nombre acotat de vèrtexs de màscara. wall_mass_check.gd verifica que la cobertura només varia en el contacte inferior i que la geometria del mur es conserva. Regressions de portal_wall_pilot_check.gd i covered_gallery_check.gd correctes. Arrencada headless completa final exit 0, cinc murs i dotze cobertes, sense errors de script/triangulació.
+- Abast: visor de cinc sales, llavor 134050 i projecció ISO 0.57. Detecció per caixes visuals i mostres de superfície, no per silueta exacta de cada píxel d'un organisme; pot donar un marge de transparència al seu voltant. Intensitat i amplada de la transició de boques provisionals. No s'ha validat exportació, altres llavors ni totes les formes de flora/fauna en una posició oculta. Avisos previs de càrrega d'altres imatges i limitació de captures intermitents conservats.
+- Revisió gràfica interactiva a sala 05: explorador visible a través del coronament frontal de S05-B07, i recuperació d'opacitat comprovada en tornar al centre. Fanals parcialment amagats també generen finestres locals; la resta del mur es conserva. Captures docs/referencies/transparencia_jugador_mur_20261128.jpg i transparencia_mur_restaurat_20261128.jpg. Visor deixat obert a sala 05. El registre marca 60 fps en repòs però una mostra de 13 fps durant el desplaçament, amb uns 70–76 ms de dibuix global de sala; no es dona el rendiment del visor per resolt. Següent pas: valoració d'Albert de l'opacitat i del contacte lateral, i perfilatge separat del dibuix global si es conserva aquest acabat.
+
+### Foscor de boques obliqües — 28/11/2026
+
+- Albert puntualitza que el degradat superior funciona, però les altres boques encara mostren el cantell. La cobertura parcial de l'intradós anterior no resolia prou el contrast del seu contacte amb el paviment: l'ombra del terra perdia intensitat abans dels brancals i només assolia la foscor màxima més endins.
+- cave_entrance_shadow.gd adapta el gradient a l'eix de cada entrada, sense identificar sales ni boques a mà. Com més lateral és el pas, més aviat assoleix foscor intensa al llindar, cobreix els dos peus i difumina els extrems laterals fora d'aquests. Aproximació més llarga i suau cap a la sala. La direcció frontal conserva exactament el perfil acceptat. Es reutilitza una única malla de paviment en memòria cau; cap imatge, geometria de mur, coberta, unitat o dada transitable modificada.
+- Verificat: wall_mass_check.gd passa, ampliat amb vuit eixos, simetria esquerra/dreta, foscor als dos brancals, aproximació i marges transparents i creixement monòton de l'ombra. scenery_occlusion_check.gd també passa. Visor gràfic real a sala 05, amb les dues boques laterals més fosques i el contacte inferior menys contrastat; captura docs/referencies/boques_laterals_foscor_20261128.jpg. Sense errors de script/shader observats al registre; avisos previs de càrrega d'imatges conservats. git diff --check correcte.
+- Intensitats provisionals pendents de valoració d'Albert. Verificació visual limitada a la sala 05, llavor 134050 i ISO 0.57; altres boques comparteixen el càlcul però no s'han inspeccionat individualment. La limitació de rendiment del visor registrada abans continua pendent.
+
+### Retirada de les escletxes de paret — 28/11/2026
+
+- A petició d'Albert, la presentació activa de totes cinc sales deixa de distribuir i configurar les escletxes sobre els murs (llista cracks buida). Es conserven les escletxes del terra, les textures originals i el generador de detalls per a possibles proves futures; no es modifica cap PNG ni el món procedural.
+- Verificat: arrencada completa headless exit 0, cinc murs amb cracks=0 i dotze cobertes. Revisió gràfica real a sala 05: parets sense les marques taronja afegides i escletxes del terra encara visibles. Visor reiniciat amb la versió actual i deixat obert. git diff --check correcte. Es mantenen els avisos previs d'importació d'altres imatges i les limitacions de rendiment/exportació ja registrades. Següent pas: valoració d'Albert de la presentació sense aquests detalls.
+
+### Interior de boca sense granulat i varietat de formacions — 28/11/2026
+
+- Albert assenyala la trama i el tall interior de S05-B08. Retirada de la presentació activa la cobertura amb punts del contacte de l'intradós; el material del buit queda gairebé negre i opac, conservant la geometria i el gradient del paviment. No s'ha afegit cap tap, ni modificat cap textura. La revisió visual de sala 05 mostra l'interior sense la trama rebutjada; l'acabat de foscor continua pendent d'Albert.
+- Nou room_prop_art.gd: assignació determinista sense reemplaçament d'art existent a les formacions grans de roca i ambient del bioma oxidat. Prioritza la família de la peça; si les variants d'una família s'exhaureixen, tria una altra formació existent encara no utilitzada a la sala. No elimina obstacles ni canvia posicions, màscares o desaments. Els objectes de joc, minerals, fanals i la petita grava de contacte queden fora d'aquesta substitució. Cap PNG retocat. Capacitat de 16 sprites diferents; els límits actuals de sis roques i deu elements d'ambient (una part són goteres, excloses) entren en aquesta capacitat.
+- Verificat: room_prop_art_check.gd passa amb 50 llavors i tres sales per llavor, inventari màxim actual, recursos existents, determinisme, absència de duplicats per sala i món inalterat. Arrencada completa headless exit 0, cinc murs i dotze cobertes. Revisió gràfica real de sala 05 amb formacions grans diferents, comparació de boca i apropament amb zoom. Regressió portal_wall_pilot_check.gd correcta; git diff --check correcte. Visor obert a sala 05. Altres biomes, totes les sales de campanya i exportació no validats; limitacions de rendiment i avisos d'imatges previs conservats. Següent pas: valoració d'Albert de l'entrada i de la varietat visual.
+
+### Murs del fons ampliats, quatre fanals i franja frontal lliure — 28/11/2026
+
+- A petició d'Albert, enlarge_rear_walls duplica les alçades de la cara interior i del coronament i el gruix cap a fora dels murs laterals/posteriors. Frontal preservat, transició breu segons normal. Contorn interior i alçada inferior dels passos inalterats. Es reutilitzen les geometries ampliades per a profunditat i transparència. Les sales 01/03/05 admeten el doble de gruix complet; a sala 02 el creixement addicional es limita al 12.5% i a sala 04 al 6.25% per evitar autointerseccions. L'alçada sí es duplica en aquests trams.
+- Al visor de cinc sales, quatre fanals als extrems diagonals del contorn, acostats a les cantonades interiors i amb comprovació de terra i accessos. Comprovat que totes cinc sales tenen quatre punts diferents dins del terra, sense recórrer al centre de reserva.
+- Reserva de 35 unitats davant del contorn frontal en la selecció de nous emplaçaments de decoració, flora/fauna i minerals que comparteixen el mostrejador de sala. La grava pròpia dels murs evita una franja frontal de 14 unitats més radi. No s'amaguen objectes preexistents ni se n'eliminen col·lisions; els desaments existents poden conservar objectes allà. La fauna mòbil encara hi pot passar i manté la transparència del mur. Reserva preventiva, no garantia absoluta d'absència d'oclusió de cada sprite.
+- Verificat: tall_room_layout_check.gd passa amb control de factor 2 al fons, frontal inalterat, contorn interior i baixos preservats, contorns vàlids i quatre fanals interiors diferents en les cinc sales de llavor 134050. cave_rubble_check.gd passa amb la nova reserva frontal (ja no exigeix grava a tots els brancals). Arrencada headless completa i comprovació gràfica real de sala 05: murs més alts, quatre fanals als extrems i franja frontal menys ocupada. Captura referencies/parets_altes_fanals_cantonades_20261128.jpg; visor obert. git diff --check correcte. No s'han editat PNG.
+- Limitacions: gruix parcial en dues concavitats; emplaçament de cantonades específic del visor actual. Altres llavors, persistència d'emplaçaments anteriors i exportació no verificades. Avisos previs d'imatges i rendiment del visor continuen pendents. Següent pas: revisió d'Albert de l'alçada i la il·luminació amb aquest nou volum.
+
+### Fanals proporcionals i fora de les boques — 28/11/2026
+
+- Albert demana evitar fanals just davant de les boques i no forçar quatre llums en totes les sales. Al visor, màxim de 2/3/4 fanals segons size_class petita/mitjana/gran. Cerca prop de cantonades amb alternatives angulars i inset limitat; si no hi ha punt acceptable, s'omet el fanal sense reserva al centre.
+- _lamp_blocks_mouth reserva tota l'aproximació segons eix i amplada de cada galeria, amb marge lateral de deu unitats i profunditat mínima de 38. Es comproven totes les connexions de la sala, independentment de descoberta. Posicions compartides pel sprite i la font de llum; geometria, textures i passos intactes.
+- Verificat tall_room_layout_check.gd amb les cinc sales reals: quantitat dins del màxim, punts interiors diferents, absència de fanals a les franges de boca i cap reserva al centre. Quantitats sales 01–05: 2/1/4/2/3. Arrencada correcta i revisió gràfica real de sala 05 amb tres fanals, boques laterals i central lliures. git diff --check correcte; visor actualitzat i obert. Valors de quantitat i marges provisionals; altres llavors i campanya no verificades. Es conserven limitacions prèvies d'exportació, rendiment i avisos d'imatges. Següent pas: valoració d'Albert de cobertura de llum amb menys fanals.
+
+### Visera, llum sud i proposta pixel art — 28/11/2026
+
+- Albert demana que les llums de galeria no es vegin dins la sala, recuperar el fanal sud i fer una visera del 20% per estalactites pixel art. En el visor, quan l'explorador és dins d'una sala s'ometen els sprites i les fonts de llum de galeria; es conserven quan entra al túnel. Això evita composar tubs de terra sobre la cara elevada de la paret, sense modificar recursos ni descoberta.
+- El fanal sud es descartava amb l'ordre anterior de cerca i les reserves de boca. Ara es prioritza el sector sud i s'amplien alternatives angulars, mantenint lliure la franja del pas. A sala 05 hi ha un fanal al sector sud, desplaçat lateralment respecte de la boca; no s'ha col·locat dins l'accés per ocupar el punt cardinal exacte.
+- Nova room_overhang: visera rocosa que entra fins al 20% del radi local des del mur cap al centre, als trams del fons i laterals posteriors. És profunditat radial, no cobertura exacta del 20% de l'àrea. Perfil amb gruix, cara inferior i mateixa textura de paret; es redueix suaument abans de la vora frontal baixa. Es conserva el pas inferior de les boques i el centre obert. Primer ajust visual descartat perquè produïa làmines laterals fins al frontal; corregit el taper i no s'uneixen trams amb profunditat nul·la. No s'han activat les antigues estalactites geomètriques.
+- Proposta nova generada amb ImageGen integrat: docs/referencies/proposta_estalactites_pixel_art_v1.png, full de nou grups de roca penjants, tones d'òxid i fons transparent. Prompt complet i procedència al fitxer Markdown del mateix nom. Proposta visual sense integrar, pendent de valoració d'Albert; cap PNG anterior editat ni substituït.
+- Verificat tall_room_layout_check.gd: cinc sales, llums proporcionals fora de boques, fanal al sector sud de sala 05, punts de visera finits i profunditat màxima 20% del radi local. Arrencada i revisió gràfica reals a sala 05: sense tub de galeria sobre el mur posterior, fanal sud lateral i visera visible. Captura referencies/visera_fanal_sud_20261128.jpg. git diff --check correcte. La transició dels extrems de visera i la cobertura de llum continuen pendents de valoració; altres llavors, túnel amb l'explorador dins i exportació no comprovats visualment en aquesta fita. Limitacions prèvies de rendiment i importació d'imatges conservades.
+
+### Pilot de volum d'estalactites a sala 05 — 28/11/2026
+
+- Albert autoritza provar un grup petit de volum real sota la visera de sala 05, amb llum inferior, conservant la representació final 2D. pilot_ceiling_teeth genera fins a set peces facetades amb llavor fixa, radis i llargades variades. Bases interpolades sobre la mateixa cara inferior del sostre, amb penetració de 0.35 unitats; puntes almenys quatre unitats per sobre del perfil inferior de cada arc. Només sala 05; resta de sales sense estalactites noves.
+- Reutilitzada la textura i el material oxidat del mur. Lluminària càlida d'autoria acostada sota la visera i llum rebotada suau sense emissió de la roca. Ombres sobre els sòlids d'autoria, conservant el render estàtic en memòria cau, la projecció 2D i les dades de navegació. La proposta de PNG anterior queda conservada com a referència i no s'ha integrat ni retocat.
+- La comprovació visual inicial va detectar peces amagades per la mateixa visera. Bases desplaçades al 99% del segment entre coronament exterior i vora interior i llargades ajustades a 10–17 unitats, mantenint pas lliure. Revisió gràfica final a sala 05: puntes visibles sota la vora del fons; contrast encara discret, pendent de valoració d'Albert. Captura referencies/estalactites_volum_pilot_s05_20261128.jpg. Visor obert amb aquesta prova.
+- Verificat tall_room_layout_check.gd ampliat: recompte acotat, determinisme, coordenades finites, bases exactament interpolades sobre la visera i puntes fora del pas. Arrencada completa exit 0; sense errors de script al registre visual. git diff --check correcte. Limitacions prèvies de rendiment, importació d'altres imatges i exportació continuen vigents; no s'ha comprovat moviment sota aquest grup ni altres llavors. Següent pas: valoració d'Albert de forma, contrast i encaix abans d'estendre el pilot.
+
+### Més lectura d'estalactites i roca superior — 28/11/2026
+
+- Albert demana més visibilitat de les estalactites i canviar la part fosca superior. Pilot limitat a sala 05: llargades 13–21, radis 2.3–3.5, cares amb to mineral més clar. Mateixes arrels encastades, límit inferior del pas, recompte i llavor.
+- Visera amb cara inferior i cantell menys enfosquits pel tint de vèrtex. Reforçada la llum inferior i la llum rebotada d'autoria. Per conservar la textura en l'ombra profunda, el material afegeix una contribució ambiental del mateix albedo a la roca alta i a les peces del pilot; és una aproximació artística d'il·luminació indirecta mitjançant EMISSION, sense il·luminar altres objectes. No és GI física. Paràmetres per defecte a zero a altres sales; boques baixes i paviment exclosos de la contribució d'alçada. Cap PNG retocat.
+- Verificat tall_room_layout_check.gd amb nou volum i pas lliure, exit 0. Revisió gràfica real a sala 05: puntes més grans i clares, textura superior més llegible, centre i boques encara foscos. Captura referencies/visera_estalactites_mes_visibles_20261128.jpg; visor actualitzat i obert. git diff --check correcte; sense errors de shader observats. Contrast provisional pendent de valoració. Resta de llavors/biomes, exportació i moviment sota el grup no validats; limitacions prèvies d'importació i rendiment conservades.
+
+### Silueta més marcada de les estalactites — 28/11/2026
+
+- A petició d'Albert, el pilot de sala 05 augmenta llargades a 21–30 unitats i radis a 3.3–4.6, conservant el límit de quatre unitats sobre el perfil de pas. Cares amb contrast angular de tint (0.62–1.5) per distingir facetes il·luminades i ombrívoles. No s'ha augmentat el nombre ni canviat arrels, visera o PNG.
+- Verificat tall_room_layout_check.gd: exit 0, determinisme, bases encastades i pas lliure preservats. Revisió gràfica real a sala 05: siluetes més llargues i amples amb facetes més contrastades. Captura referencies/estalactites_mes_marcades_20261128.jpg; visor obert. git diff --check correcte. Abast limitat al pilot, sense prova nova de moviment ni altres llavors; limitacions prèvies conservades. Següent pas: valoració d'Albert de la presència de les peces.
+
+### Separació visual d'objectes i color d'estalactites — 28/11/2026
+
+- Albert demana revisar objectes superposats i canviar el color de les estalactites. Identificada decoració d'escletxes/vetes dibuixada amb desplaçament fix respecte dels minerals sense comprovar la resta de peces. Ara cerca un punt alternatiu acotat amb caixes en la projecció isomètrica, reserva de roques, ambient, flora/fauna inicial, minerals, fanals i escletxes ja col·locades. Sense punt lliure s'omet només aquesta marca decorativa, sense tocar el jaciment minable ni col·lisions. Consultes desades en memòria cau limitada, amb invalidació per dades i projecció.
+- Nou prop_spacing.gd per comparar caixes visuals després de comprimir l'eix vertical: la distància lògica sola no garanteix separació al dibuix. S'aplica a la col·locació de noves roques, ambient i reserves de nous emplaçaments. Reserves de grava interior al voltant de formacions ampliades a 24 unitats. Les sales poden tenir menys decoració quan no hi ha espai. No s'han desplaçat obstacles de desaments existents ni unitats per corregir una captura; les reserves s'apliquen a noves col·locacions i les escletxes són presentació sense estat jugable.
+- Estalactites del pilot de sala 05 amb saturació reduïda (0.08) i tint mineral gris fred, separat del vermell d'òxid del mur; mateix PNG, volum, arrels i il·luminació. Cap imatge retocada.
+- Verificat prop_spacing_check.gd amb casos on dos centres allunyats encara superposen els sprites en ISO i 50 mostres acotades de distribució. tall_room_layout_check.gd comprova addicionalment absència d'interseccions de les caixes de roques i ambient de les cinc sales actuals, i conserva les verificacions de sostre, puntes i fanals. Tots dos passen, arrencada completa exit 0. Revisió gràfica real a sala 05: eliminada superposició de marques sota el mineral central, pedres separades i estalactites grises visibles. Captura referencies/separacio_objectes_estalactites_grises_20261128.jpg. Visor obert; git diff --check correcte.
+- Limitacions: caixes conservadores, no silueta exacta per píxel; no s'ha auditat la totalitat de sprites d'altres biomes, desaments antics ni fauna en moviment. Les 50 mostres validen el separador, no 50 campanyes completes. Limitacions de rendiment, importació i exportació anteriors conservades. Següent pas: valoració d'Albert del color i de la densitat resultant.
+
+### Estalactites oxidades i distribució irregular — 28/11/2026
+
+- Albert rebutja el gris i la fila uniforme. Pilot de sala 05 retornat a la mateixa textura, saturació (0.42) i tint oxidat del mur, amb brillantor més baixa (0.68) i contribució ambiental moderada (0.6). Eliminat el contrast angular exagerat; normals i llums continuen modelant el volum. Cap PNG modificat.
+- La selecció ja no recorre la vora en ordre: candidats interpolats sobre la superfície real de cada tram de visera, amb profunditat variable 0.82–0.995 i posició al llarg del tram variable. Barreja determinista per llavor i separació entre arrels. S'amplia als laterals posteriors amb sostre suficient, conservant el frontal lliure. Set peces de tres bandes de llargada (6–10, 12–18, 21–29 unitats), radis proporcionals, inclinacions diferents i límit inferior del pas intacte. Algunes peces més endins queden parcialment ocultes pel sostre.
+- Verificat tall_room_layout_check.gd: determinisme, recompte, bases interpolades sobre trams i profunditats, pas lliure, variació de llargada superior a vuit unitats i de profunditat superior a 0.05. Arrencada completa exit 0 i revisió gràfica real a sala 05: to oxidat fosc, peces petites i grans repartides al fons i laterals, sense la fila grisa anterior. Captura referencies/estalactites_oxidades_irregulars_20261128.jpg; visor obert. git diff --check correcte. Només pilot actual; intensitat i distribució pendents de valoració d'Albert, altres llavors, exportació i moviment sota el grup no comprovats. Limitacions prèvies conservades.
+# Revisió 28/11/2026 — sala petita, boques i fanals
+
+- Recompte de fanals segons superfície projectada real del paviment del visor, amb llindars provisionals: 1/2/3/4. La sala 04 de la llavor 134050 queda amb un fanal; les cinc sales tenen 2/1/3/1/3. Candidats separats de boques i formacions. Exclusió final de pedretes segons rectangles de sprite de fanal i atlas, incloent la base.
+- Foscor del paviment limitada al llindar i profunditat interior; eliminada l'extensió cap al terra de la sala i l'ampliació lateral obliqua. Tint verd mineral discret dins el túnel només per galeries recorregudes (`completed_gallery_traces`), sense revelar dades desconegudes. És una capa artística de color, no una font física de llum.
+- Les làmines sobre S04-B13 provenien de plecs petits de les espatlles del mur. Normals calculades amb un tram més ampli i orientació pel sentit del polígon; relaxació local dels trams sòlids abans d'extrudir, preservant mostres de l'arc i els peus. Corona elevada suavitzada. Cap imatge modificada.
+- Verificat amb Godot 4.7.2 headless: `tall_room_layout_check.gd` i `wall_mass_check.gd`, marcadors de pas i cap error de script. Comprovats recompte, separació fanal/pedres, geometria vàlida, progressió de foscor i vuit orientacions. Revisió gràfica interactiva real de sala 04 amb cobertes i visera activades: un fanal, base lliure i sense la pila anterior de làmines verticals. Captura `referencies/sala04_fanal_unic_boques_interior.jpg`. `git diff --check` correcte.
+- Limitacions: validació d'aquesta fita en les cinc sales de prova, llavor 134050; no bateria completa de campanya ni exportació. Persisteixen avisos previs d'importació d'imatges de formacions. La transició obliqua de l'intradós encara pot llegir-se com un tall fosc; pendent de valoració visual d'Albert. Següent pas: contrastar boques laterals en altres llavors i en moviment, sense tornar a estendre la foscor sobre la sala.
+# Revisió 28/11/2026 — visera més ampla i escala de l'explorador
+
+- Visera del visor ampliada del 20% al 32% del radi local, conservant el frontal obert. Pilot de sala 05 augmentat de set a fins a setze estalactites, amb separació mínima, tres bandes de mida, profunditat i posició irregulars i arrels encastades. Mateix material oxidat; cap PNG modificat.
+- Corregit el límit `min(zoom*0.28,1.6)` de l'astronauta isomètric: ara escala linealment amb el terra a tots els zooms. Abans, a partir de zoom 5.71, deixava de créixer amb la sala i semblava canviar de proporció. El marcador de mapa conserva el seu comportament propi. Sense canvis a posició, simulació ni reserves.
+- Verificat `tall_room_layout_check.gd` amb Godot 4.7.2 headless: escala relativa constant als zooms 0.5, 2, 4, 6, 8 i 9; recompte de 10–16 peces al pilot, determinisme, arrels, espai inferior, geometria i fanals. Revisió gràfica real de sala 05 amb visera i estalactites ampliades; captura `referencies/visera32_estalactites16_s05.jpg`. Algunes peces queden parcialment ocultes pel sostre, coherent amb la profunditat.
+- Limitacions: astronauta comprovat numèricament, sense prova gràfica de desplaçament en aquest visor; pilot d'estalactites encara només a sala 05. Llavor de comprovació 134050; falta valorar altres llavors i moviment. Següent pas: valoració visual d'Albert abans d'estendre el grup a altres sales.
+# Revisió 28/11/2026 — fanal nord-oest, cobertes i lluentor mineral
+
+- Corregida l'exclusió massa profunda de fanals davant les boques (abans mínim 38 unitats): reserva actual segons amplada, mínim 22, marge lateral 7. Cerca addicional sobre altres vèrtexs del mateix sector si el punt extrem no serveix; insets fins a 60. Es conserva comprovació de pas, objectes i base lliure. Llindar provisional per quatre fanals baixat a 10000 unitats de superfície projectada; sala 04 continua amb un. Sala 05 manté tres fanals, ara distribuïts al nord-oest, nord-est i sud.
+- Els tubs de galeria i les seves contribucions de llum deixen de superposar-se a cobertes: l'ocultació depèn que la galeria estigui tapada i no de si el jugador està en una sala. Amb coberta opaca els tubs queden ocults també quan el jugador entra al túnel. La vista diagnòstica sense cobertes conserva el dibuix anterior; no s'han eliminat fixtures ni descoberta.
+- Nova capa additiva `mineral_radiance.gd` després de la il·luminació: ressaltar píxels càlids de les vetes del jaciment amb pols suau. Només jaciments visibles i no recollits, amb les exclusions de boca i paret frontal; no revela recursos desconeguts ni altera PNG, hitbox o recompensa. No és llum física ni s'aplica a totes les pedres decoratives.
+- Verificat Godot 4.7.2 headless amb `tall_room_layout_check.gd`: nord-oest present a sala 05, absència de solapament fanal/pedres i regla de coberta invariant canviant posició sala/túnel. Revisió gràfica real sala 05: sector superior esquerre il·luminat, jaciment amb vetes ressaltades i cap tub sobre el sostre. Captura `referencies/fanal_nord_oest_minerals_20261128.jpg`. Arrencada sense errors de script/shader; avisos d'importació previs conservats. No s'ha fet travessa interactiva completa ni exportació; proves sobre llavor 134050. Següent pas: valorar intensitat de lluentor i ubicacions en altres llavors.
+# Revisió 28/11/2026 — cantells de roca i boques orgàniques
+
+- Albert demana evitar talls rectes de roca i boques amb aspecte d'arc construït. Perfil superior nou: volta menys semicircular, cim desplaçat i ondulacions àmplies deterministes segons la posició de la boca. Peus i amplada es conserven; dades transitables i eixos de galeria no canvien.
+- Suavitzat d'alçades també als trams frontals baixos per fer gradual la transició amb murs alts. Cara interior subdividida en vuit franges amb bombament moderat (màxim 1.8 unitats), nul als peus i a la corona; desplaçament compartit entre trams adjacents. Es conserva l'obertura del frontal, sense reconstruir ni modificar PNG.
+- Verificat Godot 4.7.2: `wall_mass_check.gd` amb comprovació de peus nuls, sostre positiu i asimetria del perfil nou; `tall_room_layout_check.gd` després del canvi d'alçades. Arrencada gràfica i revisió real sala 05 després de subdividir les cares: boques irregulars i cantells més suaus; captura `referencies/boques_irregulars_parets_suaus_20261128.jpg`. Sense errors de script observats; avisos d'importació previs conservats.
+- Limitacions: algunes capes de roca mantenen arestes planes curtes, no s'ha convertit tota la roca en una superfície llisa. Revisió sobre llavor 134050; no exportació ni travessa completa. Següent pas: valoració visual i comprovació de boques laterals en altres sales.
+# Revisió 28/11/2026 — silueta aleatòria pròpia de cada boca
+
+- Substituït el perfil compartit amb només una fase variable per una recepta aleatòria estable per boca. Alçada relativa, volta plana o apuntada, arrodoniment, asimetria, lòbuls i entrant de roca varien independentment. Identitat derivada de llavor de sala, galeria i centre; reconstruir la sala no canvia l'obertura. La recepta es conserva en les dues passades de generació del mur.
+- Peus exactes i amplada/eix del pas conservats. Alçada visual limitada a 0.92 vegades l'amplada; cap recurs PNG modificat ni canvi en transitabilitat o graf.
+- Verificació headless Godot 4.7.2: 50 receptes amb siluetes diferents, mostres deterministes, alçades finites i acotades, peus nuls i espai central; `wall_mass_check.gd` i `tall_room_layout_check.gd` correctes. Revisió gràfica real sala 05: boca central baixa amb entrant i boques laterals amb siluetes diferents. Captura `referencies/boques_random_llavor_20261128.jpg`. Validació gràfica limitada a aquesta llavor i angle; exportació i travessa completa pendents. Següent pas: valoració de la varietat per Albert.
+# Revisió 28/11/2026 — sorra de contacte i llum de boques conegudes
+
+- Nova geometria de sorra `object_sand.gd`: vel de sediment amb vora irregular sota roques, formacions i jaciments; grans pixelats al voltant i petita capa sobre la base del sprite. Malla en memòria cau per llavor, emplaçament i amplada, proporcional al zoom; cap imatge original retocada ni col·lisió alterada. No s'aplica a fauna mòbil.
+- Feix de terra blau turquesa molt més visible des del llindar de les boques amb galeria recorreguda o amb tram descobert. Llum de contrast a la roca del voltant en el visor de cinc sales. La foscor continua sense sortir sobre la sala; només la llum s'estén cap enfora. Les boques encara desconegudes no reben l'efecte. La il·luminació es calcula només per les sales presents al visor, evitant generar murs de les altres sales ocultes.
+- Verificat `wall_mass_check.gd` i `tall_room_layout_check.gd` amb Godot 4.7.2: perfils aleatoris, foscor interior, malles finites, separació i activació de llum només per identificadors coneguts. Revisió gràfica real sala 05: feix clar al fons i a l'esquerra, boca desconeguda dreta fosca; gra de contacte sota els objectes. L'últim reforç de densitat del sediment és un ajust visual posterior a aquesta captura. Limitacions: intensitat cromàtica pendent de valoració d'Albert, sorra encara només als sprites de roca/formacions/jaciments, no exportació ni travessa completa. Següent pas: afinar acumulació segons escala dels diferents sprites.
+
+Comprovació final posterior al reforç de sorra: repetit `tall_room_layout_check.gd` sense errors de script i revisió gràfica del resultat actualitzat. Captura `referencies/sorra_contacte_boques_llum_20261128.jpg`; visor obert a sala 05.
+# Revisió 28/11/2026 — llum integrada i tractament a totes les sales del visor
+
+- Naturalitzat el feix: to pàl·lid poc saturat en lloc del turquesa intens, menys opacitat, vores difuses amb variació discreta i abast exterior reduït. Pic de llum situat dins el llindar, amb la mateixa direcció de la galeria. Contribució de llum ambiental més localitzada.
+- La boca esquerra obliqua tenia el senyal només sobre el paviment, que quedava ocult pel brancal i semblava desplaçat avall. Afegida reflexió subtil dins la silueta exacta de l'obertura, derivada de la mateixa recepta aleatòria del mur; la llum es llegeix també dins la boca, no només com una taca exterior. Es manté la comprovació de descoberta.
+- Eliminada la limitació d'estalactites només a sala 05: totes les cinc sales del visor reben visera del 32%, grups de fins a setze peces amb llavor pròpia, material i llum de la roca alta. Les boques aleatòries, sediment, minerals i criteris de fanals ja eren compartits. Aquesta extensió és del visor procedural actual; no s'ha substituït el render antic de campanya ni els altres biomes.
+- Verificat `tall_room_layout_check.gd`: totes cinc amb grup no buit, màxim setze i determinisme segons llavor; garanties prèvies de passos, alçades i fanals conservades. `wall_mass_check.gd` correcte després de naturalitzar el feix. Cap PNG modificat. Revisió gràfica real inicial de sala 05 confirma to menys saturat i feix més curt; la reflexió interna és l'ajust posterior. Falta revisió interactiva de campanya i exportació. Següent pas: valorar el resultat del visor abans de migrar el render de campanya.
+
+Ajust posterior per a boques obliqües: intradós de les boques conegudes amb tint de llum rebotada, sobre la geometria real, per evitar que la cara fosca tapi tota la reflexió de la capa de terra. Memòria cau de murs i cobertes invalidada només quan canvien identificadors de galeries descobertes/recorregudes, món o nivell. Repetit `tall_room_layout_check.gd` correcte. La lectura gràfica d'aquest últim tint encara s'ha de valorar.
+# Revisió 28/11/2026 — grups naturals i lectura de boques ocultes
+
+- Estalactites repartides en fins a tres grups separats; 3–5 candidats per grup quan hi ha espai. Majoritàriament curtes, amb un accent llarg per grup, bases eixamplades, curvatura variable, puntes descentrades i alguns extrems trencats. To oxidat conservat amb una mica més de llum rebotada per llegir les cares. Totes cinc sales del visor; cap PNG alterat.
+- Llum de boca adaptada a orientació: més reforç a laterals i frontals. Una boca visible en una sala descoberta ja pot tenir llum sense haver recorregut el túnel. No es descobreixen el recorregut ni les sales veïnes. Invalidació de la memòria cau també quan canvia el conjunt de sales descobertes.
+- Coberta amb retall local a la corona dels extrems coneguts amb mala orientació, preservant laterals i la resta del túnel. Les parets/cobertes que encara oculten una boca coneguda poden atenuar-se localment amb el mateix test de geometria i profunditat que protegeix el jugador. Sense transparència global ni canvis de transitabilitat.
+- Verificat Godot 4.7.2 headless: `tall_room_layout_check.gd` (grups, determinisme, recompte, peus i passos), `covered_gallery_check.gd` (vuit orientacions, coberta desconeguda intacta, retall local conegut i centre intacte), `wall_mass_check.gd` (perfils, ombra i reforç segons orientació). Revisió gràfica real sala 04: grups amb buits i formes variades; captura `referencies/estalactites_grups_s04_20261128.jpg`. Comprovada sala 03 abans de l'últim ajust de transparència local. Limitacions: només visor de cinc sales, llavor 134050; campanya, exportació i moviment complet pendents. Següent pas: valorar boques frontals i densitat de grups amb Albert.
+
+Revisió gràfica final de sala 03 després del retall i l'atenuació: S03-B09 i S03-B12 es reconeixen amb llum al llindar i obertura local malgrat la paret frontal. Captura `referencies/boques_frontals_visibles_s03_20261128.jpg`. Visor deixat obert en aquesta sala.
+# Revisió 28/11/2026 — la llum no transparenta la roca
+
+- Albert rebutja que es vegi la llum a través de parets atenuades per indicar boques. Eliminades les boques de la llista de motius que fan transparent la paret/coberta. Es conserva la protecció visual existent per a jugador i objectes, el retall real de coberta i la llum dins del pas visible.
+- Repetit `tall_room_layout_check.gd` amb Godot 4.7.2, correcte. Cap PNG modificat ni canvi de descoberta/transitabilitat. Aquesta revisió preval sobre l'atenuació automàtica de roca per boques del canvi anterior.
+
+Revisió gràfica real sala 05: la roca esquerra torna a ser opaca i amaga el feix; la llum de la boca del fons continua visible dins del pas. Captura `referencies/boques_sense_transparencia_llum_20261128.jpg`.
+# Revisió 28/11/2026 — menys llum de fanals i contrast a les boques
+
+- Reduïda la contribució dels fanals al 58% de l'anterior i radi de llum de 52 a 40 unitats al visor (de 38 a 32 al render habitual). Halo de terra de 0.14 a 0.08. Intensitat per font controlada per alfa del color al shader; llums de boca, minerals i altres fonts no reben la reducció dels fanals. No es modifica la imatge del fanal ni la seva ubicació.
+- Afegida contribució local de reflexió al cantell rocós visible de boques conegudes laterals/frontals. La roca continua opaca: no es recuperen les finestres de transparència rebutjades. Una boca físicament tapada encara no mostra tot l'interior; el reforç marca la zona d'accés sobre el cantell existent.
+- Verificat Godot 4.7.2 headless `tall_room_layout_check.gd` i revisió gràfica real a sala 02 després d'arrencar el render: menys saturació de llum càlida al paviment i més contrast de cantells d'entrada. Captura `referencies/contrast_fanals_boques_s02_20261128.jpg`. `git diff --check` correcte. Avisos d'importació previs conservats; cap error de script observat. Limitacions: llavor 134050, sense travessa completa ni exportació; visibilitat geomètrica frontal encara parcial. Següent pas: valoració de la intensitat per Albert.
+# Revisió 28/11/2026 — unió del túnel i feix cap a la galeria
+
+- La coberta encara emprava un arc genèric i no llegia el perfil aleatori de la boca. Ara extreu les mostres reals del sostre de l'obertura i la profunditat exterior del mur; el revestiment del túnel interpola aquest perfil. L'inici de la coberta conserva la posició sobre el terra de la galeria i solapa 0.75 del gruix dins del mur; no es trasllada tot el túnel a la cara externa, cosa que el separava del paviment corbat. Transició gradual segons profunditat exterior.
+- Nou feix exterior per boques conegudes laterals/frontals, dins el mateix render de profunditat de la coberta. Surt des de la cara externa real seguint l'eix cap a fora, amb nucli clar i vores atenuades. El retall local de sostre s'allarga segons gruix del mur per deixar veure el tram de sortida. No hi ha finestres de transparència a la roca. És una malla artística de llum amb prova de profunditat, no un canvi a un món jugable 3D.
+- Retirat el reforç addicional que només il·luminava el cantell rocós. La il·luminació anterior del terra interior i els fanals atenuats es conserven; cap PNG modificat.
+- Verificat Godot 4.7.2: `covered_gallery_check.gd` amb vuit orientacions, perfil de collar conegut, inici sobre el paviment, feix nul per desconegudes i projecció exterior del feix; `tall_room_layout_check.gd` correcte amb les cinc sales. Revisió gràfica real sala 02: feixos visibles als trams exteriors S02-B22 i S02-B13, sense tornar transparent la paret. Captura `referencies/unio_tunel_feix_exterior_s02_20261128.jpg`. Limitacions: el contorn dels retalls és facetat i pot necessitar afinament visual; llavor 134050, només visor, sense travessa completa ni exportació. Següent pas: valoració d'Albert de la unió i intensitat exterior.
+# Revisió 28/11/2026 — roca contínua, llindar integrat i llum interior
+
+- La instrucció més recent d'Albert preval sobre el feix exterior: eliminada la malla de llum del tram exterior del túnel i escurçat el retall de coberta al collar interior. Les boques d'esquena no projecten aquell feix sobre la part de fora. La llum del llindar comença a la cara interior, no s'estén cap a la sala més enllà d'aquesta i conserva la descoberta com a condició.
+- Corregida la separació visera/mur: l'arrel de la visera segueix `outer_heights` de la corona exterior engruixida, en lloc d'una alçada interior diferent. Eliminats multiplicadors de color propis de visera (fins a 1.45): paret i visera comparteixen blanc de vèrtex i mateix material rocós. To de llum de boca càlid i de menys intensitat, retirant l'aspecte verd/gris de pegat.
+- Obertures amb ondulacions menys agressives, mantenint receptes diferents per llavor. Intradós excavat en quatre franges arrodonides, amb llavis compartits amb la paret i recessió moderada; sense marc ni PNG afegit.
+- Verificació Godot 4.7.2: `covered_gallery_check.gd`, `tall_room_layout_check.gd` i `wall_mass_check.gd` correctes. Revisió gràfica real sala 05 (to continu i boca menys plana) i sala 02 (sense els feixos blancs exteriors). Captures `referencies/roca_visera_integrades_s05_20261128.jpg` i `referencies/boques_llum_interior_s02_20261128.jpg`. `git diff --check` correcte. Limitacions: visor de cinc sales i llavor 134050; boques frontals poden quedar parcialment ocultes per roca opaca. Exportació i travessa completa no comprovades. Següent pas: valoració de la integració cromàtica per Albert.
+# Revisió 28/11/2026 — feix interior més evident
+
+- Albert demana que el feix indiqui clarament el camí. Reforçada la malla del feix interior (guany 0.24 a 0.54, alfa màxima 0.88), nucli amb to ambre clar, vores suaus i reforç interior de silueta moderat. Contribució de font de boca de 0.60 a 1.0. Mantinguts l'inici al llindar interior, la descoberta i les parets opaques; no es recupera el feix exterior eliminat.
+- Verificat Godot 4.7.2 `wall_mass_check.gd` i `tall_room_layout_check.gd`, correctes. Revisió gràfica real sala 05: camí de S05-B12 més lluminós i diferenciat del paviment, sense tint verdós. Captura `referencies/feix_interior_marcat_s05_20261128.jpg`. Límit: la roca continua ocultant físicament les boques vistes d'esquena; el reforç no travessa parets. Només visor actual; exportació i travessa completa pendents.
+
+# Revisió 28/11/2026 — feixos visibles a les boques frontals de sala 03
+
+- El feix anterior quedava enterrat sota la silueta del mur frontal. Ara surt del llindar cap al paviment INTERIOR de la sala, amb abast adaptat a l'orientació (2.2–4.5 amplades de boca), nucli ambre i vores difuses. La font de reflexió també es desplaça cap al terra interior. La malla s'acota al polígon interior; no es recuperen transparències de roca ni feixos sobre la coberta exterior del túnel. La foscor continua progressant només cap endins del túnel.
+- Tractament compartit de les boques conegudes del visor. Revisió gràfica real amb Godot 4.7.2 a sala 03: feixos clarament visibles de S03-B09 i S03-B12 sobre el terra de sala, ocults per la roca on correspon. Captura `referencies/feixos_terra_interior_s03_20261128.jpg`; visor obert en aquesta sala. Cap imatge d'asset modificada.
+- Verificat `wall_mass_check.gd` i `tall_room_layout_check.gd`, correctes, i `git diff --check`. Avisos previs d'importació d'imatges conservats; cap error de script observat. Limitacions: cinc sales del visor, llavor 134050; campanya, exportació i travessa completa pendents. Abast i intensitat artístics provisionals; següent pas: valoració d'Albert del senyal a les entrades frontals.
+
+# Revisió 28/11/2026 — feixos més suaus
+
+- Albert aprova la idea dels feixos però els considera massa forts. Reduït el guany de la malla a la meitat (0.72 a 0.36, alfa màxima 0.50) i la font de llum al 55%; mateix abast i direcció per conservar la lectura del camí. Cap asset d'imatge modificat.
+- Verificat `wall_mass_check.gd` amb Godot 4.7.2 i revisió gràfica real de sala 03: els dos feixos continuen visibles, amb paviment llegible i sense el nucli blanc cremat. Captura `referencies/feixos_suaus_s03_20261128.jpg`. Abast: visor de cinc sales; exportació i campanya no comprovades. Següent pas: valorar aquesta intensitat amb Albert.
+
+# Revisió 28/11/2026 — instal·lació de llums durant la primera travessa
+
+- Boques orientades cap a càmera: focus desplaçat des de la sala fins més endins del llindar, amb continuïtat del feix al terra del pas. Es conserven la intensitat suau, les parets opaques i la coberta exterior sense feix. Revisió gràfica real sala 05: `referencies/boca_feix_mes_endins_s05_20261128.jpg`.
+- Nova instal·lació automàtica en punts estables de la galeria. En passar-hi per primer cop, el moviment s'atura 0.65 segons amb el cartell «Instal·lant llum» i barra; s'encén la peça i es reprèn la ruta pendent. Funciona en ambdós sentits i conserva instal·lacions parcials. Les galeries ja completades es consideren instal·lades, inclosos desaments antics; cap pausa repetida. Sense cost de material en aquesta primera versió, valor provisional.
+- Punts calculats sobre la polilínia lògica completa, amb marges als extrems i exclusió de sales; no es recalculen amb cada fragment descobert. L'estat `gallery_lights_installed` es desa per estrat amb índex de galeria i llum. Compatible amb estrats/desaments anteriors sense el camp nou. Canvi d'estrat, nova expedició i restauració cancel·len la tasca temporal. Cap instal·lació revela un tram desconegut ni marca la galeria completada.
+- Fonts de galeria locals més fortes (radi 38, guany 1.45) a les peces instal·lades, en lloc de fonts disperses cada dotze vèrtexs. Sota coberta només es dibuixen al tram ocupat i a prop del jugador, abans de composar la coberta: des de dins de la sala no reapareixen sobre el sostre. Reutilitzats els PNG D aprovats, sense editar-los. Integració als dos bucles de moviment (joc i visor).
+- Proves Godot 4.7.2: `gallery_light_installation_check.gd` verifica punts estables, recorregut invers, pausa/represa, idempotència, instal·lació parcial serialitzada, desaments antics i cap revelació de ruta; `tall_room_layout_check.gd` i `wall_mass_check.gd` correctes. `git diff --check` correcte. Revisió gràfica real amb muntatge de prova aturat a mig progrés i amb llum encesa: `referencies/installant_llum_galeria_20261128.jpg` i `referencies/llum_instalada_galeria_20261128.jpg`. La barra s'ha afinat després amb color ambre. Avisos previs d'importació d'imatges conservats.
+- Limitacions: la composició visual s'ha comprovat al visor amb estat de prova preparat; la pausa i la represa s'han executat en prova automatitzada. No s'ha fet una expedició completa interactiva ni una exportació. Següent pas: provar el ritme de les pauses durant una primera travessa jugada i valorar intensitat dins del túnel. Visor normal deixat a sala 05.
+
+# Revisió 28/11/2026 — contrast intermedi dels feixos de boca
+
+- Albert troba massa apagats els feixos suaus. Guany de malla de 0.36 a 0.46 (+28%), alfa màxima 0.62 i font local de 0.55 a 0.68. Es conserva l'origen més endins de les boques de cara i l'abast existent; no s'incrementen els fanals de sala ni les llums instal·lades del túnel. Cap PNG modificat.
+- `wall_mass_check.gd` correcte amb Godot 4.7.2. Valors provisionals per trobar el contrast entre la versió massa forta i l'anterior massa apagada. Abast visual: visor actual; exportació i travessa completa no repetides. Següent pas: valorar aquesta intensitat a sala 05.
+
+Revisió gràfica real a sala 05 després del reinici: focus del fons més clar dins del pas i feix lateral amb més presència al terra. Textura conservada; visor obert amb la intensitat intermèdia.
+
+# Revisió 28/11/2026 — feix lateral i superposicions de roca
+
+- Acostat el focus lateral al llindar (1.3 a 0.30 amplades) i escurçat l'abast addicional per orientació lateral; atac del feix continu al llindar per evitar una taca aïllada. Intensitat intermèdia conservada.
+- Pedretes descartades quan la geometria real de paret n'oculta la silueta: comprovació en projecció i profunditat en tres punts del sprite, en lloc de dibuixar-les sobre la cara rocosa. Sala 02 passa de 25 a 20 fragments, sense canviar assets.
+- Retirats taps anulars dels collars de túnel connectats a sala, que podien sobresortir com una placa. Arrodonida també la cara exterior del mur en vuit franges, com la interior, per reduir el panell pla damunt les boques d'esquena.
+- Godot 4.7.2: `tall_room_layout_check.gd`, `covered_gallery_check.gd` i `wall_mass_check.gd` correctes. Revisió gràfica sala 02 confirma retirada de les pedres sobre el mur esquerre i focus més proper al llindar. El ressalt rectangular continuava parcialment visible abans de l'últim arrodoniment exterior; aquest últim canvi només s'ha comprovat amb prova de geometria i queda pendent de valoració visual. Només visor actual; exportació no comprovada. Següent pas: revisar de prop la cara exterior de S02-B09.
+
+Ajust posterior: coberta contínua, sense ometre les cares de corona al collar conegut; el feix interior ja indica l'accés i no necessita aquella finestra de sostre amb vora recta. Repetides proves de galeria i sala correctes. Revisió gràfica general del visor feta; comprovació del ressalt final a gran zoom encara pendent.
+
+# Revisió 28/11/2026 — direcció visual compartida, primera capa
+
+Albert confirma la proposta com a direcció per a totes les sales i els altres biomes. Implementat cave_visual_style.gd amb sediment i ombres propis dels vuit perfils de profunditat, etiquetes discretes i contactes compartits. L'overlay comú comprimeix altes llums, redueix el tint additiu i aporta matís fred a ombres segons bioma. El sediment deixa de ser taronja fix; contactes sota objectes visibles i sorra a roques dels altres biomes. Paviment procedural amb variació ampla discreta. Material de roca del visor amb escala més gran i estrats suaus, sense editar PNG.
+
+Identificadors Bxx i SALA xx sense caixes al visor; mateix estil a identificadors de la inspecció habitual, respectant descoberta. Cerca de paviment lliure per al nom de sala. Proves Godot 4.7.2 tall_room_layout_check.gd i gallery_light_installation_check.gd correctes. Revisió gràfica real sala 05: referencies/estil_compartit_s05_20261128.jpg, anterior a l'últim ajust de posició del nom, que també passa la prova de sala.
+
+Primera capa comuna executable, no rèplica exacta del concepte. Llum, sediment i contactes integrats al codi compartit de biomes; la geometria nova de mur/visera continua al visor, sense migrar encara el render antic de campanya. Altres biomes pendents de revisió visual individual; exportació no executada. Següent pas: completar migració de geometria i validar cada bioma. Conservar assets originals i identitats procedurals.
+
+# Revisió 28/11/2026 — murs i viseres al render habitual
+
+Corregit l'abast dels cartells: Bxx es manté només al visor de proves, retirat de l'overlay normal. El render isomètric habitual usa ara el mur continu amb visera al 32%, estalactites per llavor, sediment i comprovació de profunditat del visor. Dues passades de roca abans/després dels objectes; no se superposen els arcs antics. Es conserven les màscares, coordenades i l'estat. Les cobertes de galeries segueixen essent el sistema previ de campanya, no s'ha migrat aquest render en aquesta fita.
+
+Material compartit amb tint per als vuit perfils i neutralització del pigment taronja als altres biomes; les estalactites comparteixen el tint. Cache invalidada també en descobrir sortides. Sala sense cap boca descoberta: nova geometria tancada sense forats; una combinació de boques incompatible conserva el render anterior. Marge de boira VISUAL ampliat per no tallar la corona alta sobre sales escanejades, sense ampliar la descoberta real. Fonts de boca integrades també al render habitual. Llums de galeria no es componen mentre el jugador és dins d'una sala.
+
+Verificat Godot 4.7.2: tall_room_layout_check.gd correcte; campaign_room_visual_check.gd amb projecció habitual, encaix exacte dels sockets, cinc sales per vuit materials i hash de món/descoberta intacte, inclòs mur sense portals. Revisió gràfica real amb muntatge aïllat que carrega dades del visor i desactiva la seva projecció; provats el primer material i el nivell 4 de la campanya del muntatge. Captura referencies/mur_campanya_altre_bioma_20261128.jpg. El muntatge no carrega ni desa perfils d'Albert. Errors inicials del cas sense portals corregits abans d'aquesta verificació.
+
+Limitacions: revisió visual preparada, no expedició jugada ni exportació; resten validar tots els biomes amb món propi, transicions i rendiment durant descoberta. La geometria de campanya ja està connectada al sistema nou; textures de terra, cobertes i contingut encara necessiten poliment per assolir tota la imatge de concepte. Següent pas: revisar transicions sala/galeria i materials sobre nivells generats de cada bioma.
+
+# Correcció d'Albert 28/11/2026 — conservar terra i imatges d'objectes
+
+Conservar explícitament el terra anterior i els lots nous aprovats dels objectes. Retirada la modulació addicional d'estrats/color al paviment introduïda en la capa visual compartida; es tornen a passar els tints originals sense aquella variació. No s'han substituït textures de terra ni imatges d'objectes. room_prop_art.gd i les rutes environment_final/environment_hires continuen essent les anteriors. La finestra mostrava el muntatge temporal d'un altre bioma, no una partida modificada; tancat aquell muntatge i reobert el visor original a sala 05. La migració de murs/visera es conserva. Prova room_prop_art_check.gd executada; cap edició de PNG. Següent pas: polir geometria i llum respectant aquest terra i aquests objectes.
+
+# Revisió 28/11/2026 — focus en coves oxidades, relleu i atmosfera
+
+Albert ajorna els altres biomes i els seus possibles objectes nous. El treball visual actiu se centra en coves oxidades per acostar-les al concepte aprovat, conservant terra i imatges dels objectes.
+
+Nou tractament oxide_polish, habilitat només al perfil 1 i compartit entre totes les seves sales i el render habitual: visera amb profunditat ondulada contínua dins del límit del 32%, cantell arrodonit en quatre bandes amb vores compartides. Estalactites en diferents profunditats del sostre, accents més curts (18–24) i reflexió més llegible, sense canviar peus de les boques ni passos. Material rocós amb reflexos ocres selectius i recessos de matís pruna; cap decal d'escletxa ni veta emissiva nova. Llum rebotada sota visera una mica més ampla i intensa només en aquest perfil.
+
+Pols molt discreta animada dins dels feixos de boques conegudes: nou punts com a màxim per boca, acotats al paviment interior i dibuixats darrere de roca/objectes. No revela túnels ni canvia descoberta. Línies de cobertura de balises amagades només al visor visual (recuperables amb --show-test-signal); funció de balises del joc conservada. Cap canvi de terra, selecció d'assets, PNG o contingut dels altres biomes en aquest ajust.
+
+Godot 4.7.2: wall_mass_check.gd i tall_room_layout_check.gd correctes, repetit el segon després de l'últim ajust de les estalactites. Revisió gràfica real de sala 05, sense errors de shader/script al log final; captura referencies/oxidades_visera_relief_20261128.jpg. git diff --check correcte. La imatge conceptual encara té una roca més esculpida i llegible; aquesta és una iteració, no equivalència final. Exportació i expedició completa no comprovades. Següent pas: afinar el relleu gran i la integració de les boques conservant els recursos aprovats. Visor obert a sala 05.
+
+# Revisió 28/11/2026 — estrats en volum i arrels d'estalactita
+
+Iteració limitada a oxide_polish: la superfície superior de visera es divideix en vuit bandes amb plecs espacials continus i extrems exactes a corona i llavi. Cares interiors/exteriors amb relleu suau per estrats, nul als extrems, preservant unions i obertures. Estalactites oxidades amb arrel més ampla i espatlla més plena, sense canviar llargada, ancoratge o distribució de la iteració anterior. Material barreja un 32% d'una mostra a escala més gran amb el detall existent i modera el microcontrast, per evitar que el soroll domini el relleu gran. Cap modificació de PNG, terra, objectes o altres biomes.
+
+Godot 4.7.2: wall_mass_check.gd correcte; tall_room_layout_check.gd correcte i repetit després del relleu de mur. Revisió gràfica real sala 05, cap error de script o shader al log final; captura referencies/oxidades_estrats_volum_20261128.jpg. git diff --check correcte. Resta afinar la lectura del conjunt cap al concepte i revisar altres sales oxidades de prop; cap exportació ni recorregut interactiu complet. Següent pas: integració visual de les boques amb les capes de roca i contrast local de visera. Visor deixat a sala 05.
+# Revisió 28/11/2026 — profunditat de boques oxidades
+
+Nova iteració només de coves oxidades: intradós en vuit franges amb foscor progressiva cap al fons, preservant peus i encaix procedural. Feix interior amb extinció gradual, nucli frontal més estret i menys vel clar a la part alta de l'obertura. Transició triplanar més suau al material rocós per reduir unions de textura entre cares. Terra, PNG i selecció d'objectes conservats; altres biomes sense aquest tractament.
+
+Verificat amb Godot 4.7.2: tall_room_layout_check.gd, wall_mass_check.gd i campaign_room_visual_check.gd correctes, incloent variants de boca, encaix i estat de món/descoberta intacte. Revisió gràfica interactiva de sala 02 amb el material final, sense errors de script ni compilació de shader al registre. Captura: referencies/oxidades_boques_profunditat_s02_20261128.jpg. git diff --check correcte.
+
+Limitacions: no és una expedició completa ni prova d'exportació. El ressalt exterior prop de B09 encara requereix poliment visual; no es considera resolta tota la diferència amb el concepte. Següent pas: continuar integrant les cares exteriors i les unions sala/galeria sense tocar el terra ni els objectes aprovats.
+
+# Revisió 28/11/2026 — continuïtat de les cares de roca
+
+Poliment limitat a oxide_polish: les parets interiors i exteriors comparteixen normals als vèrtexs de les franges. L'orientació es calcula amb la tangent real del contorn, no només amb el vector de gruix, per evitar estiraments de textura als flancs estrets. Reflexió del relleu moderada per conservar una lectura contínua de la roca. La curvatura de les franges segueix aquesta orientació; extrems, peus i encaix de boques conservats. No s'han editat terra, PNG, objectes, llums ni altres biomes.
+
+Godot 4.7.2: wall_mass_check.gd i tall_room_layout_check.gd correctes; campaign_room_visual_check.gd repetit amb el canvi final, cinc sales per vuit materials i estat de món/descoberta intacte. Revisió gràfica interactiva de sales 02 i 05, sense errors de script/shader al registre. Captures referencies/oxidades_unions_roca_s02_20261128.jpg i referencies/oxidades_unions_roca_s05_20261128.jpg. git diff --check correcte abans de documentar.
+
+Limitacions: menor efecte de pegat als laterals, però el ressalt geomètric de B09 encara és parcialment visible. No s'ha canviat la coberta de galeria ni fet una expedició completa o exportació. Següent pas: arrodonir la silueta del ressalt i revisar les unions de corona amb visera, conservant passos i recursos aprovats. Visor deixat a sala 05.
+
+# Revisió 28/11/2026 — arrodoniment exterior i corona
+
+Afegit round_oxide_shoulders al render compartit de sales, només per oxide_polish. Suavitza el perímetre exterior i les alçades de corona per distància física (mostreig ponderat de 24 unitats), evitant que la densitat de punts de les boques creï plaques. Desplaçament exterior limitat a sis unitats, gruix mínim i reserva del contorn anterior si la triangulació falla; conserva interior, lower, sockets i perfil de cada obertura. Visera i estalactites es recalculen a partir de la corona final. Terra i imatges d'objectes intactes; altres biomes no reben aquest arrodoniment.
+
+Godot 4.7.2: wall_mass_check.gd ampliat amb determinisme, contorn vàlid, límit de desplaçament, alçades/gruix mínims, interior i boques invariants i altres biomes intactes; correcte. campaign_room_visual_check.gd correcte després del canvi final. tall_room_layout_check.gd correcte amb l'arrodoniment exterior; repetit després del suavitzat de corona. Revisió gràfica interactiva de sales 02 i 05: referencies/oxidades_silueta_s02_20261128.jpg i referencies/oxidades_silueta_s05_20261128.jpg. Sense errors de script/shader als registres finals; git diff --check correcte.
+
+Limitacions: la cara fosca de B09 encara es llegeix parcialment plana, tot i la millora de contorn/corona. No s'ha migrat ni modificat la coberta de galeria, ni comprovat exportació o expedició completa. Següent pas: revisar l'intradós i l'ombra d'aquesta cara, sense afegir llum exterior ni transparències. Visor deixat a sala 05.
+
+# Revisió 28/11/2026 — visera ancorada a la corona interior
+
+Diagnòstic visual per colors de cares i comprovació amb cobertes amagades: el pegat de B09 corresponia a la cara superior de visera superposada a la corona, no només a l'ombra de boca ni a la coberta del túnel. Retirats tots els interruptors i colors temporals de diagnòstic.
+
+Només a oxide_polish, la visera comença ara al cantell INTERIOR de la corona, que ja té la seva pròpia tapa entre mur exterior i interior. Això evita estendre una segona superfície corbada sobre aquesta tapa. Part inferior també dividida en vuit franges amb curvatura suau i extrems compartits. Estalactites recalculades sobre aquesta superfície inferior per mantenir l'arrel encaixada; reserva lliure sobre el terra conservada. Sense canvis a llum, terra, PNG, coordenades transitables, obertures, descoberta, altres biomes ni cobertes de galeria.
+
+Godot 4.7.2: tall_room_layout_check.gd correcte amb comprovació adaptada de l'ancoratge a l'intradós corbat; wall_mass_check.gd correcte; campaign_room_visual_check.gd correcte (cinc sales per vuit materials, sockets exactes i món/descoberta intactes). Revisió gràfica interactiva final sala 02 amb estalactites recalculades i cobertes actives: referencies/oxidades_visera_unio_corona_s02_20261128.jpg. Sense errors de script/shader al registre final; git diff --check correcte.
+
+Limitacions: reduït el rectangle superposat de B09, però encara hi ha cares planes i unions visibles en alguns punts del conjunt; no equival a l'acabat final del concepte. Cap exportació ni expedició completa provada. Següent pas: revisar la lectura dels estrats i el contrast entre corona i paret a diverses llavors. Visor deixat a sala 02.
+
+# Revisió 28/11/2026 — corona corbada i verificació en 50 llavors
+
+La tapa entre mur exterior i interior, fins ara plana, passa a sis franges corbades només a oxide_polish. Vores compartides exactes i ondulació espacial ampla per integrar-la amb la visera, sense moure peus ni perfil de boca. Moderat el canvi cromàtic del shader entre cares superiors i verticals (ombres pruna i reflexos ocres menys contrastats). Cap edició del terra, PNG, selecció d'objectes o altres biomes.
+
+Nova prova tests/oxide_seed_visual_geometry_check.gd: 50 mons generats de llavors 134050–134099, una sala de cada món alternant identitats. Resultat: 50 sales amb estil nou, zero reserves; contorns triangulables, malles i normals finites, arrodoniment determinista, perfil interior/boques i hash de món intactes. Aquesta bateria comprova dades i geometria, NO és una revisió gràfica de 50 sales. tall_room_layout_check.gd correcte amb el canvi final. Revisió gràfica interactiva final de sala 05; captura referencies/oxidades_corona_continua_s05_20261128.jpg. Cap error de script/shader al registre; git diff --check correcte.
+
+Limitacions: encara hi ha algunes unions i cares visibles; el concepte continua sent l'objectiu, no un acabat assolit. Bateria sense exportació ni expedició completa. Següent pas: revisar visualment una selecció de sales de llavors diferents en projecció habitual, amb el muntatge aïllat per no tocar partides. Visor deixat a sala 05.
+
+# Revisió 28/11/2026 — ondulacions i bandes cromàtiques de la referència
+
+Albert demana explícitament aplicar les ones de paret, les estalactites i els colors variables de la referència codex-clipboard-4de5ee66. Només a oxide_polish: relleu de paret reforçat amb estrats ondulats en coordenades espacials, anul·lat als extrems compartits. El shader usa la mateixa fase espacial per alternar pigment de rovell i pruna amb vores ocres irregulars. Color mineral estàtic, no animació temporal ni línies de lava; els reflexos continuen locals i moderats. Estalactites amb radial més irregular i espatlla asimètrica, mantenint arrel, longitud i reserva sobre el terra. No es modifiquen terra, recursos d'objectes ni altres biomes.
+
+Godot 4.7.2: tall_room_layout_check.gd i wall_mass_check.gd correctes amb el canvi final. Repetida oxide_seed_visual_geometry_check.gd: 50 mons, una sala per món, 50 sales amb geometria nova i zero reserves; malles finites, determinisme i dades del món intactes. Revisió gràfica interactiva real de sala 05, inclòs apropament posterior: referencies/oxidades_ones_colors_estalactites_s05_20261128.jpg. Sense errors de shader/script al registre final; git diff --check correcte.
+
+Limitacions: les bandes i el relleu s'acosten més al concepte, però no en reprodueixen encara totes les formes ni l'acabat. Les 50 llavors són prova de geometria, no cinquanta revisions gràfiques. Cap exportació ni expedició completa provada. Següent pas: valorar amb Albert la intensitat de les bandes i la lectura de les ondulacions al zoom habitual, i comprovar visualment sales d'altres llavors. Visor deixat a sala 05.
+
+# Revisió 28/11/2026 — bandes a tota la visera, parets i estalactites
+
+Albert demana estendre l'acabat visible a la part baixa a totes les parets, tota la visera i les estalactites. Corregit el farciment del shader: l'emissió de llum rebotada es calcula DESPRÉS del pigment final, evitant que el color previ renti les bandes del sostre i de les formacions. Fase espacial inclinada contínua en XYZ per llegir també estrats sobre superfícies horitzontals. Relleu de parets, corona i part superior de visera comparteix fase; els extrems d'unió queden exactes. Les formacions oxidades utilitzen el mateix shader també fora del mode específic de dents pilot, quan existeix el material rocós. Terra, PNG i objectes aprovats intactes; efecte mineral limitat a oxide_polish.
+
+Verificació Godot 4.7.2: tall_room_layout_check.gd correcte durant la iteració; amb el canvi final, oxide_seed_visual_geometry_check.gd correcte en 50 mons/50 sales, zero reserves, i campaign_room_visual_check.gd correcte en projecció habitual amb món/descoberta intactes. Revisió gràfica interactiva final sala 05: referencies/oxidades_estrats_tota_roca_s05_20261128.jpg. Cap error de script/shader al registre final; git diff --check correcte.
+
+Limitacions: la intensitat visual continua depenent de les ombres i de l'orientació real de cada cara; no s'il·luminen totes les superfícies igual. La bateria de 50 llavors és de geometria, no revisió gràfica completa ni exportació. Resta polir unions visibles i revisar sales d'altres llavors visualment. Visor deixat a sala 05.
+
+# Correcció d'Albert 28/11/2026 — visera i estalactites encara sense efecte visible
+
+Albert assenyala que l'efecte encara no es llegeix a visera i estalactites; la revisió anterior no n'acreditava prou la visibilitat. Afegit reforç específic strata_focus: el canal UV marca les cares de visera/corona (superior, cantell i intradós) i el material de les formacions rep el mateix reforç. No s'utilitza alfa ni transparència. Contrast mineral pruna/ocre i farciment cromàtic més forts en aquestes peces; les parets ordinàries conserven els guanys previs. Estalactites oxidades amb brillantor 1.0, farciment 1.5 i sense l'atenuació addicional de tint, per fer visible la banda sota sostre. Valors de poliment provisionals per valorar amb Albert. Terra, objectes i altres biomes conservats.
+
+Godot 4.7.2: tall_room_layout_check.gd, wall_mass_check.gd i campaign_room_visual_check.gd correctes durant la correcció. Últim ajust numèric de material comprovat en finestra real, sense errors de script/shader. Revisió gràfica de sala 05 i apropament de les formacions, amb bandes visibles a visera i als penjants esquerre/dret: referencies/oxidades_visera_estalactites_contrast_s05_20261128.jpg. git diff --check correcte. No s'ha repetit la bateria de 50 mons: aquesta fita canvia atributs de material i guanys, no la geometria o la generació.
+
+Limitacions: intensitat més marcada pendent de valoració d'Albert; les peces petites sota ombra encara tenen menys lectura que les grans. Cap exportació ni expedició completa provada. Següent pas: afinar intensitat i transicions amb la referència, conservant la comprovació visual separada de compilació. Visor deixat a sala 05.
+
+# Correcció prioritària d'Albert 28/11/2026 — retirar el lila
+
+Albert rebutja explícitament el lila de la darrera captura i demana mantenir els colors de sala anteriors. Aquesta decisió preval sobre les anotacions prèvies que proposaven pigment pruna. Eliminat el pigment lila del shader rocós, tant a les parets com al reforç de visera/estalactites; substituït per terra marró càlid, mantenint rovell i ocre. Es conserven ondulacions, bandes, geometria i llegibilitat de les peces superiors. Terra, objectes, PNG i altres biomes intactes.
+
+Revisió gràfica real amb Godot 4.7.2 a sala 05: visera i estalactites en marró/rovell/ocre sense les bandes liles afegides; captura referencies/oxidades_paleta_calida_s05_20261128.jpg. Sense errors de script/shader al registre i git diff --check correcte. No s'han repetit proves de geometria: només s'han canviat tres línies de paleta del shader. Exportació i expedició completa no comprovades. Següent pas: continuar el poliment amb la paleta càlida aprovada, sense introduir lila. Visor deixat a sala 05.
+
+# Revisió 28/11/2026 — llums de referència i aigües de roca
+
+Albert demana apropar els efectes de llum al concepte i marcar més les aigües a les parets. Només coves oxidades: fanals amb halo de terra al 16% i halo petit al vidre; font local al 68%, radi 36 compartit entre visor i projecció habitual. Feixos de boca amb to més ambre i una capa elevada tènue de pols que parteix de l'interior, es dissol cap al terra i es compon abans de roca/objectes. Es manté el filtre de boca coneguda, el retall al paviment interior i la roca opaca; no es projecten feixos a la coberta exterior.
+
+Relleu d'estrats reforçat (aigües enteses com marbrejat/ondulació mineral, no aigua líquida), fase espacial amb una segona deformació ampla i bandes fines de pigment marró/rovell/ocre. Visera comparteix la deformació. Cap lila, cap canvi de terra o PNG d'objectes; altres biomes mantenen els guanys previs.
+
+Godot 4.7.2: tall_room_layout_check.gd i wall_mass_check.gd correctes. Repetida oxide_seed_visual_geometry_check.gd amb el relleu final: 50 mons/50 sales, zero reserves i món intacte. Últim ajust d'opacitat de pols comprovat a la finestra real de sala 05, sense errors de script/shader. Captura: referencies/oxidades_llums_aigues_s05_20261128.jpg. git diff --check correcte.
+
+Limitacions: aproximació executable al concepte, no correspondència exacta; fanals i feixos segueixen modulats per orientació i oclusió. Les 50 llavors són prova de geometria. Exportació i expedició completa no comprovades. Següent pas: valorar intensitat de feixos i marbrejat amb Albert i revisar visualment altres sales. Visor deixat a sala 05.
+
+# Revisió 28/11/2026 — astronauta assentat al terra
+
+Albert indica que l'astronauta sembla flotar. Substituït l'ancoratge vertical fix per mesures de la sola de cada fotograma/direcció, llegint l'alfa del sprite original amb llindar i reserva segura. Nou explorer_grounding.gd amb imatge i mesures en memòria: no edita el PNG ni canvia posició lògica, rutes o escala del jugador. Ombra el·líptica opaca anterior substituïda per caiguda ampla tènue i contacte petit més fosc sota la bota visible; color terra càlid. Vestit amb tint càlid molt discret només en coves oxidades. Rectangle de l'oclusió local del jugador adaptat al mateix ancoratge i escala real, retirant-hi el límit antic que desquadrava el visor a zoom alt.
+
+Inspeccionats els vuit fotogrames originals per alfa: contacte de sola aproximat 0.894–0.901 de l'alçada. Godot 4.7.2: tall_room_layout_check.gd correcte i campaign_room_visual_check.gd correcte, repetit després de l'ajust del rectangle d'oclusió; món/descoberta intactes. Revisió gràfica real de l'astronauta quiet al centre de sala 05, amb projecció habitual en muntatge aïllat sense perfils, zoom 4 i 8. Afegit --explorer-closeup al muntatge tests/campaign_room_visual.gd. Captura: referencies/astronauta_contacte_terra_s05_20261128.jpg. Sense errors de script/shader al registre; git diff --check correcte.
+
+Limitacions: fotogrames de marxa mesurats però caminada interactiva completa i transicions de boca encara no revisades en aquesta fita; cap exportació provada. Sprite original, terra i objectes aprovats conservats. Següent pas: valorar l'assentament amb Albert i comprovar l'ombra durant la marxa en sala i galeria. Finestra de muntatge aïllat deixada al detall de l'astronauta.
+# Revisió 28/11/2026 — betes daurades, objectes difusos i galeries
+
+Implementades betes primes ocre/or al shader compartit de roca oxidada, seguint la mateixa fase que ondula els estrats. Afecten parets, corona, visera, estalactites i cobertes de galeria del visor. Llum difusa mínima local per als objectes ja visibles mitjançant rectangles de pantalla i caiguda suau; no canvia boira, descoberta ni transparència. Terra, PNG d'objectes i altres biomes preservats.
+
+Afegit el camí de coberta a la projecció habitual només mentre s'ocupa una galeria oxidada i només sobre els seus trams recorreguts. Extrems limitats a les boques, sense prolongar sostres fins als centres de sala; material compartit, oclusió de sales conegudes, caché per tram i obertura local de jugador. No genera món ni canvia amplades transitables. En aquesta projecció, les galeries no ocupades continuen amb el paviment previ. Ampliat el muntatge gallery_light_visual.gd amb --production.
+
+Godot 4.7.2: covered_gallery_check.gd correcte (vuit orientacions i unions); gallery_light_installation_check.gd correcte (pausa/reprendre, revers, persistència parcial, idempotència i descoberta); campaign_room_visual_check.gd ampliat i correcte amb coberta normal completa/parcial, origen a boca i hash de món/descoberta intacte, a més de cinc sales per vuit materials. Revisió gràfica real de sala 05 del visor i muntatges aïllats de sala/galeria habituals, sense tocar perfils. Captures: referencies/oxidades_betes_or_objectes_visor_20261128.jpg, referencies/oxidades_betes_or_difus_s05_20261128.jpg i referencies/oxidades_betes_or_galeria_20261128.jpg. Sense errors de script/shader als registres gràfics; advertiments anteriors d'Image.load de recursos encara presents. git diff --check correcte.
+
+Limitacions: no s'ha fet expedició completa ni exportació; no s'ha repetit la bateria de 50 mons per aquest canvi de material i composició de galeries. La coberta pot requerir més poliment de collar i de lectura de l'astronauta molt a prop de la paret de boca. Següent pas: valorar amb Albert la finor/intensitat de les betes i revisar transicions de sala a galeria durant la marxa, en més llavors. Visor deixat a sala 05.
+
+# Correcció 28/11/2026 — integrar les betes a la roca
+
+Albert rebutja que les betes semblin línies dibuixades. Retirat el contorn estret del shader i substituït per dipòsits minerals amb transició ampla suau, interrupcions espacials irregulars i modulació pel gra de la textura. L'ocre modifica el color existent en lloc de substituir-lo per una tinta plana: es mantenen esquerdes, ombres i detall. Mateix canvi compartit per totes les superfícies de roca oxidada, incloses cobertes de galeria. Geometria, terra, PNG, llum difusa i estat del món intactes.
+
+Verificació: revisió gràfica real de sala 05 i galeries adjacents al visor Godot 4.7.2; desapareguts els contorns daurats continus i pigment més discret integrat als estrats. Captura referencies/oxidades_betes_integrades_s05_20261128.jpg. Sense errors de shader/script al registre gold-integrated-visual.log; git diff --check correcte. No repetides proves de dades/geometria per aquest canvi exclusiu de pigment. Limitacions: intensitat pendent de valoració d'Albert, sense nova prova d'expedició completa ni exportació. Següent pas: valorar la lectura mineral al zoom habitual. Visor deixat a sala 05.
+
+# Poliment 28/11/2026 — formacions amb volum i ombres proporcionals
+
+Albert demana continuar millorant l'acabat professional. Primera passada centrada en tres punts: estalactites amb volum més arrodonit i irregular, detall de roca menys sorollós i contacte amb el terra proporcional als objectes. Nou camí de malla només oxide_root: set anells de nou sectors amb normals compartides, estriació radial irregular, curvatura segons la llavor existent, enfosquiment suau de l'arrel i extrem tancat també en peces trencades. Preservats ancoratges, límits longitudinals i espai lliure sobre el terra. Llum rebotada de les formacions moderada de 1.5 a 1.05; estrats i pigment ocre integrat conservats.
+
+Shader rocós oxidat amb una mica més de textura ampla i menys microcontrast. Ombra de contacte només d'objectes oxidades amb penombra i nucli suau, radi ajustat als minerals i elements grans. No s'editen terra ni PNG, ni descoberta, generació, rutes, col·lisions o altres biomes. Mateix material compartit també a galeries; aquesta fita no canvia la seva geometria ni afegeix estalactites a túnels.
+
+Godot 4.7.2: tall_room_layout_check.gd correcte i ampliat amb comprovació de vèrtexs/normals finits de totes les malles incloses les formacions. oxide_seed_visual_geometry_check.gd ampliat amb estalactites en cada sala: 50 mons, 50 sales amb estil i zero reserves; malles finites i món intacte. campaign_room_visual_check.gd correcte: cinc sales/vuit materials i galeries normals completes/parcials, hash de món/descoberta intacte. Aquestes són proves de geometria/dades, no cinquanta revisions gràfiques.
+
+Revisió gràfica interactiva real de sala 05 al visor i amb projecció habitual en muntatge aïllat, activant-ne explícitament la finestra i sense tocar perfils. Captures referencies/oxidades_poliment_volum_contacte_s05_20261128.jpg i referencies/oxidades_poliment_projeccio_normal_s05_20261128.jpg. Sense errors de script/shader als registres oxide-polish-visual.log i oxide-polish-campaign-visual.log; advertiments anteriors d'importació d'imatges presents. git diff --check correcte.
+
+Limitacions: encara es veuen alguns canvis de pla i unions de visera/paret/boques; el concepte no es considera assolit. No s'ha fet una expedició completa ni exportació. Següent pas: polir aquestes unions conservant els sockets exactes i revisar-les visualment en diverses llavors. Visor deixat a sala 05.
+
+# Poliment 28/11/2026 — continuïtat entre visera, paret i boques
+
+Albert autoritza polir les unions proposades. Afegit postprocés només de dibuix a les malles oxidades: agrupació de vèrtexs coincidents per suavitzar normals entre tires/peces i mantenir separades les cares oposades. Tota la roca oxidada rep aquesta continuïtat; cobertes de galeria també. A la vora compartida de corona/visera i paret, el reforç de pigment pren un valor comú i s'interpola a cada costat. Marcades les tires de gola per al mateix acabat. Posicions de vèrtexs, triangles, colors de vèrtex, perfils de boca, pas i món procedural conservats; cap canvi de terra, PNG o altres biomes.
+
+Godot 4.7.2: nova oxide_seam_shading_check.gd correcta — geometria/color exactes, focus continu a vora de corona, salt de normals reduït i cares oposades preservades. covered_gallery_check.gd correcte en vuit orientacions, ampliat per comprovar normals finites i vèrtexs/colors exactes amb l'acabat oxidat. tall_room_layout_check.gd correcte durant la iteració. Amb l'últim ajust a tota la roca: oxide_seed_visual_geometry_check.gd correcte, 50 mons/50 sales i zero reserves, malles finites i món intacte; campaign_room_visual_check.gd correcte amb cinc sales/vuit materials, sockets exactes i galeries normals completes/parcials sense canviar descoberta.
+
+Revisió gràfica de sala 05 del visor i sala 02 amb accessos oblics en projecció habitual, en muntatges aïllats sense tocar perfils. Afegit --room-two al muntatge campaign_room_visual.gd. Captures referencies/oxidades_unions_continues_s05_20261128.jpg i referencies/oxidades_unions_projeccio_normal_s02_20261128.jpg. Sense errors de script/shader als registres oxide-seams-visual.log i oxide-seams-campaign-visual.log; advertiments d'importació d'imatges anteriors presents. git diff --check correcte.
+
+Limitacions: alguns angles de la geometria i el tall exterior dels accessos encara es distingeixen. No equival a la desaparició de totes les unions físiques. No s'ha fet expedició completa ni exportació. Següent pas: valorar visualment les unions amb Albert i, si cal, refinar cantonades concretes sense modificar el perfil transitable. Visor deixat a sala 05.
+
+# Integració al joc principal i eliminació de partida — 28/11/2026
+
+Albert demana aplicar l'acabat al joc principal i després autoritza explícitament eliminar la partida. Comprovació del codi: el renderer de sales ja era compartit; consolidat com a PROCEDURAL_CAVE_RENDERING_ENABLED, conservant l'àlies antic. Restringides les etiquetes V23/FASE66 a diagnòstics/visors perquè no apareguin al joc normal. No s'han alterat terra, PNG, regles de descoberta, rutes, màscares, HUD funcional ni altres biomes.
+
+Afegit tests/main_campaign_oxide_check.gd, que instancia scenes/main.tscn real i genera un estrat complet sense fer servir el muntatge de cinc sales. Reserva interna _isolated_campaign_preview configurada només pel muntatge abans de _ready: evita carregar/desar la partida i publicar assoliments a Steam. La prova baixa pel flux real a l'estrat 1, prepara objectes, comprova material/visera/formacions, absència de diagnòstics, estat del món/descoberta intacte durant el dibuix i fitxers de perfil sense canvis. --visual conserva una finestra de revisió amb el HUD normal; el muntatge amaga només els avisos temporals per fer la captura.
+
+Godot 4.7.2: MAIN_CAMPAIGN_OXIDE_OK amb escena principal, 20 coves generades i perfils intactes. Repetida gallery_light_installation_check.gd, correcta en primera/repetida travessa, pausa/reprendre, persistència parcial i descoberta. Revisió gràfica real del joc principal amb HUD, sense cartells de prova: referencies/joc_principal_oxidades_integrat_20261128.jpg. Registre main-oxide-integration-visual.log sense errors de shader/script; avís de col·locació de relíquia de l'estrat 1 en la llavor 134050, independent d'aquest acabat. git diff --check correcte.
+
+Eliminació autoritzada: retirats el .sav actiu, el seu .bak, un temporal associat i active.txt del directori de partides de SUBTERRA: MARS. Hi havia una única partida; directori verificat buit després de les proves. Cap altre projecte ni directori de dades modificat. La següent obertura normal generarà un món nou segons el flux existent.
+
+Limitacions: integració i verificació d'un estrat real, sense expedició completa ni exportació; no equival a una garantia de rendiment en tots els equips. Continuen els angles de roca descrits a la fita anterior. Següent pas: jugar una expedició nova i mesurar fluïdesa/memòria en travessar sales i galeries. Tancats els muntatges aïllats després de revisar-los perquè no recreïn desaments ni consumeixin recursos en paral·lel.
+
+# Correcció 28/11/2026 — galeries conegudes visibles des de les sales
+
+Albert assenyala que les galeries no s'han pintat i aporta captura del joc principal. Causa confirmada: el camí de coberta de campanya retornava immediatament quan el jugador era dins d'una sala; a més, només llegia traces caminades i la boira visual excloïa el relleu elevat del túnel. Corregit: dibuixar les cobertes oxidades conegudes que entren en pantalla des de qualsevol posició del jugador. Les galeries completades poden utilitzar la ruta coneguda també quan un desament antic no conserva una traça separada; les parcials continuen limitades als intervals realment recorreguts. Espai de boca i paviment original intactes.
+
+Afegida exposició de coberta a la màscara VISUAL de boira a partir de seccions de roca projectades, agrupades de quatre en quatre i només recalculades quan canvia la clau de visibilitat. No escriu revealed_mask, rutes ni persistència. La coberta exterior continua opaca quan es mira des d'una sala; obertura local només per al jugador que realment és dins del túnel. Evitar construir cobertes fora de pantalla i alliberar-ne les textures quan deixen de veure's, mantenint dades geomètriques reutilitzables. Corregit també el dibuix d'ombres de contacte d'objectes/explorador molt fora de pantalla, que produïa errors de triangulació en la prova de desplaçament de càmera.
+
+Godot 4.7.2: main_campaign_oxide_check.gd ampliat, correcte amb l'escena principal i 20 coves — galeria completa visible amb jugador dins sala, reserva de desament antic, coberta parcial més curta, cap altra galeria desconeguda construïda, instància de viewport reutilitzada i alliberada fora de pantalla, món/descoberta/posició intactes. Nova gallery_cover_visual_mask_check.gd correcta: cresta coneguda visible i ruta desconeguda llunyana oculta, sense mutar les dades. covered_gallery_check.gd, gallery_light_installation_check.gd i campaign_room_visual_check.gd correctes.
+
+Revisió gràfica real del mateix cas des d'una sala amb HUD: referencies/galeries_pintades_des_de_sala_20261128.jpg. Registre final gallery-painted-main-visual.log sense errors de script/shader/triangulació. Advertiment preexistent de col·locació de relíquia mantingut. git diff --check correcte. Joc/editor d'Albert oberts en paral·lel preservats; els muntatges utilitzen --live-game-running per no atribuir-los els autodesaments del procés real, mantenint el bloqueig d'escriptura de perfils de la prova. No s'ha eliminat ni reiniciat la partida nova d'Albert.
+
+Limitacions: comprovació de coberta completa/parcial i càmera, no expedició completa ni exportació. No és una garantia de rendiment en tots els equips. Pot caldre reiniciar l'execució oberta a Godot per carregar els scripts nous. Següent pas: comprovar el resultat en la partida real i el pas per la galeria amb les llums instal·lades. Muntatge gràfic aïllat tancat en acabar.
+
+# Rendiment 28/11/2026 — revisions amb moviment real
+
+Albert informa que el joc va a cops. Iteració mesurada sobre l'escena principal real, llavor 134050 (20 coves), Godot 4.7.2 OpenGL Compatibility / RTX 3060. No es toca la partida oberta ni l'editor de l'Albert. Muntatges amb _isolated_campaign_preview abans de _ready: sense càrrega/desament de perfil ni publicació d'assoliments.
+
+Causes corregides: invalidació global de parets amb cada descoberta; reconstrucció de la malla/viewport de galeria en cada pas de la traça; reconstrucció de boira amb els mateixos càlculs de contorn; triangulació repetida del terra, aprons i ombres estàtiques; retalls locals amb producte cartesià de nusos; queue_redraw incondicional dins del dibuix de parets. Ara les sales tenen sockets físics estables segons el graf, mentre boira, feixos i indicadors continuen condicionats per la descoberta. Descobrir una sortida no recrea la sala. El visor conserva la seva selecció explícita de sockets.
+
+Coberta completa de galeria preparada una vegada com a recurs de representació. Només s'envia a pantalla el polígon corresponent a l'interval realment conegut; no es dibuixa una galeria desconeguda. Anells parcials i retall interpolats, boira visual limitada als anells coneguts, dades de navegació intactes. Malla de coberta reutilitzada també com a profunditat i entre recreacions de viewport. Memòria de render textures limitada a cobertes en pantalla. Els retalls d'objectes/explorador passen a scenery_cutaway.gdshader, amb les mateixes el·lipses/alfa i ordre frontal, abans de llum i HUD; cap feix crea transparència. Els CanvasItems associats es retiren amb el viewport i s'amaguen quan deixen de dibuixar-se. Cap mudança d'assets, terra, paleta o formes transitables.
+
+Terra: ArrayMesh amb els mateixos vèrtexs, triangulació, UV i textura aprovada; tint dinàmic d'ocupació. cached_polygon_painter.gd agrupa els aprons i ombres immutables respectant ordre/color/textura. Memòria cau del marge de boira de sales i grups de crestes conegudes; clau per món/estrat. Els grids dels feixos comparteixen vèrtexs indexats, sense repetir sis vegades cada càlcul de punt/color. Nou SubViewport programa només el redibuix necessari després de frame_post_draw, no un bucle perpetu.
+
+Mesures de fotograma GUI del muntatge gameplay_render_performance.gd (no headless): baseline perf-before.log, càmera 32,9 ms mitjana / p95 38,5; creixement de traça 179,2 / p95 194,0 / màxim 1712,9 ms. Després de diverses revisions, perf-accepted-visual.log: càmera 16,9 / p95 20,4 / màxim 23,4 ms; creixement de traça 23,5 / p95 32,1 / màxim 35,3 ms. Escenari sintètic de representació, mateixa ruta/llavor; no són FPS d'una expedició completa. La primera preparació de les dues sales/roca continua costant aproximadament dos segons i queda fora d'aquestes finestres de moviment; no s'amaga aquesta limitació.
+
+El mateix muntatge executa també ordres reals _handle_move_order amb _process actiu, rutes validades i arribada al darrer waypoint: moviment de sala correcte; travessa real de galeria fins a la sala veïna, descoberta i instal·lacions de llum observades (177 fotogrames; p95 45,6 ms, màxim 77,9 ms). Una revisió intermèdia havia detectat un pic de 987 ms en aquesta travessa: corregit estabilitzant els sockets, després dels primers resultats sintètics. Caches escalfades a les dues sales per comparar costos recurrents: aquesta travessa no mesura una tercera sala freda mai dibuixada. No es garanteixen 60 FPS constants ni rendiment de tots els equips/llavors/exportació.
+
+Comprovació gràfica interactiva real, finestra de QA explícitament activada, sala veïna després de la travessa; clic de moviment i zoom manuals via computer-use. Roca, astronauta, terra i llums visibles sense errors de shader/script a perf-accepted-visual.log. Captura: referencies/oxidades_rendiment_travessa_20261128.jpg. Muntatge de QA tancat després; joc i editor de l'Albert preservats.
+
+Regressions executades: main_campaign_oxide_check (escena real, sostre complet/parcial amb mateix viewport, descoberta remota sense desallotjar sala, perfil bloquejat i món/descoberta intactes); covered_gallery_check (vuit orientacions, collarets/profunditat i creació sense mutar dades); scenery_occlusion_check (retall còncau sense sortir de l'interval conegut, alfa i profunditat); gallery_cover_visual_mask_check (cresta coneguda i ruta llunyana oculta); gallery_light_installation_check (pausa/reprendre, idempotència, persistència i sense revelació automàtica). oxide_seed_visual_geometry_check final correcte: 50 mons, 50 sales amb estil i zero reserves; malles finites i món intacte. Aquesta bateria de geometria no equival a 50 proves de rendiment.
+
+Següent pas: perfilar primer dibuix d'una sala freda i expedició més llarga en diverses llavors, especialment amb més sales en pantalla. La càrrega inicial i pics curts residuals no es consideren eliminats. Cal tornar a executar el joc per carregar aquesta revisió, conservant el desament.
+
+# Correcció 28/11/2026 — galeries gairebé negres després de l'optimització
+
+Albert aporta captura amb cobertes negres. Causa localitzada a scenery_cutaway.gdshader: fragment COLOR ja inclou la textura en CanvasItem de Godot 4; tornar a multiplicar texture(TEXTURE,UV) quadrava RGB i alfa. Corregit preservant COLOR i aplicant exclusivament l'alfa del retall. Afectava també les parets frontals que comparteixen el compositor; recuperen el color existent, sense retocar paleta, intensitats, PNG, geometria, descoberta ni memòries cau. La revisió visual de rendiment anterior no havia identificat aquesta regressió de color.
+
+Nova scenery_cutaway_color_check.gd amb renderer gràfic real (rebutja headless), viewport de referència no buit i comparació píxel a píxel entre textura directa i composició. Correcta: RGB premultiplicat/alfa (0.4157,0.2471,0.1255,0.8) idèntics fora del retall; alfa local aplicada una sola vegada. Control negatiu --verify-old-bug recrea el shader anterior només en memòria i confirma el defecte: (0.1686,0.0588,0.0157,0.6392). La prova evita acceptar dues imatges buides com a iguals. Registres scenery-color-check.log i scenery-old-color-control.log.
+
+Escena principal aïllada: MAIN_CAMPAIGN_OXIDE_OK i MAIN_GALLERY_FROM_ROOM_OK correctes, sostres complets/parcials i desconeguts, món intacte i desaments bloquejats. Revisió gràfica amb finestra activada i ampliada: galeria entre dues sales amb relleu i color marró visible. Captura referencies/galeries_color_recuperat_20261128.jpg; gallery-color-fixed-visual.log sense errors de script/shader. QA tancada, sense tancar joc/editor de l'Albert. git diff --check correcte. Les limitacions de rendiment de la fita anterior continuen vigents; aquest canvi treu una multiplicació de textura i no refà geometria ni afegeix llums.
+
+# Ajust 28/11/2026 — forma i unions de les cobertes de galeria
+
+Albert mostra coberta amb aspecte de plafons rectangulars enganxats entre sales. La correcció de color no resolia forma/encaix. Comparació aïllada amb i sense boira mitjançant --raw-roof al muntatge main_campaign_oxide_check (només diagnòstic, no afecta partida). Les franges també eren visibles en el render de roca sense boira. Detectat que el camí de campanya no aprofitava el perfil exacte de les boques ja implementat al visor.
+
+Promogut _match_gallery_opening al camí compartit: a campanya llegeix exclusivament dades de parets ja preparades, amb perfil d'altures i collar_center; no força generar sales ocultes. Volta exterior més baixa, coherent amb intradós i gruix, irregularitat ampla i relleu sedimentari suau que s'esvaeix en arribar al perfil exacte del socket. Intradós, peus, amplada real, centres, recorreguts i màscares de joc conservats. Normals compartides calculades en anells contigus per reduir bandes de cada quad. Reforç de pigment del material compartit; llum rebotada càlida de 0.65 només a la imatge estàtica oxidada, no font nova al món ni feix exterior. Càmera de la imatge preparada emmarca la projecció de tota la volta amb marge; no depèn només de les vores planes del terra. Es mantenen viewport/malla en memòria cau i retall conegut per shader.
+
+Godot 4.7.2: covered_gallery_check correcte en vuit orientacions, interior obert, collar i profunditat, nova comprovació que tots els anells exteriors caben a la imatge sense retall i gruix de corona coherent. main_campaign_oxide_check correcte amb comprovació nova que ambdós collars de campanya utilitzen el perfil de boca real; sostre complet/parcial reutilitza viewport, descoberta remota no l'invalida, món intacte i escriptura de perfils bloquejada. gallery_cover_visual_mask_check correcte: cresta coneguda visible, ruta distant oculta. Registres gallery-collar-check.log, gallery-organic-covered_gallery_check.log i gallery-organic-gallery_cover_visual_mask_check.log.
+
+Revisió gràfica real amb escena principal, finestra de QA activada: coberta contínua menys voluminosa i encaix a les dues sales. Captura referencies/galeria_volta_continua_20261128.jpg; gallery-organic-final-visual.log sense errors de script/shader. Terra i PNG aprovats sense canvis, ni tint lila ni canvis als desaments. No es considera eliminada tota diferència d'il·luminació entre una galeria coberta i l'interior d'una sala; aquesta revisió corregeix especialment l'encaix i les bandes de seccions.
+
+Travessa final amb gameplay_render_performance.gd i renderer gràfic: càmera 16.9 ms mitjana; creixement de traça 23.6 ms / p95 31.8 / màxim 35.6 ms, comparable als 23.5 ms anteriors. Moviment real de sala correcte i travessa real completa amb instal·lacions (182 fotogrames, p95 43.5 ms, màxim 73.3 ms), sense errors de script/shader a gallery-organic-movement.log. Primera preparació de dues sales continua al voltant de dos segons i les limitacions anteriors no desapareixen. Muntatges aïllats tancats; joc/editor i desament de l'Albert preservats. git diff --check correcte.
+
+# Correcció 28/11/2026 — sostres amb taques de boira i proximitat de sales
+
+Albert aporta una captura amb una taca negra al sostre i demana també revisar les sales massa properes. Diagnòstic gràfic sobre una còpia de la partida activa amb _isolated_campaign_preview: la taca es manté desactivant només els retalls d'objectes i desapareix desactivant la boira. El marge fix de 10 cel·les al voltant del terra no cobreix tota la projecció vertical de les corones actuals. També s'ha exclòs el camí antic de transparències de PNG de sala per als renders procedurals; ja no és una font de visibilitat vàlida.
+
+Afegit projected_rock_fog.gd: rasteritza els triangles de la malla de roca ja preparada en índexs de la màscara visual. Es calcula una vegada per sala, aprofitant la malla completa que ja es construïa per al contacte de pedres; no genera un altre viewport. La capa de llum incorpora aquests índexs només per a sales escanejades, amb revisió explícita per invalidar la memòria cau si apareix una nova malla. Marge exterior de la textura visual ampliat a 32 cel·les per incloure roca projectada fora del rectangle lògic. revealed_mask, màscara transitable, descoberta i desaments no canvien. Nova prova projected_room_fog_check amb una superfície a més alçada que el marge antic i una zona distant que ha de romandre oculta; procedural_room_fog_check impedeix consultar PNG antics tant en sales parcials com completes.
+
+Proximitat: el generador només reservava 20 unitats entre els cercles que contenen els terres. Afegit cave_clearance(biome) amb 100 unitats per coves oxidades; valor provisional de detall, no nova decisió de disseny confirmada. Altres biomes mantenen 20. Versió de generador v224-oxide-room-clearance; mateixa biblioteca i llavors de forma, nova acceptació de posicions només per a mons generats de nou. Partides/estrats ja generats no es recol·loquen ni regeneren.
+
+Per al món existent, room_presentation_clearance.gd limita només alçades de paret/visera que es projectarien damunt del terra d'una sala veïna situada al nord. Té en compte la silueta real de la sala veïna i protegeix lower + gruix al voltant de les obertures; transició suavitzada entre seccions. Conserva inner, outer, lower, sockets, posicions i amplades de pas. Aplicat abans de derivar visera/estalactites; separat de dades i guardat únicament a la memòria cau visual. Sales dibuixades de nord a sud per donar ordre coherent a fons i parets frontals. Les coordenades antigues continuen properes: l'ajust de presentació no equival a separar físicament una partida antiga.
+
+Godot 4.7.2: room_spacing_check correcte en 50 llavors de 20 sales, més tres de 40 sales, marge mínim oxidat verificat i màscares transitables connectades; determinisme comprovat en tres llavors, zero reserves als 50 mons de 20 sales. Prova sintètica de presentació conserva peus/boques/món i redueix la corona, sense alterar sales llunyanes. main_campaign_oxide_check correcte amb nou generador: perfils reals, sostres parcials/complets i memòria cau, sense mutar dades ni desar. covered_gallery_check correcte en vuit orientacions; gallery_cover_visual_mask_check actualitzat perquè derivi el padding de la constant real i correcte. Tests de boira nous correctes.
+
+live_save_visual_check.gd carrega només una còpia profunda del desament actiu; desament/assoliments externs bloquejats, simulació aturada i avisos temporals amagats només a QA. Món, descoberta, traces i posició intactes abans/després del dibuix, LIVE_SAVE_VISUAL_OK. Comparacions --no-cutaways i --no-fog només en aquest muntatge. La revisió final ha de mantenir els efectes normals actius. Aquest muntatge no reinicia ni altera la partida que està jugant l'Albert.
+
+Verificació gràfica final amb padding 32 i tots els efectes normals: la taca negra del sostre ja no apareix a la còpia de la partida; viseres ajustades i límits de sala conservats. Captura referencies/sales_proximitat_boira_corregida_20261128.jpg; room-spacing-final-snapshot.log amb LIVE_SAVE_VISUAL_OK i sense errors de script/shader. La partida llegida podia estar acabada; els diàlegs es tanquen només al muntatge per veure la roca, sense reiniciar expedició ni tocar el perfil.
+
+Prova de moviment gràfica final amb nou generador i màscara real: càmera 16.7 ms mitjana / p95 17.6; traça de galeria 23.2 ms / p95 31.2 / màxim 31.7. Moviment de sala correcte i travessa real completa amb instal·lacions (189 fotogrames, p95 43.1 ms, màxim 64.9 ms). Registre room-spacing-performance.log. Primera preparació de dues sales al voltant de 2.2 s; preparar les diverses sales d'una partida avançada continua tenint cost inicial. Les dades de 53 mons proven connectivitat/separació, no 53 proves gràfiques ni una expedició completa. Sense exportació. git diff --check correcte. QA tancada i joc/editor de l'Albert preservats.
+
+# Correcció 28/11/2026 — objectes disponibles abans del primer dibuix
+
+Albert detecta objectes que van apareixent després de carregar una sala. La cua asíncrona retornava null mentre carregava i netejava cada PNG, i el renderer ometia el sprite fins a completar-lo. La neteja seqüencial podia costar aproximadament 600–700 ms per imatge. No era descoberta progressiva del món.
+
+approved_environment_art.gd declara explícitament les 34 textures aprovades de coves oxidades com a recursos importats/preload. _environment_verified_texture les retorna immediatament amb identitat estable; la preparació del bioma escalfa aquesta mateixa llista sense iniciar treballadors. Auditoria dels 34 PNG: perímetre complet transparent (alfa màxima 10/255) i process/fix_alpha_border=true als imports. Cap PNG modificat. Les imatges antigues/no auditades mantenen el carregador anterior; aquest canvi no declara preparats els altres biomes. Uns 31.9 MiB de píxels font descodificats en total; no és una mesura de memòria total del joc ni una garantia de rendiment/exportació.
+
+Godot 4.7.2: environment_art_ready_check correcte per 34 recursos al primer accés, mateixa identitat, contorns transparents, cua/pending buits i cap fil; assignacions procedurals cobertes per tres llavors. main_campaign_oxide_check passa també la comprovació de cua buida a l'escena real, a més de MAIN_CAMPAIGN_OXIDE_OK i MAIN_GALLERY_FROM_ROOM_OK, sense desar ni mutar el món. Registres environment-art-ready-check.log i environment-ready-main-check.log. Revisió gràfica de la sala amb minerals, pedres i llums visibles i contorns nets; captura referencies/objectes_preparats_sala_20261128.jpg. Aquesta captura valida l'acabat; la disponibilitat al primer accés la comprova la prova automatitzada. No s'ha mesurat de nou una expedició completa ni el temps total d'arrencada. Cal reiniciar l'executable per carregar la revisió, conservant la partida.
+
+# Correcció 28/11/2026 — resposta del primer clic i abast de boques
+
+Albert detecta un cop abans de començar a caminar cap a l'interrogant i una influència excessiva de les boques amb zoom allunyat. _draw_isometric_room incloïa la sala desconeguda de destí tan bon punt inspection_corridor_id rebia l'ordre; això podia construir roca/presentació freda abans de caminar si la sala entrava en pantalla. Ara una ordre no afegeix sales desconegudes al dibuix ni als indicadors: es mantenen les regles de descoberta reals. La preparació inicial d'una sala en descobrir-la continua tenint cost; no es declara eliminat tot pic de l'expedició.
+
+Selecció: _known_exit_corridor comprova el polígon projectat del socket amb marge petit acotat també en coordenades de món, en lloc de 44 píxels convertits a un radi cada cop més gran. L'interrogant utilitza el mateix centre elevat, escala i radi visible del dibuix procedural. Retirada la caixa antiga eixamplada de la boca de base en aquest renderer. El terra d'una altra sala coneguda conserva prioritat i identitat de sala. La selecció procedural no llegeix l'alfa dels PNG antics de sala. Ruta, controls de llum/senyal, despreniments i màscara transitable conservats.
+
+La prova a zoom 0.5 també ha detectat errors massius de triangulació en triangles minúsculs d'ombres de contacte i de l'explorador. Substituïts per una única malla local de ventall ja triangulada, compartida i transformada/modulada al dibuix. Mateix degradat/color/extensió de les ombres oxidades; no crea textures, memòries cau per cada opacitat ni canvia el peu lògic/sprite.
+
+Verificació Godot 4.7.2: nova gallery_click_response_check amb cinc zooms (0.28–8), clic a l'interrogant i socket, rebuig de punt lateral fora de la boca amb zoom llunyà, prioritat de sala veïna a tres zooms, ordre real amb ruta i cap preparació de sala desconeguda després del dibuix. Món, descoberta i posició no muten sense simulació. Execució gràfica OpenGL/RTX3060: ordre 2.85 ms; deu fotogrames posteriors 13.7–19.7 ms (gallery-click-graphical.log). No és una estadística d'una expedició ni inclou construcció inicial de roca. main_campaign_oxide_check correcte, incloses regressions de galeria completa/parcial i perfil bloquejat (gallery-click-main-check.log).
+
+gameplay_render_performance també completa moviment real de sala i galeria amb instal·lacions i arribada: REAL_ROOM_MOVEMENT_OK, REAL_GALLERY_MOVEMENT_OK i RENDER_BENCH_OK (gallery-click-movement.log). En aquesta execució hi havia una segona finestra de QA aturada; no emprar-ne els FPS per comparar amb mesures anteriors en condicions diferents. Revisió visual amb finestra pròpia activada: sala, llums, objectes i ombres sense artefactes nous visibles; no s'ha fet una travessa manual completa. Registres finals sense errors de script/shader ni triangulació; advertiment preexistent d'espai per a relíquia de la llavor de prova. Partida/editor de l'Albert preservats, sense desament ni regeneració.
+
+Següent pas: comprovar la resposta amb la distribució de la partida de l'Albert després de reiniciar l'executable; perfilar per separat l'arribada a sales fredes si encara hi ha pauses.
+
+# 28/11/2026 — primera extensió de l'acabat al visor de biomes
+
+Selector dels vuit perfils al muntatge de cinc sales. Override de bioma exclusiu de _procedural_gallery_test, sense canviar profunditat de campanya, món ni desament. Invalidació de roca en canviar perfil; ondulacions, visera i estalactites detallades compartides amb oxidades. Galeries del muntatge també reben el perfil i l'acabat. La roca neutra manté una variació mineral menys rogenca que oxidades. Terra i objectes continuen utilitzant recursos existents segons bioma; no s'han generat nous PNG.
+
+biome_preview_check comprova els vuit perfils i les seves viseres sobre la mateixa geometria, sense mutació del món, posició o màscara. Importació de Godot executada. És una primera passada de sistema compartit, no una aprovació visual final: pendents revisió interactiva de cada bioma, afinació de pigment/llum i efectes particulars i auditoria dels objectes d'altres biomes. No s'ha promogut l'acabat nou d'aquests biomes a campanya.
+
+# 28/11/2026 — Cavernes cristal·lines, passada de roca al mode de proves
+
+Shader crystal_preview limitat al perfil 4 amb acabat de proves actiu. Pigment blau gris/turquesa, bandes i dipòsits integrats al relleu, sense convertir-los en línies lluminoses. Mateixa resposta a paret, visera i estalactites; rebot estàtic fred a roca i galeries, sense nous focus ni animació de shader. Oxidades i el perfil 4 de campanya (sense oxide_polish) conserven el camí anterior. Selector sincronitzat quan la prova canvia el bioma per codi; neteja de memòria cau de terra en canviar perfil, sense substituir el recurs original.
+
+crystal_preview_check executat amb renderer OpenGL/RTX3060: paràmetre actiu verificat, món/posició/màscara intactes i desament bloquejat. Captura real generada per Godot a referencies/cristallines_prova_20261128.png, inspeccionada; primera captura massa allunyada i rebots càlids excessius, ajustats en la segona passada. No és una aprovació final del bioma: resten lectura del terra als contorns del muntatge, contacte dels objectes, llums particulars i càrrega dels PNG cristal·lins. El carregador antic d'aquests PNG encara emet avisos sobre Image.load i exportació; no s'ha validat exportació ni fluïdesa d'una expedició cristal·lina. Cap asset nou creat. Registres crystal-preview-check.log i crystal-preview-final.log.
+
+# 28/11/2026 — terra cristal·lí derivat del terra oxidat
+
+Per petició d'Albert, el perfil cristal·lí del mode de proves utilitza el mateix gra/esquerdes i escala de rajola que el terra oxidat aprovat, recolorat una vegada en memòria a gris blau mineral. Cap PNG original modificat. Sala i galeria comparteixen la mateixa textura i coordenades UV; la memòria cau de malles de galeria inclou ara la identitat de textura per evitar reutilitzar UV d'un altre material en canviar el selector. Campanya i oxidades intactes.
+
+crystal_preview_check ampliat: identitat estable de textura en accessos repetits, sala/galeria idèntiques, dimensions i alfa conservades, to fred i mateixa escala UV que oxidades. Executat amb renderer gràfic; registre crystal-floor-check.log. La càrrega antiga dels objectes cristal·lins continua pendent, com a la fita anterior.
+
+# 28/11/2026 — objectes cristal·lins disponibles al visor
+
+Auditoria visual dels fitxers: environment_hires_v2/crystalline conté gemmes/jaciments taronges; la captura anterior no demostrava una assignació d'oxidades equivocada. El lot environment_hd/crystalline sí té cristalls i minerals blaus/blancs. Corregida l'explicació a Albert i encaminades exclusivament al visor cristal·lí les categories gem/ore cap a aquest lot; espigues/forats usen el mateix carregador validat. No s'altera identitat del mineral, recompensa, emplaçament, col·lisió o catàleg científic. Flora/fauna generades continuen sent les instàncies del muntatge, no noves espècies cristal·lines generades.
+
+crystal_preview_art.gd declara els 12 PNG del lot HD amb perímetre complet transparent (alfa <=10/255, comprovat amb PIL). Disponibles com a recursos importats sense passar pel processament asíncron; les variants restants mantenen la validació antiga, perquè no han superat aquesta auditoria. No s'han modificat PNG. Persistència immediata de tots els objectes/exportació encara no garantides.
+
+Prova gràfica crystal_preview_check correcta (crystal-props-check.log), món/posició/màscara preservats i desament bloquejat; sense errors de script/shader. Captura real actualitzada i inspeccionada: referencies/cristallines_prova_20261128.png, el jaciment taronja de la sala centrada ara és blanc blavós i els cristalls de la sala lateral també. Resten avisos d'Image.load de les variants no auditades, terra amb zones càlides de contacte del muntatge i revisió d'espècies en un món real del bioma. Exclusiu de proves.
+
+# 28/11/2026 — flora/fauna autòctones en canviar el bioma de proves
+
+El selector del visor actualitza les famílies i receptes procedurals amb _pick_biome_species i OrganismTraits.roll, igual que producció, amb un flux RNG separat per llavor/bioma/sala/tipus. No torna a col·locar organismes ni modifica rutes de patrulla, món, col·lisions o partida. Oxidades recupera exactament les identitats inicials del muntatge; tornar a qualsevol altre bioma recupera variants deterministes. Cristal·lines utilitza coral_prismatic i isopode_cristalli. No afegeix depredadors a la mostra ni simula una població nova: conserva el nombre i emplaçament dels exemplars de prova. Cap modificació de perfil/catàleg de campanya.
+
+biome_preview_check ampliat i executat headless: vuit perfils correctes, totes les famílies coincideixen amb el seu bioma, identitats estables després de canviar a oxidades i tornar; hash del món/posició/màscara/emplaçaments/patrulles intacte. Registre biome-native-species-check.log amb vuit BIOME_PREVIEW_OK. crystal_preview_check gràfic executat per actualitzar la captura, separat de les proves de dades; avisos antics de càrrega Image.load encara pendents a variants ambientals. Aquest canvi substitueix la limitació de flora/fauna heretades que descriuen les notes anteriors del visor.
+
+# 28/11/2026 — tres objectes nous per a cristal·lines
+
+Per petició d'Albert, generats amb image_gen integrat i habilitat imagegen tres recursos individuals: geoda_oberta, ventall_quars i aflorament_vetes. Originals copiats a assets/sprites/crystalline_new_v1, sense substituir cap recurs existent. Prompts exactes i procedència al README de la carpeta. Tots tres PNG són RGBA amb alfa que inclou 0; geoda/aflorament tenen alfa màxima 254, ventall 255. La generació inclou una penombra/halo difús malgrat demanar-ne l'absència: no donar-los per aprovats per al renderer només perquè tenen alfa.
+
+Imatges generades mostrades a Albert. Aquesta fita crea assets, no els integra ni modifica la generació, partida, escala de col·lisió o posicions. Següent pas: refinar vores/halo i preparar escala/ancoratge abans d'assignar-los al mode de proves. No s'ha executat Godot per aquesta entrega d'imatges originals; inspecció de format/alfa amb PIL. Recursos originals preservats.
+
+# 28/11/2026 — nous objectes cristal·lins integrats al visor
+
+Geoda oberta, ventall de quars i aflorament amb vetes assignats exclusivament al perfil 4 del muntatge de proves. Jaciments/gemmes utilitzen quars; singularitats i una part determinista de les roques utilitzen geoda; altres roques l'aflorament. Mantenen posicions, col·lisions i identitat minera, amb proporció original i amplada segons petjada existent. No afegeix instàncies al món ni nous focus. Els minerals esgotats continuen usant el tint existent, sense un sprite nou d'extracció.
+
+La previsualització d'imatge mostra RGB de boira que té alfa zero (mostreig de píxels amb PIL). No s'ha eliminat pedra ni reemplaçat PNG: AtlasTexture retalla l'espai buit segons la silueta alfa >=0.5, marge dos píxels, cache estable de tres recursos i ancoratge inferior 0.97. Preparació abans del dibuix en seleccionar cristal·lines; no neteja ni llegeix imatges cada fotograma. Dos intents d'edició image_gen sobre geoda/aflorament no aportaven millora, descartats a favor dels originals preservats. Aquesta comprovació matisa la sospita d'halo de la fita de generació.
+
+crystal_new_props_check correcte headless: tres imports amb identitat estable, regió vàlida i quatre cantonades transparents (crystal-new-props-check.log). crystal_preview_check correcte amb renderer OpenGL/RTX3060: món/posició/màscara intactes, perfil bloquejat i captura actualitzada a referencies/cristallines_prova_20261128.png. Inspeccionada la primera captura integrada: quars i aflorament sobre el terra sense núvol/rectangle visible. Escala de formacions més alta que astronauta, petjada conservada. Queden limitacions prèvies del muntatge (contorns càlids de terra, alguns assets ambientals antics i costos inicials de cinc sales). No s'ha validat una expedició ni exportació. La versió de campanya no utilitza aquests sprites nous.
+
+# 28/11/2026 — pedres de contacte cristal·lines i dos recursos més
+
+Les pedres decoratives que lliguen el peu de paret amb el terra utilitzaven l'atles marró d'oxidades. Al perfil cristal·lí de proves, cave_rubble aplica ara modulació blau gris; conserva l'atles, les variants, escala i posicions. El contacte texturitzat de paret utilitza la textura de terra cristal·lina amb tint fred; object_sand_cache inclou el bioma perquè no reutilitzi pols d'oxidades. Feixos de boca i llum difusa de fanals de prova amb pigment fred; els píxels del fanal continuen càlids. No es declara eliminat tot to càlid: resta alguna bossa de llum/ombra marró al terra del muntatge, pendent de revisió específica.
+
+Dos nous sprites generats amb image_gen integrat: drusa_quars.png i columna_quars.png, desats a assets/sprites/crystalline_new_v1, prompts exactes a PROMPTS_V2.md. AtlasTexture i preparació estables ampliats a cinc recursos, selecció determinista entre geoda, aflorament, drusa i columna per roques; no afegeix instàncies ni modifica col·lisions o partida.
+
+crystal_new_props_check correcte amb cinc recursos i cantonades transparents (crystal-five-props-check.log). crystal_preview_check gràfic correcte amb renderer OpenGL: món, posició i màscara intactes, desament bloquejat (crystal-cold-final.log). Captura actualitzada i inspeccionada: referencies/cristallines_prova_20261128.png; pedres petites dels peus de paret ara fredes, compatibles amb la roca. Persistència de l'avís antic Image.load a crack_09; exportació i expedició completa encara no provades. Canvis limitats a l'acabat de proves, llevat de la clau de cache més precisa que no altera cap recurs.
+
+# 28/11/2026 — objectes únics per sala i dos recursos més
+
+Albert recorda la regla de no repetir objectes dins una sala. La selecció anterior per variant podia repetir una geoda o un quars entre decoració i jaciment. Substituïda per una assignació única compartida per sala: jaciments, singularitats, roques sòlides, obstacles i formacions ambientals (gemmes/espigues). Ordre estable amb prioritat de jaciment/singularitat, set sprites nous i recursos cristal·lins auditats addicionals. Mateix índex no es reutilitza dins la sala. Pool finit de 14 imatges: si una futura sala l'exhaureix, assert explícit per detectar que cal ampliar el lot; no s'ha acreditat aquesta regla per qualsevol món de campanya. Pedres repetitives de construcció de paret i pols no es tracten com a formacions identificatives.
+
+Objectes identificatius grans conservats amb amplada de 38 unitats, davant les 20 de decoració petita; posicions/col·lisions originals sense afegir cap instància. Nous sprites fragment_geoda i roca_agulles generats amb image_gen integrat, originals desats a assets/sprites/crystalline_new_v1 i prompts exactes a PROMPTS_V3.md. Set recursos nous en total. Mantenir ambientació cristal·lina també per esquerdes/vetes/barrancs: verificat que _draw_ground_vein_at i _draw_ravines_in_cave consulten environment_hd/crystalline segons el perfil, sense retorn a resources oxidats en aquest camí. Aquesta inspecció de codi no equival a haver revisat visualment tots els barrancs de totes les llavors.
+
+crystal_preview_check ampliat: assignació determinista i comprovació de no duplicats entre totes les categories inclosos els minerals en cada sala del muntatge. CRYSTAL_UNIQUE_PROPS_OK i CRYSTAL_PREVIEW_OK amb renderer OpenGL, món/posició/màscara intactes i desament bloquejat; crystal-unique-checked.log sense errors de script/shader. Captura actualitzada a referencies/cristallines_prova_20261128.png. git diff --check correcte. Es manté avís antic Image.load a crack_09 i limitacions de terra/paleta local anteriors. No és una integració a campanya ni una revisió de flora/fauna nova.
+
+# 28/11/2026 — primera diferenciació geomètrica de cristal·lines
+
+Per petició d'Albert, el perfil 4 del visor deixa de passar pel suavitzat de corones oxidades. Nou crystal_geology.gd deriva relleu d'alçada en plans de fractura de 22 unitats amb interpolació lineal i llavor estable; protegeix proximitat de sockets, no mou inner/outer/lower ni obertures. Les superfícies del mur no reben la microcurvatura sedimentària i la visera utilitza cares planes en lloc dels vuit trams corbats/llavi arrodonit d'oxidades. L'encaix interior de la visera es conserva.
+
+Reduïda a la meitat la mostra de formacions penjants; substituïts cons corbats per prismes hexagonals de quars, més curts, amb cares planes i terminació piramidal. Arrels sobre la superfície lineal de la visera, sense variar el peu navegable. No s'han afegit llums ni una nova escena de món; extensió del renderer existent en memòria cau. Terra, PNG, objectes únics per sala i espècies autòctones conservats. Campanya sense aquest perfil geomètric nou.
+
+crystal_preview_check ampliat: CRYSTAL_GEOMETRY_OK verifica determinisme, geometria exacta de peus/sockets/contorns i prismes finits; CRYSTAL_UNIQUE_PROPS_OK continua correcte. Prova headless crystal-geology-data.log i gràfica OpenGL crystal-geology-check.log correctes, món/posició/màscara intactes i desament bloquejat. Captura gràfica inspeccionada a referencies/cristallines_prova_20261128.png: corona amb plans més angulars. Revisió final crystal-geology-final.log després de precisar l'arrel dels prismes. No s'ha provat una expedició ni totes les llavors; segueixen algunes bosses càlides del terra i recursos ambientals antics. Les geodes incrustades grans al mur, fractures pròpies de galeria i més variació estructural són passos següents, no implementats per aquesta primera passada.
+
+# 28/11/2026 — taca circular marró al terra cristal·lí
+
+Captura d'Albert: la taca taronja rodona al costat de l'aflorament provenia de _build_wall_ground_contact, que pintava vuit cercles superposats de rebot càlid sota la visera més profunda. No era la textura aprovada ni un objecte. Retirada aquesta bossa de llum artificial exclusivament al perfil cristal·lí de proves; les ombres de les formacions també passen a pigment fred. Terra, formacions i oxidades intactes.
+
+crystal_preview_check gràfic correcte amb CRYSTAL_GEOMETRY_OK, CRYSTAL_UNIQUE_PROPS_OK i CRYSTAL_PREVIEW_OK; registre crystal-floor-stain-fixed.log. Captura generada i inspeccionada a referencies/cristallines_prova_20261128.png: la taca circular taronja de la sala centrada ha desaparegut. Món/posició/màscara intactes, desament bloquejat. Persisteixen altres diferències de terra del muntatge en sales laterals i avís antic Image.load; no s'afirma haver resolt tota la campanya ni totes les capes ambientals.
+
+# 28/11/2026 — terra projectat fora de les parets del visor
+
+Captura d'Albert amb una llengua de terra per fora del recinte. Causa: la malla de terra en memòria cau aplicava només _render_project_delta(point), però les parets/boques passen per _procedural_test_floor_point (ajust de proporcions per sala del muntatge). Corregit el terra amb _render_project_relative(cave.position+point,cave.position); clau de cache inclou _procedural_test_floor_shapes. No canvia contorn lògic, navegació, textura o posició. Fora del muntatge la projecció és equivalent a l'anterior.
+
+Continuant l'encàrrec de diferenciació: crystal_geology amplia plans de fractura a 38 unitats i relleu a +/-7; grups de tres prismes que arrenquen lleugerament dins la cara interior, lluny de boques, màxim cinc grups separats per sala. Afegits a la malla existent, sense nous focus ni nodes individuals. Encara cal afinar-ne la lectura visual: no es declara que s'hagin acabat totes les cavitats de geoda ni l'estructura de galeries.
+
+crystal_preview_check gràfic correcte amb nova PREVIEW_FLOOR_PROJECTION_OK: vèrtexs de les malles de terra coincideixen amb la projecció que utilitzen parets al muntatge. CRYSTAL_GEOMETRY_OK, CRYSTAL_UNIQUE_PROPS_OK i CRYSTAL_PREVIEW_OK també correctes. Registre crystal-floor-projection-fixed.log. Captura actualitzada i inspeccionada: el terra de la sala lateral ja omple el recinte en comptes de deixar el parche anterior i no es veu la llengua exterior d'aquest defecte. Món/posició/màscara intactes i desament bloquejat. Avís Image.load antic continua pendent. No prova tots els angles ni una expedició completa.
+
+# 28/11/2026 — tres famílies de contorn cristal·lí al visor
+
+Implementat crystal_room_families.gd: cambra de fractura, geoda ampla i cambra allargada amb entrants angulars. El selector cristal·lí deriva contorns deterministes de les sales del muntatge i reconstrueix terrain_mask/walkable_mask; és un canvi de dades del visor, no només textura. Protegeix exactament el veïnat de cada boca i atenua deformacions prop del centre, organismes, materials i obstacles. No mou sales, contingut, graf ni extrems de galeria. Tres intents acotats amb intensitat decreixent; només accepta polígon triangulable amb màscara global connectada, altrament conserva el contorn original. Reconstrueix projecció i navegació del muntatge després del canvi.
+
+En tornar a oxidades es recuperen contorns i bytes originals de les màscares; tornar a cristal·lines reprodueix les mateixes formes. Exclusiu del mode de proves, amb desament bloquejat: no migra ni regenera partides de campanya. Altres biomes encara no tenen famílies estructurals pròpies. La reserva de posicions i connectivitat global no equival a una prova exhaustiva de tots els trajectes i marges dels organismes.
+
+Verificat: crystal_room_families_check, 50 mons i les tres famílies sobre la sala d'entrada de cadascun (150 casos acceptats), determinisme, vèrtexs finits, triangulació, boques protegides i connectivitat de màscara reconstruïda; crystal-room-families-50.log. biome_preview_check passa els vuit perfils, restauració exacta del món original i retorn determinista a cristal·lines; room-family-switch-check.log. Prova gràfica OpenGL crystal_preview_check correcta, amb geometria, objectes únics, projecció de terra i desament bloquejat; crystal-room-families.log. Captura real actualitzada i inspeccionada a referencies/cristallines_prova_20261128.png. git diff --check correcte. Persisteix avís antic Image.load a crack_09; no s'ha provat exportació, expedició completa ni rendiment sostingut d'aquesta fita. Següent pas: revisar les tres famílies visualment per separat i afinar identitat de les galeries abans d'integrar a campanya.
+
+# 29/11/2026 — proporcions de famílies i exemplars visibles al test
+
+Albert no percebia diferències de sala i no trobava flora/fauna. La normalització del muntatge imposava una proporció comuna a totes les sales: eliminada exclusivament en seleccionar cristal·lines (scale_y=1); el perfil es fixa abans de reconstruir projecció. Ampliades geoda i elongació/entrants, i protecció local amb mínim de pesos en comptes de producte, mantenint el veïnat exacte de boques. Es conserva triangulació/connexió amb tres intents i reserva segura; la prova de dades ara permet rebutjar una proposta no triangulable i comprova la proposta final acceptada. La rasterització de màscares considera també l'extensió real dels vèrtexs perquè una variant allargada no quedi tallada pel radi original.
+
+El test només tenia dos exemplars de cada grup en cinc sales. Afegida preparació acotada i determinista d'exemplars de mostra a les sales que no en tenien, en emplaçaments lliures amb separació de minerals/organismes. No substitueix els exemplars existents. El visor ignora el requisit d'equip per detectar espècies; la campanya manté els filtres. Flora/fauna de mostra passen pel selector d'espècies autòctones existent. Exclusiu del muntatge aïllat, sense desament. Cal reiniciar l'execució del joc ja oberta perquè carregui els scripts actualitzats.
+
+Verificació: crystal-families-specimens-visual.log amb renderer OpenGL: cinc sales amb flora i fauna detectables (PREVIEW_SPECIMENS_OK), tres amb desplaçament màxim de contorn superior a 3 unitats (15, 45 i 36 aprox.), proporcions naturals, objectes únics, geometria/projector de terra i desament bloquejat correctes. Les dues sales més restringides per ports encara canvien molt poc: no s'afirma que totes tinguin una silueta nova. Captura referencies/cristallines_prova_20261128.png actualitzada i inspeccionada: flora i fauna visibles a la sala centrada i fauna addicional a la lateral. crystal-families-specimens-50.log passa 50 mons x 3 famílies sobre la sala d'entrada; crystal-families-specimens-switch.log passa els vuit perfils amb restauració exacta. git diff --check correcte. Primera execució de dades havia fallat en exigir triangulació de tot intent, malgrat el rebuig acotat previst; corregida la prova i repetida. Resta revisió visual individual de totes les sales, presentació pròpia de cada espècie i rendiment sostingut/exportació. No s'ha reiniciat ni tancat la partida de l'usuari.
+
+# 29/11/2026 — biblioteca combinable de 50 faunes i 50 flores
+
+Encàrrec d'Albert: crear fauna/flora diferents i combinables entre biomes. Implementada organism_library.gd amb cinquanta receptes estructurals de referència per grup (deu plans x cinc adaptacions), aplicables als vuit perfils. Es tracta de composició de peces pixel art existents, no de cent PNG nous dibuixats individualment. Fauna: cuirassat, segmentat, aràcnid, cranc, rèptil, escorpí, limac, mantis, disc i eruga; flora: falguera, roseta, corall, coixinet, fong, calze, liana, canyís, bulb i arbust. Els noms són descriptors provisionals de silueta, no una taxonomia científica nova confirmada. Receptes de mostra guardades a reports/organism_library_v3.json (800 entrades: 100 x 8 biomes).
+
+Nova recepta codificada versió 3 conserva els camps de la versió 2 i afegeix pla corporal, adaptació i bioma d'origen. La descodificació admet v2 sense afegir ni canviar les seves claus; el generador de campanya continua fent servir roll v2. Només les assignacions del visor passen a library.roll: recombina els trets base amb plans/adaptacions i freqüències preferents per bioma. Les combinacions no queden limitades a les cinquanta mostres fixes. El renderer compartit reconeix v3, compon segments/apèndixs/coronaments i aplica pigments compatibles amb el bioma; canvis morfològics addicionals per origen (pèl glacial, plaques tèrmiques, apèndixs cristal·lins, fulles de jardí, sensors profunds). Cap recurs extern ni focus nou. Posicions, nombre d'exemplars de mostra, descoberta, recompensa i desament de campanya conservats. No es generen nous depredadors ni es canvia la simulació ecològica.
+
+Botó del visor: Catàleg · 50 faunes + 50 flores. Obre una capa de consulta amb selector de bioma i fauna/flora; tancar-la retorna al muntatge sense escriure món o perfil. Làmines a docs/referencies/organismes_v3/bioma_XX_fauna.png i flora.png. Render de 16 làmines/800 mostres amb OpenGL (organism-library-visual.log), inspeccionades les de fauna/flora cristal·lines i fauna glacial. organism_library_check passa determinisme, cinquanta parelles estructurals úniques per grup/bioma, >50 recombinacions vàlides en 100 tirades, validació de camps i compatibilitat v2 (organism-library-check.log). biome_preview_check passa els vuit perfils i obertura del catàleg sense mutar dades (organism-library-biomes-final.log). crystal_preview_check gràfic passa flora/fauna visibles en cinc sales, contorns, objectes únics, projecció i desament bloquejat (organism-library-room-visual.log). git diff --check correcte. Corregit un error inicial de tipus de Vector2 abans de repetir les proves.
+
+Limitacions: primera biblioteca modular basada en els atles actuals; encara s'aprecia el parentiu visual entre famílies. No equival a cinquanta anatomies dibuixades a mà ni a revisió artística completa de cada combinació. Rectangles de selecció/oclusió v3 conservadors; falta validar interacció manual, animació/collision de totes les formes, rendiment sostingut i exportació. Campanya no promocionada. Següent pas: revisió d'Albert al catàleg, triar siluetes que requereixin peces noves i afinar escala/contacte en sala.
+
+# 29/11/2026 — pantalla de recursos per bioma: objectes, fauna i flora
+
+Ampliat el catàleg del visor existent amb tres pestanyes explícites: Objectes, Fauna (50) i Flora (50), i selector dels vuit biomes. El botó passa a dir Catàleg · objectes, fauna i flora i obre Objectes. Inventari de lectura biome_object_library.gd: lots aprovats d'oxidades, set recursos cristal·lins nous, carpetes HD/roques/barrancs/vetes/ambient/boques disponibles, versions hires etiquetades i dos fanals compartits. No són 1.261 objectes nous ni tots recursos actius a la sala: és un inventari dels fitxers disponibles (190 oxidades, 159 cristal·lines i 152 cadascun dels altres sis perfils), amb nom, categoria i lot visibles. Els candidats antics poden conservar artefactes originals; mostrar-los no els aprova ni els assigna al joc.
+
+Objectes paginats de 24 en 24, fletxes/roda i ampliació amb un clic; un altre clic retorna a la graella. Càrrega i retall d'alfa només dels recursos de la pàgina actual, fora del dibuix recurrent; conserva PNG originals. Fauna/flora mantenen les cinquanta receptes de mostra i animació modular. El catàleg pausa el moviment del muntatge i impedeix que clics/roda passin al món. Esc o Tanca el catàleg retorna a la prova. No modifica distribució, màscara, descoberta, inventari, perfil ni desament.
+
+Verificació gràfica OpenGL: biome_catalogue_check recorre totes les pàgines dels vuit biomes, comprova rutes existents/sense duplicats, límits de pàgina, càrrega de totes les miniatures, ampliació/retorn i pestanyes (biome-catalogue-check.log: BIOME_CATALOGUE_ALL_OK, 1.261 entrades). Captures de primera pàgina a referencies/catalogue_biomes/bioma_XX_objectes.png i ampliació cristal·lina. Inspeccionades la graella i ampliació de cristal·lines; corregida amplada de pestanyes per veure simultàniament Objectes/Fauna/Flora. La prova gràfica de les 16 làmines d'organismes continua correcta (biome-catalogue-organisms.log). Integració biome_preview_check comprova els perfils, obertura i bloqueig d'entrada/moviment sense mutar les dades (biome-catalogue-integration.log). git diff --check correcte. Limitacions: no equival a revisió artística individual de 1.261 fitxers ni a validació d'exportació; els lots antics es presenten tal com són. Següent pas: revisió d'Albert del catàleg i tria de recursos que s'han d'acabar o substituir.
+
+# 29/11/2026 — boques naturals al muntatge de sales oxidades
+
+Primera passada: es van connectar les il·lustracions 01, 05 i 06 al muntatge i es van pre-carregar. Aquesta orientació i captura inicial han quedat supersedides per la revisió següent.
+
+### Revisió — només S02-B19, gir segons la fletxa interior
+
+Retirades del muntatge totes les boques naturals excepte B19 (G18) de la segona sala de prova, S5/cova 5. La direcció es calcula amb el socket real i la seva fletxa verda `entry_inside`; així l'obertura de la il·lustració mira cap a dins de la sala i no cap enfora al llarg de la galeria. Manté l'ancoratge, l'amplada i els recursos 01/05/06. Canvi exclusiu del muntatge de proves; no altera graf, geometria, màscares ni partida.
+
+`gallery_entrance_sprite_check.gd` comprova selecció exclusiva de Sala 02+B19, que les altres sortides quedin ocultes, l'orientació contra la fletxa interior en vuit angles, pre-càrrega dels PNG i invariància de món/posició/descoberta. El seed fix del muntatge no connecta B19 a S5; per tant la comprovació és de regla i socket, no una inspecció gràfica de B19 al seed fix. Cal provar visualment amb el món de la captura d'Albert i ajustar l'ancoratge si cal.
+
+### Variants orientades de boca — 29/11/2026
+
+Creat un conjunt de 12 entrades obertes frontals/laterals i 6 dorsos sense entrada visible per a coves oxidades. Les làmines font i els PNG retallats es conserven al repositori. Al visor, la direcció projectada de `entry_inside` decideix si cal ensenyar l'obertura (semiplà inferior, inclosos els laterals) o el dors (semiplà superior); després es gira el sprite perquè l'eix de la boca segueixi exactament la fletxa verda. El sector selecciona una de les dotze orientacions obertes o sis variants d'esquena. L'escala, l'ancoratge i la restricció de prova S02-B19 es mantenen; el graf i la navegació no canvien.
+
+Albert selecciona explícitament per a B19 la variant de dalt a la dreta de la segona làmina de boques obertes (`natural_open_09`). Després de veure-la al joc, demana girar-la almenys 45° a l'esquerra: la seva perspectiva visual no comparteix l'eix base de les altres boques. Afegida una compensació específica de −45° només per a `natural_open_09`; les altres orientacions mantenen el seguiment directe de la fletxa. A continuació, Albert demana que la base recolzi a l'alçada del terra i que la llum surti de dins. L'ancoratge passa al punt mitjà de les arestes que defineixen el contacte amb el paviment, el PNG s'alinea pel marge inferior i s'hi afegeix llum càlida difusa a la llinda i sobre el terra en direcció a la sala. La bateria `gallery_entrance_sprite_check.gd` comprova les 12 orientacions obertes, sis dorsos, assignació fixa de B19, correcció angular i precàrrega; aquesta prova no valida visualment el contacte ni la llum. Falta inspecció gràfica després del canvi; la llavor fixa del muntatge no connecta B19 amb S5. Ús limitat a proves, sense canvis al graf ni a campanya.
+
+### Ajust de l'alçada de B19 — 29/11/2026
+
+Després de revisar la captura d'Albert, el sprite i la llum difusa baixen conjuntament 20% de l'amplada de l'obertura des del punt mitjà calculat del paviment. El desplaçament només afecta la pell gràfica al visor de proves; no canvia el socket, la geometria, les màscares, el moviment ni el graf. Afegida una comprovació al test perquè l'ancoratge nou s'allunyi cap avall del punt original en la proporció esperada. Verificat amb Godot 4.7.2: `gallery_entrance_sprite_check.gd` retorna `GALLERY_MOUTH_DIRECTION_OK` i `GALLERY_MOUTH_TEST_OK`; `git diff --check` correcte amb només avisos de conversió CRLF. Reiniciat el muntatge gràfic de prova amb `--portal-b19-closeup`; B19 és visible i el visor queda obert per revisar l'alçada amb el canvi. La prova funcional no substitueix una valoració artística final.
+
+### Segona boca de prova — B25
+
+Correcció després de la revisió d'Albert: B25 va al costat de Sala 02. El primer muntatge l'havia assignat i enfocat a Sala 01, i una paret posterior tapava el sprite. Ara el corredor parcial 24 selecciona l'extrem de Sala 02 per al muntatge, la descoberta i la boca visible; `natural_open_08` queda assignada a Sala 02, al costat de B19 (`natural_open_09`). El sprite natural de les boques del visor es dibuixa després de les parets, perquè el marc no quedi ocult segons la direcció projectada. `--portal-b25-closeup` enfoca l'extrem correcte de Sala 02 amb zoom 4, mostrant la llinda i el paviment del voltant.
+
+La prova automatitzada fixa ara la llavor 134050 del muntatge gràfic i comprova que B25 aparegui al renderer de Sala 02, que no aparegui a Sala 01, que conservi `natural_open_08` i que el món/transitabilitat no canviïn. Verificat amb Godot 4.7.2: `gallery_entrance_sprite_check.gd` retorna `GALLERY_MOUTH_DIRECTION_OK` i `GALLERY_MOUTH_TEST_OK`; captura OpenGL inspeccionada: B25 és visible a Sala 02 amb la llum interior i el terra enquadrats. Visor de prova deixat obert amb `--portal-b25-closeup`. El canvi continua limitat al mode de proves.
+
+### Correcció d'orientació de B25 — 29/11/2026
+
+Després de la revisió d'Albert, `natural_open_08` gira 90° cap a la dreta respecte de l'eix d'entrada (dues correccions de 45°); el socket i l'ancoratge al terra no es mouen. La llum interior gira amb la il·lustració perquè continuï sortint per l'obertura. Test ampliat per verificar la correcció total +90° de B25 i −45° de B19 en vuit orientacions. Godot 4.7.2: `gallery_entrance_sprite_check.gd` torna a passar i la captura OpenGL inspeccionada mostra B25 al costat de Sala 02 amb el nou angle; test visual deixat obert.
+
+### B25 més endinsada al mur — 29/11/2026
+
+A petició d'Albert, el marc de B25 es desplaça un 16% de la seva amplada aparent cap al mur, en direcció oposada a l'interior de la sala. El punt de contacte continua calculant-se des de les arestes transitables i conserva la mateixa alçada; la llum es mou amb el marc. El test comprova aquest desplaçament horitzontal en relació amb l'ancoratge de terra. Godot 4.7.2: `gallery_entrance_sprite_check.gd` passa amb la boca a Sala 02; pendent revisió artística de la distància d'inserció.
+
+### F5 · Comparació d'eixos de les boques pixel art
+
+F5 mostra o amaga l'eix rosa del sprite i l'eix verd discontinu cap a dins de la sala, tots dos des del pivot amb què s'ha dibuixat la imatge. L'etiqueta indica el PNG, l'angle respecte de l'horitzontal de pantalla i la diferència signada respecte de l'eix de la sala. F3 continua mostrant el socket en la seva posició real. La fletxa rosa representa l'eix local aplicat al PNG, amb el mateix gir que la llum. La perspectiva pintada al PNG es compara a ull.
+
+Verificat amb Godot 4.7.2 en mode headless: `gallery_entrance_sprite_check.gd` passa. Pendent comprovar visualment la llegibilitat de les fletxes a B25 i B19.
+
+Correcció després de la captura d'Albert: la fletxa rosa de B25 i B19 es calcula amb dos punts marcats manualment a cada PNG, el terra interior i el llindar. Tots dos passen pel mateix desplaçament, gir i escala que el dibuix. La referència verda surt del llindar. L'angle és una estimació de la perspectiva pintada. El muntatge conserva el gir i la col·locació per poder valorar-ne la diferència real. Verificada la prova existent de boques en mode headless. La superposició queda pendent de revisió visual al visor.
+
+F5 també mostra H en blau clar, entre els costats del llindar, i V en groc, del llindar a la corona de l'arc. Els graus indiquen la desviació respecte de l'horitzontal i la vertical de pantalla. Els punts s'han estimat sobre els PNG de B25 i B19. La prova existent de boques passa en mode headless amb Godot 4.7.2. Pendent valorar la llegibilitat amb F5 al visor.
+
+Correcció de B25 després de la captura amb F5. El sprite es reflecteix horitzontalment i el gir alinea l'eix pintat amb la direcció de la galeria cap a la sala. El llindar conserva la posició anterior i la llum en segueix la direcció. La prova de Godot 4.7.2 en mode headless verifica l'alineació en vuit angles i conserva les comprovacions de navegació. Pendent valorar el contacte amb la roca al visor.
+
+### Editor per marcar la direcció dels sprites de boca
+
+El botó «Editor de boques» del visor obre els 18 PNG d'oxidades en l'orientació original. Es poden arrossegar els dos extrems de la fletxa i desar l'angle i els punts en píxels per fitxer a `user://mouth_sprite_directions.json`. B25 i B19 estan identificades al selector. El fitxer conté els marcatges d'Albert per aplicar-los després al visor i a la col·locació.
+
+Godot 4.7.2 en mode headless ha carregat els 18 PNG, ha rebut un arrossegament per la interfície i ha comprovat el desament i la recuperació dels punts amb dades temporals. Queda pendent el marcatge manual d'Albert.
+
+Importats els 18 marcatges d'Albert a `scripts/mouth_sprite_directions.gd`. El visor gira els PNG a partir del vector marcat i F5 projecta els dos punts originals. La B25 torna a emprar el PNG sense reflexió i es conserva la posició del llindar. H i V continuen mesurant els punts de l'arc i del llindar. Godot 4.7.2 headless confirma l'alineació dels 18 eixos en vuit direccions i la invariància del món. Pendent revisar visualment l'encaix de B19 i B25.
+
+Després de revisar la captura de B25, el llindar del PNG i la llum es col·loquen al centre del tall de la cara interior del mur, a nivell de terra. El gir segueix el marcatge d'Albert. La prova headless de boques confirma la coincidència del llindar de F5 amb el tall de la sala 02. Pendent valorar visualment la unió de la textura amb la roca.
+
+Al visor de proves, els sprites de boca es dibuixen després del fons de la sala i abans de les llums i del conjunt d'objectes ordenats en profunditat. Això permet que llums, decoració i unitats se superposin als sprites de boca. La prova headless de boques passa. Pendent la comprovació visual de les superposicions a la sala 02.
+
+La B25 recula fins al 85% del gruix del tall, mesurat des de la cara interior del mur cap a l'exterior al llarg de la galeria. El llindar i la llum comparteixen el nou punt a nivell del paviment. La prova headless confirma que el llindar del sprite cau al punt enfonsat. Pendent valorar visualment la unió amb la roca.
+
+Revisió de l'encaix de B25: el sprite s'escapça al contorn de la cavitat, amb un marge d'alfa gradual. La paret procedural fa de marc i els blocs exteriors pintats al PNG deixen de cobrir-la. La prova headless continua passant i la captura OpenGL de la sala 02 mostra el marc integrat i la làmpada davant. Encara es veuen dos petits retalls foscos al paviment proper a la boca.
+
+B25 avançada cap a la sala del 85% al 45% del gruix del mur. Conserva el retall difuminat i la làmpada passa per davant. Verificat amb la prova headless i una nova captura OpenGL. Queda pendent la valoració del nou encaix al visor.
+
+Ampliat el retall de la B25 a la part baixa perquè sobresurtin algunes pedres als costats del llindar. La vora es conserva difuminada. Captura OpenGL de la sala 02 revisada amb la làmpada davant. Pendent valorar la quantitat visible al visor.
+
+Segona ampliació del retall de B25, amb més blocs visibles als dos costats i al peu del marc. La captura OpenGL de la sala 02 confirma que hi ha més roca visible i que la corona encara es fon amb la paret. Pendent valorar l'acabat al visor.
+
+Gir visual de 8° cap a l'esquerra al voltant del llindar de B25 per abaixar els blocs del costat esquerre cap al paviment. L'ancoratge i la direcció de la llum es mantenen. Captura OpenGL revisada. F5 reflecteix el gir visual com a diferència angular respecte de la galeria.
+
+El visor omet la grava decorativa de sala que se superposa al peu o al llindar dels sprites de boca. El filtre utilitza el rectangle dibuixat de la pedreta i la transformació del sprite de la boca. La captura OpenGL de B19 confirma que les pedretes sobre els blocs del marc desapareixen. Els altres objectes segueixen el seu ordre de dibuix.
+
+B25 avançada cap a la sala un 30% de la fondària anterior, del 45% al 31,5% del gruix del mur. La prova headless de boques passa i confirma la posició del llindar. Pendent revisió visual al visor.
+
+Generalització al visor de coves oxidades: les 16 boques visibles de les cinc sales tenen sprite, inclosos els dos extrems de les cinc galeries completes i els sis extrems parcials. Cada boca tria l'eix marcat més proper en la família oberta o de dors, amb reflexió horitzontal si redueix el gir. Per defecte el llindar s'ancora al tall de roca, s'aplica una vora difuminada i es retira la grava superposada. B19 i B25 de Sala 02 conserven els ajustos manuals. Les malles del difuminat es reutilitzen per mida.
+
+La prova headless verifica el recompte de boques, els 18 eixos, l'ancoratge de B25 i la invariància del món. Captura OpenGL general de les cinc sales revisada. El llindar de les variants sense punts propis s'estima dins el PNG i queda pendent revisar de prop els encaixos individuals.
+
+Les boques d'esquena del visor es dibuixen amb el PNG complet. El mur i la coberta de la seva galeria s'atenuen localment davant del dors perquè sigui visible. Els objectes es continuen dibuixant davant del sprite. La prova headless de boques passa. A la captura OpenGL de la sala 02 es veuen els dorsos de B03 i B07.
+
+L'exclusió de grava decorativa cobreix el rectangle sencer del sprite de boca, també la part alta dels dorsos. Comprovat en una captura OpenGL de la B07: les pedretes superposades al dors desapareixen i els altres elements de sala continuen visibles.
+
+El visor amplia el contorn transitable de les sales petites i mitjanes, fins a un 16% i un 8% de creixement radial respectivament. El marge entre sales i la proximitat a les boques limiten l'expansió. Es recalculen les màscares i es recuperen els contorns previs si la connexió falla. Amb la llavor 134050, els contorns de les sales 04 i 05 guanyen aproximadament un 11% i un 25% d'àrea respecte del món generat. Captura OpenGL revisada i prova headless de boques i connectivitat superada. Pendent valorar l'espai a la vista de prop.
+
+El generador de campanya v225 aplica un 16% més de radi base a les sales petites i un 8% a les mitjanes. Els contorns ampliats entren al càlcul d'emplaçament, galeries i màscares. S'aplica als estrats que es generen; els desats contenen els contorns propis. El visor conserva la distribució fixa i aplica els percentatges una sola vegada. Validats 92 mons en els vuit perfils, sense errors de connectivitat ni ús de la distribució de reserva. Superades la prova de campanya i la prova de les 16 boques del visor en mode headless. L'avís de col·locació de relíquia de la llavor 134050 també apareix amb les mides anteriors.
+
+### Boques pixel art a la partida normal — 29/11/2026
+
+Les boques obertes i els dorsos pixel art calibrats ja es dibuixen a les sales isomètriques de la campanya al bioma oxidat. Cada sprite es tria segons la direcció de la seva galeria, es gira amb els punts marcats a mà i segueix el llindar real del mur; els dorsos també es mostren. Les boques comparteixen la cua de profunditat amb els objectes: les roques, fauna i altres elements més propers passen davant d'una entrada del fons, mentre que una boca frontal tapa la boca posterior quan se superposen. Les boques posteriors solapades s'endinsen lleument per reduir vores velles visibles. Els retalls de coberta i les zones sense grava es registren abans de dibuixar les galeries i els objectes. La passada de roca frontal conserva la silueta del mur. Els altres biomes conserven la boca geomètrica fins que tinguin il·lustracions pròpies. Això no canvia el graf, els sockets, les col·lisions ni la navegació.
+
+Verificat amb Godot 4.7.2: importació/headless correcte; `gallery_entrance_sprite_check.gd` passa (18 eixos, llum/llindar i invariància de món); `main_campaign_oxide_check.gd` passa en mode de joc viu i valida l'escena principal, el generador i les galeries. La comprovació de campanya va detectar canvis simultanis als fitxers de partida, coherents amb un joc obert; es va repetir amb `--live-game-running` i no es van alterar els desats. Pendent revisió visual interactiva al perfil nou d'Albert.
+
+### Occlusió de galeries a la campanya — 29/11/2026
+
+Les cobertes de galeria del bioma oxidat incorporen ara la geometria de profunditat de totes les sales descobertes i visibles, no només les dues sales connectades als extrems del túnel. Això permet que les parets intermèdies tapin els trams de galeria que passen per darrere seu en la projecció isomètrica. Les parets desconegudes i fora de pantalla no es generen per a aquesta comprovació; el graf, les boques i el recorregut no canvien. La prova `main_campaign_oxide_check.gd` ara comprova que la coberta inclogui les sales visibles. `git diff --check` passa; no s'ha pogut executar el guió de prova en aquesta sessió: la instància de Godot existent retorna només el banner d'arrencada i no arriba a executar el test. Pendent validació visual amb la mateixa vista ampla de l'usuari.
+
+### Llum i posició de boques — 29/11/2026
+
+La llum interior del sprite i la lluentor del terra/galeria ara consulten l'accessibilitat real de la boca des de la sala; una sortida amb cadenat no emet llum ni obre el tall de llum de la coberta. Es conserva la distància prèvia de totes les boques pixel respecte a la paret, inclòs l'ajust calibrat de B25. La prova de boques manté la verificació de l'ancoratge de B25. `git diff --check` passa; la prova headless continua pendent perquè la instància local de Godot no ha executat el script.
+
+### Superposició fauna i càrrega de galeries — 29/11/2026
+
+Les boques es dibuixaven al final per evitar que la fauna tapés l'obertura, però això posava també les entrades del fons per davant dels objectes. La cua de profunditat actual resol aquesta superposició per posició. Les cobertes de galeria incorporen només parets de sales descobertes que se superposen a la seva caixa projectada, en comptes d'afegir totes les sales visibles a cada viewport 3D. Això limita el treball i els meshes de profunditat quan es revela una galeria nova. El registre existent de moviment marca l'ordre de clic en 2,7 ms, però el recorregut complet tenia p95 de 53 ms i màxim de 97 ms; queda pendent una nova mesura visual de l'entrada a galeria perquè Godot no ha executat els scripts de prova en aquesta sessió.
+
+### Occlusió entre boques i decoració — 29/11/2026
+
+Les entrades pixel es preparen abans de pintar cobertes i grava per registrar els retalls de paret i l'exclusió de pedretes. Després, cada boca s'ordena per profunditat amb la resta d'objectes. Una boca del davant tapa la del darrere; els objectes del davant també tapen les boques posteriors. En solapaments entre boques només es desplaça cap endins la posterior; les altres mantenen la distància calibrada prèvia, sense l'avanç general del 30%. La captura d'Albert va trobar que `push_back` no s'havia passat a la funció de dibuix del sprite; ara es propaga per les dues funcions. `git diff --check` passa. La prova de boques en Godot headless ha passat; falta revisió visual interactiva.
+
+Correcció visual a partir de la captura posterior: el retrocés de boques solapades passa del 8% al 18% de l'ample i la detecció considera millor l'alçada real dels sprites. Les parets antigues es retallen sota tots els sprites pixel perquè no els tallin per davant. B25 passa de `natural_open_08` (silueta massa esbiaixada) a `natural_open_10`, mantenint el llindar dins la paret. Actualitzat el test de B25; `gallery_entrance_sprite_check.gd` passa en Godot 4.7.2, també verifica invariància del món i navegació. Pendent inspecció visual interactiva per confirmar que la boca dreta és la variant desitjada.
+
+La captura següent va revelar que la coberta de galeria de campanya es renderitza com una capa pròpia damunt del dibuix de la sala i encara no rebia els retalls pixel. Ara cada coberta rep les màscares de les boques del seu corredor, igual que la prova, perquè no tapi la boca en entrar o arribar a una sala. Verificat `gallery_entrance_sprite_check.gd` i `main_campaign_oxide_check.gd` amb `--live-game-running`; les comprovacions de boques, sostres coneguts i camins desconeguts passen. L'advertiment preexistent de col·locació de relíquia de l'estrat 1 continua apareixent a la prova de campanya. Pendent inspecció visual interactiva en el mateix punt d'arribada de la captura.
+
+### Progressió d’equip i magatzem de perfil — 29/11/2026
+
+Els 20 nivells d’equip es reparteixen entre les vuit zones. Els límits són 3, 5, 8, 10, 13, 15, 18 i 20 en arribar als estrats −1, −4, −7, −10, −13, −16, −19 i −20. La superfície ja permet preparar equip fins al nivell 3. El límit segueix la profunditat rècord del perfil i s’aplica tant a la recerca com a la fabricació, inclosos l’escut i el projector. Els nivells ja fabricats en desats antics es respecten. Una expedició nova comença amb equip de nivell 1 i conserva l’accés als nivells desbloquejats.
+
+El magatzem de la base de superfície permet dipositar o retirar ferro, quars, magnetita i punts de recerca per quantitat. Cada moviment desa el saldo de la motxilla i del magatzem conjuntament. Els recursos dipositats es conserven entre expedicions i els perfils anteriors comencen amb el magatzem buit.
+
+Godot 4.7.2 en mode headless ha verificat els vuit límits, el bloqueig de compres, el desament i la recàrrega dels saldos, una expedició nova amb la mateixa profunditat rècord i la retirada dels quatre recursos. Prova amb dades d’usuari temporals. Pendent revisió visual interactiva de la finestra del magatzem.
+
+La motxilla és un equip millorable al taller amb recerca i fabricació pròpies. Surt al nivell 1 amb 40 espais i guanya 12 espais per millora. Cada unitat de mineral i cada punt de recerca comparteixen la mateixa capacitat. L’inventari i el magatzem mostren l’ocupació. Si l’extracció sencera no hi cap, la veta queda disponible. Els punts nous que no hi caben queden pendents i s’abonen al magatzem quan l’expedició torna a la superfície. El magatzem només s’obre des de la base exterior. En carregar desats antics amb més càrrega de la permesa es manté la càrrega existent fins que el jugador la faci servir o la descarregui.
+
+Godot 4.7.2 en mode headless ha verificat el límit de retirada amb la motxilla plena, el lliurament de punts pendents, la fabricació de la motxilla de nivell 2, el seu desament i la tornada a nivell 1 en iniciar una expedició nova. Pendent validar visualment el diàleg i ajustar capacitats segons el ritme de partida.
+
+La motxilla té un sprite pixel art propi a `assets/ui/equip_motxilla.png`. S’ha creat amb l’atles d’equip existent com a referència visual i apareix a l’inventari, el taller i la pestanya de recerca. Importació de Godot 4.7.2 completada. Pendent veure la llegibilitat de la icona dins del joc a diferents resolucions.
+
+La franja de Recursos de la pantalla de joc mostra la motxilla i els espais ocupats. Clicar la fitxa obre el detall de ferro, quars, magnetita i punts de recerca amb saldos actualitzats. El magatzem de perfil continua accessible des de la superfície. Comprovat en Godot 4.7.2 en mode headless amb el senyal del botó i una actualització de la càrrega amb la finestra oberta. Pendent revisió visual de la franja en pantalles petites.
+
+La fitxa de motxilla de la franja de Recursos mostra també el nivell actual i una barra amb el percentatge de càrrega. Godot 4.7.2 ha comprovat el parseig de `main.gd` amb `--check-only`. Pendent revisió visual de la fitxa.
+
+La graella de Recursos inclou motxilla, magatzem i refinadora com a fitxes clicables amb icona, sense una fila d’accions separada. El magatzem roman visible però queda desactivat i atenuat fora de la base exterior; la refinadora conserva l’accés des de la base i el taller del bioma. S’ha corregit una propietat d’icona no compatible de `Button`, detectada al depurador d’Albert. Godot 4.7.2 ha iniciat el projecte en mode headless durant quatre fotogrames sense errors de runtime. Pendent revisió visual de la barra en resolucions diferents.
+
+A la pestanya Investigació, cada equip té els seus botons d’aportació i barres de progrés dins de la fitxa. Només s’hi mostren els recursos requerits per al proper nivell. Les aportacions s’apliquen directament a l’equip de la fitxa. Godot 4.7.2 ha comprovat el parseig de `main.gd`. Pendent revisió visual de les fitxes.
+
+La graella de fitxes d’equip de la pestanya Investigació ara usa quatre columnes. El projecte s’ha iniciat en mode headless a Godot 4.7.2 sense errors; pendent validar densitat i llegibilitat en mode gràfic.
+
+Els cartells del món (sales, boques, accessos i base) i els rètols de progrés d’extracció/escaneig es pinten en un overlay frontal perquè parets i galeries no els tapin. A les boques pixel, els elements decoratius que se superposarien al llindar des del davant s’ometen visualment; els elements al fons continuen sortint darrere la boca. Godot 4.7.2 ha comprovat el parseig de `main.gd` amb `--check-only` i `git diff --check` no ha trobat errors d’espais. Pendent comprovació visual interactiva amb boques laterals i una extracció activa.
+
+### Límit de recerca visible — 29/11/2026
+
+Cada fitxa de la pestanya Investigació mostra al costat del nivell el límit d’equip actual i quin bioma cal assolir per ampliar-lo. A l’inici s’hi llegeix que el màxim és nivell 3 fins a arribar al bioma 2; el text s’actualitza amb els límits de les zones següents i desapareix com a bloqueig en desbloquejar el nivell 20. La graella continua amb quatre columnes. Pendents revisió visual i comprovació de parseig amb Godot.
+
+### Iconografia de recursos — 29/11/2026
+
+S'han actualitzat les icones SVG de refinadora i magatzem amb una silueta pixel art industrial, metall fosc, reforços taronja i indicadors cian, en línia amb l'equip i les bases. Les fitxes de ferro, quars i magnetita ara mostren els sprites d'aflorament que ja s'utilitzen al joc (`ore_ferro_intacte`, `ore_quars_intacte`, `ore_magnetita_intacte`) en comptes de les miniatures de l'atles antic. Godot 4.7.2 ha reimportat les dues SVG i el projecte ha iniciat en mode headless sense errors. `git diff --check` passa; resta revisar-ho visualment a la pantalla de joc.
+
+### Edificis de serveis i millores de base — 29/11/2026
+
+La base exterior té punts d'interacció separats per a Inventari, Relíquies, Catàleg biològic, Equip, Investigació, Refinadora i Magatzem. S'hi han afegit sprites isomètrics transparents de refinadora, laboratori d'investigació, arxiu de relíquies i caixes de magatzem en l'estil de les bases existents; ara es fan servir refinadora, arxiu i magatzem, mentre el laboratori queda disponible a l'atles per a futures ampliacions.
+
+Refinadora i Magatzem tenen nivells persistents de perfil, limitats pel progrés de bioma i investigats des de la seva fitxa a Investigació. Cada nivell de refinadora suma cinc operacions per conversió (nivell 1: cinc); el magatzem comença amb 200 unitats compartides entre ferro, quars, magnetita i recerca, i guanya 150 unitats per nivell. La capacitat plena impedeix dipositar més fins a retirar recursos o millorar l'edifici. Els nivells persisteixen en començar una expedició nova. Els valors d'equilibri són provisionals.
+
+Godot 4.7.2 ha importat l'atles de serveis i ha iniciat el projecte en mode headless durant quatre fotogrames sense errors. `git diff --check` no troba errors d'espais (només avisos de conversió LF/CRLF ja presents). Limitació: no s'ha fet una inspecció visual interactiva ni una prova de compra/desament de les millores; les posicions, clics i llegibilitat de les set instal·lacions resten per revisar en pantalla.
+
+### Fitxes de recursos i bateria de polsos — 29/11/2026
+
+Les fitxes de Refinadora i Magatzem mostren ara els sprites isomètrics dels edificis en el mateix format de targeta que la Motxilla i les fitxes d’Equip; també indiquen el nivell de cada instal·lació i s’actualitzen en millorar-la. La graella d’Investigació permanent passa de quatre a cinc columnes. La targeta d’estat del projector continua a Equip, i l’acció amb els recanvis i la icona de bateria marcada amb el senyal cian de polsos s’ha separat al grup Subministraments. La càrrega i el nombre de recanvis es refresquen amb l’estat del projector. Godot 4.7.2 ha importat el projecte i l’ha iniciat en mode headless durant quatre fotogrames; en el primer inici s’ha detectat i corregit l’accés no protegit a la barra de l’escut, i la segona arrencada no ha mostrat errors. Limitació: no s’ha fet una inspecció visual interactiva; cal comprovar amplades, icones i llegibilitat de les cinc columnes en pantalla.
+
+### Accessos i portals — 29/11/2026
+Afegit edifici interactiu PORTALS a la base exterior amb l’atles de serveis. Els rètols de base i accés deixen de dibuixar-se quan el seu ancoratge surt de la vista, evitant que quedin enganxats sobre l’inventari. La coberta de galeria es difumina als dos collars connectats per reduir la superposició sobre les boques pixel. Arrencada Godot 4.7.2 headless sense errors; pendent revisió visual interactiva de les unions i el nou edifici. El dibuix de portals reutilitza provisionalment el mòdul de laboratori disponible a l’atles.
+
+
+Correcció 29/11: retall explícit de la coberta contra la silueta projectada de la sala actual, amb cache per sala/zoom. Retirada l’exclusió completa d’objectes per solapament amb boques; es conserva la de grava. El cartell d’extracció no es repinta si l’acció ja ha finalitzat o s’ha cancel·lat; tolerància final del temporitzador d’1 ms. Arrencada headless Godot sense errors; pendent validació visual del shader i reproducció interactiva de l’extracció. El retall usa l’envolupant convexa de la sala i pot retirar massa coberta en sales còncaves.
+
+
+29/11 — Vista interior: les cobertes de galeries connectades a la sala on es troba físicament l’explorador s’ometen; es mantenen les boques pixel. Mateixa regla al renderer de prova i campanya. L’overlay de cartells es redibuixa també quan es buida el registre, eliminant el darrer cartell d’extracció que quedava retingut al canvas. Arrencada headless Godot 4.7.2 sense errors. Pendent comprovació visual interactiva de la transició sala/galeria.
+
+
+29/11 — Cobertes des del llindar: es restaura la coberta exterior mentre l’explorador és dins la sala, conservant el retall contra la silueta de la sala. Si no hi ha tram recorregut es cobreix el mateix inici curt que dibuixa el terra, sense revelar la ruta desconeguda. Eliminada la transparència inicial del collar que deixava el terra exposat. Godot headless inicia sense errors; pendent revisió visual de les entrades frontals i posteriors.
+
+
+29/11 — Els recanvis de bateria del projector tornen al peu de la seva targeta d’Equip, amb el mateix format de botó i icones que la bateria del casc. Retirat el grup separat de Subministraments. Manté el bloqueig de recàrrega per sobre del 10% i el recompte actualitzat. Arrencada headless sense errors; pendent inspecció visual.
+
+
+29/11 — Recursos: targetes de minerals compactades a 90 px mínims, amb contingut centrat verticalment i etiquetes centrades. La secció ja no absorbeix espai horitzontal sobrant. Il·lustracions minerals en un espai de 70 × 70; microscopi de recerca ampliat de 30 a 64 px i centrat en el mateix espai. Recerca conserva 112 px per llegibilitat del títol. Godot headless inicia sense errors; pendent revisió visual a la resolució d’Albert.
+
+
+29/11 — Investigació permanent passa a sis columnes, a petició d’Albert. Pendent revisió visual de la llegibilitat.
+
+29/11 — Investigació distribueix les fitxes en set files, calculant les columnes segons el nombre d’equips. Pendent revisió visual.
+
+29/11 — Aclariment d’Albert: Investigació ha de tenir set columnes. Aplicat; substitueix la distribució en set files.
+
+29/11 — Investigació: alçades uniformes per capçalera, llegenda de límit i etiquetes de recursos; punts i minerals tenen les barres alineades, amb espai reservat per dues línies de text. Pendent revisió visual.
+
+29/11 — Motxilla traslladada de Recursos a Equip a la franja inferior; conserva nivell, càrrega i accés al contingut. Ajustat el nombre de columnes dels dos grups. Pendent revisió visual.
+
+29/11 — Investigació ocupa l’alçada de pantalla disponible, inclosa la franja abans reservada a Equip. Fitxes compactades amb set columnes, marges i espais reduïts, icones de 26 px i botons de 22 px per mostrar les quinze fitxes alhora. Godot headless inicia sense errors. Pendent comprovació visual en resolucions petites; el scroll es conserva com a reserva.
+
+
+29/11 — Barres d’aportació: etiquetes amb dues línies explícites (nom i saldo), màxim dues línies i expansió vertical compartida, per mantenir progressos i botons a la mateixa alçada encara que el nom sigui més llarg. Godot headless sense errors; pendent inspecció visual.
+
+
+29/11 — Investigació: Magatzem, Refinadora i Motxilla agrupats a la darrera fila. Una fitxa al costat mostra la llegenda comuna del límit per bioma, retirada de les capçaleres individuals per alliberar espai. Es mantenen els límits numèrics de cada equip. Arrencada headless Godot sense errors; pendent validació visual de la fila inferior.
+
+
+29/11 — Aclariment: restaurat l’ordre original de les investigacions. La franja inferior conté la llegenda comuna de límit i accessos visuals de Refinadora, Magatzem i Motxilla com els de la barra del joc. Nivells i càrrega es refresquen en obrir Investigació; magatzem desactivat fora de superfície. Arrencada headless sense errors; pendent revisió visual.
+
+
+29/11 — Afegits botons de millora directa sota els accessos de Refinadora i Magatzem a Investigació. Mostren el nivell següent, bloqueig de bioma o investigació pendent; indiquen el cost en tooltip i només permeten millorar a superfície amb recursos suficients. Reutilitzen el pagament i desament existents. Godot headless sense errors; pendent revisió visual.
+
+
+29/11 — Bloc del límit per bioma traslladat a sobre de les primeres targetes d’Investigació; els accessos de serveis continuen a sota. Pendent revisió visual.
+
+29/11 — Refinadora i Magatzem tenen targetes completes dins la graella d’Investigació amb icona d’edifici, nivell, aportacions de recerca/minerals i botó de millora de l’edifici a la mateixa targeta. El botó respecta superfície, investigació, cost i límit de bioma. Godot headless sense errors; pendent inspecció visual.
+
+
+29/11 — Llegenda de límit per bioma condensada en una línia, sense títol separat ni paràgraf explicatiu. La resta de targetes es conserva.
+
+30/11 — Investigació separada per etiquetes de tipologia: Equip d’exploració, Defensa, Subministraments i transport, i Edificis. Cada grup conserva graella de set columnes i la llegenda compacta de límit queda sobre el conjunt. Godot headless inicia sense errors. Pendent inspecció visual; els grups augmenten el nombre de files i poden requerir scroll.
+
+
+30/11 — Retirats els dos botons duplicats sota els accessos de serveis. Les millores continuen a les targetes completes d’Edificis.
+
+30/11 — Graelles de tipologia d’Investigació amb set cel·les uniformes, espais reservats en grups incomplets i una mateixa alçada de targeta compartida. Amplades recalculades en redimensionar el contingut. Compra de Bateria de polsos moguda de Reparacions a Subministraments dins Polsos. Godot headless inicia sense errors; pendent revisió visual de les mides.
+
+
+30/11 — Correcció d’ordre de composició: tots els painters de paret de sala tenen z_index 1 i les cobertes de galeria z_index 0. L’ordre de crides i move_child ja no pot posar una coberta per davant d’una paret de sala. Es mantenen els retalls de boques i les màscares d’objectes. Godot headless ha arrencat sense errors; pendent comprovació visual del cas de sala 14 i dels objectes davant les parets.
+
+
+30/11 — Avaries més greus: impacte inicial de 35–55 punts; vestit perforat suma 1,5 O₂/s i 0,35 punts/s de desgast abans de resistències; dipòsit avariat suma 1 O₂/s; casc avariat multiplica bateria per 2,5. Casc/dipòsit/eines deterioren contínuament mentre avariats, fins al doble a profunditat 20. Reutilitzats els mateixos càlculs de consum/desgast per simulació i estimació d’alertes. Freqüència d’incidents conservada; valors provisionals per equilibrar. Godot headless arrenca sense errors; pendent sessió jugable per valorar temps de reacció i mortalitat.
+
+
+30/11 — Corregit creixement d’alçada de les targetes: el càlcul acumulava mínims de layouts anteriors; ara alçada base compartida de 240 i ajust d’amplada només amb contenidor vàlid. Equip i millores incorpora pestanyes Edificis (Refinadora/Magatzem amb botons i nivells actualitzats) i Motxilla (capacitat i millora existents, traslladada de Subministraments). Godot headless sense errors; pendent inspecció visual.
+
+
+30/11 — HUD: Equip ordenat Vida, Escut, Casc, Vestit, Motxilla, Oxigen, Mineria, Escàner. Material de camp agrupa Balisa, Escala, Caixa d’eines i Farmaciola. Projector i Botes conservats en Defensa i mobilitat. Godot headless arrenca sense errors; pendent comprovació visual d’amplades.
+
+
+30/11 — Ajust HUD: Projector i Botes passen a Equip; Mineria i Escàner passen a Material de camp. Eliminat el grup Defensa i mobilitat.
+
+30/11 — Motxilla amb integritat persistent de partida i reinici al 100% en nova expedició. Desgast caminant de 0,035 punts/s, augmentat per càrrega i reduït pel nivell. A 0% impedeix noves recollides sense destruir recursos existents. Fitxa HUD amb barra vertical d’integritat i horitzontal de càrrega; reparació per 2 ferro al taller des de Motxilla. Valors provisionals. Godot headless sense errors; pendent inspecció visual i prova de cicle de desgast/reparació.
+
+
+30/11 — Investigació comparteix agrupació i ordre del HUD: Equip (Escut, Casc, Vestit, Motxilla, Oxigen, Polsos, Botes), Material de camp (Mineria, Escàner, Balisa, Escala, Caixa d’eines, Farmaciola) i Edificis (Refinadora, Magatzem). Vida no té investigació pròpia.
+
+30/11 — Equip i millores segueix ordre HUD: Escut, Casc, Vestit, Motxilla, Oxigen, Polsos, Botes, Mineria, Escàner, Subministraments i Edificis. Índexs de pestanyes de modificadors recalculats. Motxilla usa estructura de quatre columnes de taller amb icona, contingut, reparació i millora; columna de modificadors buida perquè no hi ha modificadors definits. Godot headless sense errors; pendent revisió visual.
+
+
+30/11 — Afegits dibuixos isomètrics de Refinadora i Magatzem a les seves fitxes de la pestanya Edificis d’Equip i millores.
+
+30/11 — Botons Obre als panells de Refinadora, Magatzem i Motxilla d’Equip i millores. Refinadora requereix taller; Magatzem superfície; Motxilla sempre accessible.
+
+30/11 — Aclariment: botons Obre traslladats d’Equip i millores a les targetes d’Investigació de Refinadora, Magatzem i Motxilla, respectant disponibilitat de taller/superfície.
+
+30/11 — Botons Obre de les fitxes d’Investigació situats a la capçalera, a la dreta, al costat del títol.
+
+30/11 — Retirades targetes duplicades de serveis al peu d’Investigació; accés des de botons Obre a les targetes principals. Finestra d’Investigació limitada a l’espai per sobre del HUD de gameplay.
+
+30/11 — Alçada mínima de targetes d’Investigació reduïda de 240 a 172 per eliminar l’espai buit sota els botons. El contingut conserva el mínim natural si necessita més alçada.
+
+30/11 — Eliminats botons de millora física de Refinadora i Magatzem de les targetes d’Investigació. Es conserven aportacions i Obre; la millora física es fa a Equip i millores.
+
+30/11 — Fitxes d’Edificis mostren Nivell actual → Nivell següent i capacitat/operacions abans i després, amb cost al botó, seguint el patró de subministraments. Investigació i nivell construït continuen separats.
+
+30/11 — Reconstruïda fitxa HUD de Motxilla amb la mateixa estructura que Oxigen: amplada 126, icona 48, nivell i integritat, càrrega horitzontal segmentada amb percentatge, integritat lateral segmentada i peu reservat. Clic obre contingut; ocupació absoluta en tooltip. Godot headless sense errors; pendent inspecció visual.
+
+
+30/11 — Refinadora millorable també al taller del bioma, coherent amb el seu ús; Magatzem segueix només a superfície. Botons d’Edificis mostren motiu concret de bloqueig (ubicació, bioma, investigació o mineral). Actualitzats validació d’acció i botó del diàleg de refinat.
+
+30/11 — Correcció d’Albert: Refinadora i Magatzem només existeixen a la base exterior; revertida l’autorització de millores de refinadora al bioma i restringits també ús/conversió. El bloqueig reportat a superfície continua sense causa reproduïda: els botons ara indiquen el requisit concret incomplert. No afirmar resolució del cas amb només arrencada headless (sense errors).\n
+
+30/11 — Investigació del retorn de recursos del Magatzem a Motxilla: afegida verificació del fitxer principal després de cada desament (saldo magatzem, tres minerals portats i delta de recerca), recordatori del perfil actiu i invalidació de Desfer del taller després de transferir per evitar restaurar minerals previs al dipòsit. Confirmació explícita de moviment desat. Parseig Godot verificat; causa original encara no reproduïda amb sortida/reentrada real, no donar la incidència per resolta.
+
+
+30/11 — Magatzem amb Diposita tot i Recupera tot. Mou ferro, quars, magnetita i recerca fins al límit disponible, en aquest ordre. Una sola transacció/desament verificat i restauració en memòria si falla; invalida Desfer del taller.
+
+30/11 — Incidència de persistència: detectades i aturades dues instàncies headless antigues (PID 3112 i 23624, iniciades 29/11 22:29 amb --check-only sense --script), simultànies al joc interactiu. Podien executar la partida i sobreescriure el mateix perfil amb estat antic. Afegida protecció perquè _save_active_profile rebutgi --check-only. Joc interactiu i editor conservats. La interferència és una causa probable, pendent repetir dipòsit i recàrrega en una sola instància; no s’han alterat saldos manualment.
+
+
+30/11 — Corregida regressió de superposició: UI principal a z=200, per davant de parets de sala z=1. Cartells i indicadors del món usen z absolut 100/25 perquè quedin davant la roca però darrere dels panells del HUD. Pendent comprovació visual del registre lateral.
+
+30/11 — Casc automàtic considera galeries il·luminades: apaga la llum i atura consum en galeries completades o amb tots els fanals instal·lats, sense buits entre fanals; els trams parcialment equipats mantenen comprovació local.
+
+30/11 — Clic a l’obertura pintada d’una boca d’una galeria ja recorreguda ordena arribar a la sala de l’altre extrem. Hit local lligat al transform del sprite, només a la sala actual, respectant bloqueigs i ruta existent.
+
+30/11 — Etiqueta de la barra horitzontal de Motxilla al HUD canviada de Càrrega a Espai ocupat.
+
+30/11 — Caixa d’eines només parpelleja amb alguna integritat d’equip estrictament inferior al 20%, tant al ressalt d’acció com a l’alerta de targeta; continua requerint usos disponibles.
+
+30/11 — Rendiment moviment: prova tests/gameplay_render_performance.gd amb escena real i _isolated_campaign_preview (sense desament). Cache de consulta de galeria il·luminada per fotograma/posició i eliminació de consulta duplicada en casc; recompte de càrrega per desgast de Motxilla a 4 Hz en lloc de cada frame. Abans: galeria p95 36,1 ms màxim 159; després p95 34,2 ms màxim 170,7. Coberta en moviment: mitjana 17,6 → 16,9 ms. La millora és limitada i els pics persisteixen; pendent perfilar reconstrucció de cobertes/entrada a sala. Logs tmp/perf-current-review.log i tmp/perf-current-after.log. No considerar resolta la fluïdesa.
+
+
+30/11 — Segona revisió de rendiment: shaders de profunditat/color de cobertes compartits entre galeries en lloc de crear un Shader nou per vista; detalls d’inventari i graella d’Investigació només es refresquen amb finestra visible (refresc explícit en obrir). Prova a tmp/perf-hidden-ui-repeat.log completa moviment real, instal·lació i arribada sense escriure perfils: procés mitjà reportat 12,2 ms davant 15,3 ms anterior, galeria p95 34,7 ms i pic 163,6 ms (anterior 34,2/170,7). Millora de CPU però pics encara pendents. Primer intent tmp/perf-hidden-ui.log va fallar arribada amb errors de mesh posteriors; procés de prova aturat i repetició correcta. No donar per resolts els cops.
+
+
+30/11 — Tercera revisió rendiment: descoberta omet cel·les ja revelades i sales explorades retornen ratio 1 directament; progrés global visual a 4 Hz i de sala a 10 Hz durant moviment. Índex d’oclusió compartit al mesh de paret i eliminat dels sostres de galeria (mantenint màscares específiques de player/boques). Mesures separades de gallery-cover-build i room-wall-composite. Prova final tmp/perf-roof-repeat.log amb incidències aleatòries ajornades només al harness temporal, sense guardar: recorregut complet, p95 32,5 ms màxim 147,2 ms; respecte inici 36,1/159 i revisió anterior 34,7/163,6. Persisteix pic de construcció de coberta de 52,3 ms. Dos intents van fallar ordre o arribada; processos de prova aturats. Pendent comprovació visual d’oclusió i reducció del pic restant.
+
+
+30/11 — Quarta revisió rendiment: cobertes deixen d’invalidar geometria per canvis de llum i sales veïnes de càmera; signatura lligada a geometria d’extrems. Reutilització de mesh de paret existent. Hull projectat de cada mesh de sala cachejat i amb punts duplicats eliminats; en canviar sala/zoom només es transformen els punts de la silueta, evitant projectar tots els triangles. Prova final tmp/perf-cached-hull.log (escena real aïllada, incidències ajornades al harness) completa: sala p95 29,4 ms; galeria 223 frames amb instal·lació i arribada, p95 31,8 ms, màxim 58,3 ms davant 150,3 ms a tmp/perf-stable-roofs.log. Primera preparació de render encara registra 652,5 ms de coberta i 185,4 ms de paret abans del tram mesurat: pendent precàrrega/mesura en fred i inspecció visual de siluetes. No afirmar eliminació de tots els cops.
+
+
+30/11 — Cinquena revisió rendiment: profunditat de sales per retallar cobertes construïda amb proxy invisible de vores/alçades, sense instanciar una sala detallada addicional ni viewport temporal. Dibuix visible de roca conservat. Primera preparació de coberta mesurada baixa de 652,5 a 105,0 ms; paret encara ~200 ms en fred. Travessa real completa tmp/perf-depth-proxy.log: p95 30,8 ms màxim 43,2 ms. Repetició amb captura tmp/perf-depth-proxy-visual.log: p95 32,5 ms màxim 46,5 ms, instal·lació i arribada correctes. Captura inspeccionada tmp/perf-depth-proxy-visual.png: en aquest cas coberta darrere parets i UI davant roca. Resta optimitzar paret inicial i ampliar revisió visual a altres orientacions; no és garantia de 60 FPS a tota la campanya.
+
+
+30/11 — Sisena revisió rendiment: mesures identifiquen create de paret com a cost principal (197,2 ms, no índex d’oclusió). Suavitzat de juntes conserva posicions/triangles/focus però reutilitza normal calculada per cada normal original del grup i omet vèrtexs sense duplicats. Prova tmp/perf-wall-weld-cache.log completa amb instal·lació i arribada: create màxim 158,8 ms, coberta 94,9 ms, sala 25,4 ms, galeria p95 26,8 ms i màxim 40,2 ms. Respecte prova de desglossament ~197 →159 ms en paret inicial. No s’ha fet nova captura d’aquesta optimització; pendent comparació visual de les juntes i altres llavors.
+
+
+30/11 — Comparació anterior/optimitzat de juntes: prova sintètica va detectar diferència de normal als vèrtexs sense duplicats; eliminada aquesta drecera i conservada només reutilització de normals equivalents. Comparació de paret real de 85.572 vèrtexs: posicions, normals i UV exactament iguals. Renders abans/després a tmp/wall-before.png i tmp/wall-after.png comparats per tots quatre canals: diferència màxima RGBA 0/0/0/0. Imatge posterior inspeccionada. Proves aïllades sense desar perfil. Temps anteriors de 159 ms no revalidats després de retirar la drecera de vèrtex únic.
+
+30/11 — Ampliat el cicle d'objectes de Coves oxidades: roques poden triar tant environment_hd com rocks/oxidized; barrancs alternen les variants de environment_final, environment_hd i ravines/oxidized. Assignació determinista en cicle per llavor/família, evita repetir imatge a la mateixa sala mentre hi ha alternatives i no recorre a sprites d'una altra categoria. Prova headless tests/room_prop_art_check.gd correcta en 50 llavors; verifica que amb prou instàncies totes les variants de roques, cristalls, esvorancs, espigues i singularitats són assignables, i que el pool de barrancs existeix. scripts/main.gd --check-only correcta. Limitació: no força que apareguin tots els tipus o variants en cada llavor; els barrancs són ocasionals per disseny, i calen prou instàncies d'una família per veure'n tot el lot en una llavor concreta. Validació visual interactiva pendent.
+
+
+30/11 — Preparació anticipada de la paret de destí durant la parada d'instal·lació de fanals (després de 0,1 s). Reutilitza el viewport de paret de campanya, sense compositar ni modificar descoberta; només si move_target correspon a un extrem de la galeria actual. Comprovació de sintaxi headless correcta. Pendent mesura interactiva: el cost síncron es desplaça a la parada, no queda eliminat, i altres costos d'entrada poden persistir.
+
+30/11 — Precàrrega de dades i viewports de parets de totes les sales durant baixada/canvi d'estrat amb progrés visible. Reutilitza memòria cau existent, no canvia descoberta; exclosa de previews aïllades. Sintaxi Godot correcta. Augmenta temps de càrrega i memòria; no prepara encara totes les cobertes de galeria ni acredita eliminació de totes les pauses. Pendent mesura interactiva.
+
+30/11 — Pantalla de precàrrega amb títol PREPARANT ESTRAT N, barra real de 0 a 100% segons sales preparades i comptador sala X/Y. Amaga indicadors de generació de galeries durant aquesta fase. Sintaxi Godot correcta; sense nova prova visual.
+
+30/11 — Correcció de precàrrega incompleta: es preparava només wall_pass 1, però el render demana 0 i 1. Ara es creen ambdues passades, índex d'oclusió i render de cada sala durant pantalla de preparació. Sintaxi correcta. Causa concreta de construcció residual corregida; pendent mesurar entrada interactiva i costos de cobertes.
+
+30/11 — Barra de preparació: el procés síncron podia començar abans que els Controls disposessin el panell. Precàrrega ara espera un frame de layout/render abans de construir i cedeix un frame entre sales; ambdues baixades esperen la preparació. Sintaxi correcta, pendent prova interactiva.
+
+30/11 — Regressió visual reportada després de precàrrega massiva: retirat manteniment de dos viewports 1536² per cada sala durant baixada. Es conserva preparació de geometria amb barra; viewports tornen al camí original sota demanda. Excés de render targets és hipòtesi, no diagnòstic verificat. Sintaxi correcta; pendent reproducció visual i estratègia limitada de precàrrega GPU. No considerar resolts els pics d'entrada.
+
+30/11 — Retirada la creació anticipada de viewport durant instal·lació de fanals, a petició d'Albert. Geometria preparada en baixar; render sota demanda després de regressió de precàrrega massiva. Canvi limitat a eliminar aquest bloc, sense nova prova visual.
+
+30/11 — Precàrrega seqüencial de les dues passades de paret: espera frame_post_draw per cada viewport i captura ImageTexture independent. Render 2D usa imatge congelada, amb càmera/mida originals; allibera nodes d'autoria excepte càmera. Sintaxi correcta. No complet: cobertes de galeria i comprovació visual encara pendents; consum GPU per estrat a mesurar.
+
+30/11 — Cobertes de galeria preparades durant càrrega sense sotmetre-les a visibilitat/descoberta: generació completa per corredor i captura seqüencial després de frame_post_draw. Imatges només compositades pel camí normal de descoberta. Cobertes precalculades conservades a memòria. Sintaxi correcta abans d'ajust de percentatges; pendent validació visual i consum GPU, no afirmar fluïdesa resolta.
+
+30/11 — Restaurada revelació visual progressiva de dos segons en completar descoberta de sala (80%): captura màscara anterior abans de revelar/escanejar i reutilitza expansió existent del shader. Dades/recompenses mantenen registre immediat. Sintaxi correcta; pendent validació visual i perf, transició no elimina treball CPU.
+
+30/11 — Revelació progressiva traslladada a primera entrada física en sala subterrània en mode anàlisi, comprovant visited_caves i explored_caves abans de registrar visita. Ja no reinicia animació al 80% d'escaneig. Base/retorns coneguts exclosos. Sintaxi correcta, comprovació visual pendent.
+
+30/11 — Correcció de revelació: restaurada animació de dos segons al 80%, que no s'havia de retirar. Primera visita ja no exigeix analysis_mode perquè el trànsit pot arribar encara en mode mapa abans del canvi de vista. Les dues activacions conviuen. Sintaxi correcta; pendent recorregut visual real, no afirmar verificació interactiva.
+
+30/11 — A l'últim fanal en sentit de marxa cap a sala no visitada, comença expansió de boira de dos segons i revela només aproximació restant i boca amb mostreig de radi 3. Sala conserva escaneig i transició del 80%. Sintaxi correcta; pendent prova visual direccions A/B.
+
+30/11 — Paret posterior ja no es dibuixa com una textura opaca sencera: reutilitza compositor i shader de boira amb revelació progressiva, a z=-1. La paret frontal conserva capa superior z=1 amb màscara. Sintaxi Godot correcta. Pendent revisió visual crítica d'ordre de parets i prova de stutter a arribada.
+
+30/11 — Extensió de l’art d’objectes a tots els perfils: roques i barrancs fan servir sprites propis de cadascun dels vuit perfils; cristalls/esvorancs/espigues i jaciments seleccionen els seus conjunts ambientals, i les vetes no oxidades ara utilitzen `ground_veins/<bioma>` (abans aquests PNG només apareixien al catàleg). L’arc procedural de galeria adapta farciment, cantell i ombra a la paleta del bioma; el perfil oxidat conserva els colors aprovats. Auditoria: els set packs no oxidats tenen 80 PNG `environment_hd` per perfil; el pack oxidat en té 79 per les seves famílies comptades (la seva espiga té nou variants HD i es completa amb variants aprovades/finals). Cada perfil té deu sprites als packs de roques i barrancs; els minerals d’alta resolució tenen cinc variants per perfil. Godot `--check-only` correcte; revisió visual a joc pendent. Les boques pixel de galeria continuen tenint art dedicat només al bioma oxidat; els altres perfils conserven l’arc procedural amb paleta pròpia, no s’afirma que ja tinguin un set de boques il·lustrades.
+
+30/11 — Refinadora i Magatzem obren com a finestres exclusives damunt del popup modal actiu, mitjançant `popup_exclusive_centered`; s’inscriuen també al gestor de pausa. Godot 4.7.2 `--check-only` sense errors. No s’ha fet comprovació visual interactiva de finestres superposades.
+
+30/11 — Corregit l’error `Invalid access ... 'mesh' on Nil` de `_draw_scenery_image`: la precàrrega guardava l’índex d’oclusió només a la passada frontal i després alliberava les malles; la passada posterior intentava recuperar-les per índex. Ara les dues passades cachegen la geometria abans d’alliberar els fills i el render cerca una malla vàlida, amb fallback segur per a viewports antics/incomplets. Godot 4.7.2 `--check-only` sense errors; no s’ha reproduït visualment el cas amb la partida interactiva.
+
+30/11 — Millorar el casc (`helmet_light`) ara el repara automàticament al 100%, elimina l’avaria `casc`, actualitza l’equip i desa l’estat del perfil. Missatge «CASC MILLORAT I REPARAT». Godot 4.7.2 `--check-only` correcte; pendent comprovar-ho en partida amb casc avariat.
+
+30/11 — Reemplaçats els objectes comuns actius de Cristal·lines per versions pixel art creades a partir de referències d'Oxidades: roca, cristall, jaciment, esvoranc, barranc, espigues, vetes, esquerdes i boques de galeria (tres variants per família). Els recursos quars s'assignen a cristall i ferro/magnetita a jaciment; la resta de materials comparteixen el nou aspecte de geologia cristal·lina. Les set peces de `crystalline_new_v1` i `singularitats_biomes.png` continuen disponibles com a exclusives/fites. Catàleg filtrat per ometre els antics paquets comuns cristal·lins; selectors de joc, ambient, minerals, roques, barrancs, vetes i boques usen les noves variants. PNG antics preservats com a fonts, però ja no actius a catàleg/joc.
+
+Verificat: importació Godot 4.7.2 correcta; `scripts/main.gd --check-only` sense errors; comprovació de dades headless `crystal_catalog_data_check.gd` correcta (37 entrades, 27 variants, nou famílies, peces exclusives i fites presents, paquets antics absents del catàleg). La prova gràfica completa del catàleg s'ha aturada perquè el mode `--headless` queda esperant `RenderingServer.frame_post_draw`; no acredita cap revisió visual a l'editor/joc. Limitació: tres variants generades per família, no totes les variants antigues individuals; pendent validar la mida/encaix de boques i objectes dins una sala real.
+
+30/11 — Revisió arran de l'auditoria completa del catàleg: Oxidades ara té 250 entrades al selector (230 objectes/recursos més 20 peces de paret). Generades 236 adaptacions PNG individuals des de cada sprite corresponent; 235 s'exposen al catàleg cristal·lí (20 parets incloses) i una és el duplicat de referència R1. Les 13 fites d'Oxidades i els dos llums compartits no es recoloregen; es conserva la fita pròpia de Cristal·lines, els set objectes exclusius i els llums compartits. Les adaptacions individuals mantenen dimensions, alfa i silueta, canvien la paleta a indigo/lavanda/cian i incorporen facetes cristal·lines dins la silueta. El joc, les parets, minerals, galeries i catàleg carreguen aquests equivalents; el lot anterior de tres variants per família ja no és actiu. Generador repetible a `tools/generate_crystalline_mirror_art.gd`; sortida a `assets/sprites/crystalline_mirror_v2/`.
+
+Verificat: Godot 4.7.2 `--headless --editor --import` correcte; `scripts/main.gd`, llibreria, helper de miralls i generador passen `--check-only`; comprovació `crystal_catalog_data_check.gd` confirma 250 entrades Oxidades, 235 equivalents, 245 entrades cristal·lines, set exclusives i fites diferents; `crystal_new_props_check.gd` valida les 243 imatges de col·locació (235 equivalents + 7 exclusives + 1 fita), el retall per alfa i les cantonades transparents. Inspecció visual puntual d'una roca adaptada; no s'ha fet una passada interactiva de totes les 250 imatges ni una expedició sencera.
+
+30/11 — Revisió visual acordada amb Albert: els lots es generen i es presenten de deu en deu, i només s'integren després d'aprovació. Referència cristal·lina actualitzada a pedra blau grisenca estratificada i quars blanc/cian agrupat. Lots 01–08 (`rock_01–10`, `gem_01–10`, `ore_01–10`, `vein_01–10`, `crack_01–10`, `pit_01–10`, `ravine_01–10`, `spike_01–10`) aprovats i integrats a les mides natives amb canal alfa a `crystalline_mirror_v2`. Godot 4.7.2 ha reimportat els jaciments en les tandes prèvies, però l'entorn actual no té executable Godot al PATH per reimportar les darreres tandes. Resta continuar presentant cada lot abans d'integrar.
+
+30/11 — Els saldos del Magatzem ara compten com a recursos disponibles per investigar tecnologies permanents i fabricar millores quan s'és a la base exterior; primer es gasten els recursos de la Motxilla. Els saldos guardats continuen intactes fora de la base, i l'equip físic de cada expedició nova es manté a nivell 1. La recerca tecnològica permanent es conserva; els punts/minerals no invertits ni dipositats es perden segons les regles vigents. Importació/parseig Godot 4.7.2 correcte; resta provar amb el perfil real i visualment en partida.
+
+30/11 — Lot 05 d'esquerdes `crack_01–10` generat, revisat i aprovat; integrat al pack cristal·lí mantenint mides natives. Alfa inferior a 8 netejat; comprovació final: les quatre cantonades de cada PNG tenen alfa 0. Full comparatiu amb patró quadriculat (només previsualització) a `batch_05_cracks_review.png`.
+30/11 — Lots 06 de fosses `pit_01–10`, 07 de barrancs `ravine_01–10`, 08 d'espigues `spike_01–10`, 09 d'entrades obertes `natural_open_01–10`, 10 de parets posteriors i boques (`natural_back_01–06`, entrades principals 01–04), 11 (sis entrades restants: `natural_open_11–12`, entrades principals 05–08) i 12 de vetes de terra (`ground_veins/oxidized/vein_01–05,07,08,10`) aprovats i integrats a les mides natives; alfa inferior a 8 netejat i cantonades transparents verificades. La `spike_01` usa la font de `environment_hires_v4/oxidized` perquè no existeix a la carpeta HD. Fites excloses de la conversió; variants de veta 06 i 09 eliminades i no restaurades. Lots 13 de gemmes d'ambient `ambient_variants/oxidized/gem_01–10` i 14 d'espigues ambientals `ambient_variants/oxidized/spike_01–10` aprovats i integrats a mides natives. Les fosses ambientals `ambient_variants/oxidized/pit_01–10` omeses per indicació d'Albert. Lot 15 de gemmes HD `environment_hires_v2/oxidized/gem_01–05` i `environment_hires_v3/oxidized/gem_06–10` i lot 16 d'ores HD `environment_hires_v2/oxidized/ore_01–05` aprovats i integrats a mides natives; aquesta família d'ores només conté cinc fonts. Lot 17 en preparació: minerals de ferro `mineral_rocks/ferro/ore_01–10`. L'executable de Godot no és accessible al PATH d'aquesta sessió; lots 05–16 no reimportats en aquesta sessió.
+
+30/11 — Corregit l'accés a les cobertes de galeria en `_prepare_stratum_room_art`: després de cada espera es comprova que el `SubViewport` continuï viu i sigui el que encara figura a la memòria cau; les vistes mortes s'eliminen i es recrea/captura la coberta abans de cridar `get_texture()`. `main.gd` importa sense errors; passen `covered_gallery_check.gd`, `gallery_cover_visual_mask_check.gd` i arrencada headless de 240 fotogrames sense repetir l'error de `get_texture()` sobre una instància alliberada. Limitació: pendent confirmar una càrrega interactiva real de tots els corredors; l'arrencada encara registra un avís preexistent de relíquia de l'estrat 2 sense espai lliure.
+
+30/11 — Lot 17 de minerals de ferro `mineral_rocks/ferro/ore_01–10` aprovat i integrat a `crystalline_mirror_v2/mineral_rocks/ferro` amb dimensions natives i alfa transparent. Afegides les fonts al catàleg d'objectes perquè Oxidades i Cristal·lines les mostrin. Cantonades alfa 0 comprovades; no hi ha executable Godot al PATH per reimportar-ho. Lot 18, minerals de quars `mineral_rocks/quars/ore_01–10`, en preparació.
+
+30/11 — El primer portal comprat en un estrat visitat crea també l'extrem automàtic de superfície: des de la base es pot viatjar ràpid a aquell estrat i, des d'un estrat amb portal, tornar a la superfície. No es construeix ni es paga un portal superficial; el recompte i la quota només inclouen portals subterranis. Actualitzats els missatges i les ajudes del selector. git diff --check correcte; Godot no és disponible al PATH d'aquesta sessió, de manera que queda pendent la verificació interactiva del viatge i la persistència.
+
+30/11 — Lot 19 de magnetita (`mineral_rocks/magnetita/ore_01–10`) aprovat per continuació i integrat a `crystalline_mirror_v2/mineral_rocks/magnetita` amb dimensions natives i alfa transparent. Cantonades alfa 0 comprovades; no hi ha executable Godot al PATH per reimportar-ho. Lot 18 de quars (`mineral_rocks/quars/ore_01–10`) aprovat per continuació i integrat a `crystalline_mirror_v2/mineral_rocks/quars` amb dimensions natives i alfa transparent; cantonades alfa 0 comprovades. Amb els lots 17 (ferro), 18 (quars) i 19 (magnetita), els trenta minerals de `mineral_rocks` tenen equivalents cristal·lins individuals i les fonts s'inclouen al catàleg d'Oxidades/Cristal·lines. Godot no és disponible al PATH per importar o provar-ho en execució.
+
+30/11 — Corregit un defecte del teletransport des de la superfície: _change_underground_level ara activa explícitament el mode subterrani en arribar a la destinació. Abans es carregaven les dades de l'estrat però la vista continuava en mode superfície. git diff --check correcte; pendent prova dins Godot, que no és disponible al PATH d'aquesta sessió.
+
+30/11 — Reparada la incoherència del portal a la profunditat: una instal·lació existent evita que el selector marqui l'estrat com a PENDENT. Si falta la còpia desada de l'estrat, l'entrada pel portal la reconstrueix amb la llavor determinista de la run i registra la sala d'arribada com a visitada. El canvi de nivell també força el mode subterrani en teletransportar-se des de superfície. git diff --check correcte; Godot no és disponible per validar el flux en aquesta sessió.
+
+30/11 — Complets els lots de minerals: quars (18) i magnetita (19) integrats a mida nativa i amb alfa transparent; conjunt amb ferro, els 30 sprites de mineral_rocks tenen equivalents individuals. Els recomptes actuals del catàleg passen a 280 entrades Oxidades (260 objectes/recursos + 20 parets) i 275 cristal·lines (265 equivalents + 7 exclusives + 1 fita pròpia + 2 llums compartits). El generador de paleta automàtic omet mineral_rocks perquè no sobreescrigui les il·lustracions aprovades. He verificat les dimensions natives, canal alfa i cantonades transparents dels lots 18–19; auditoria local: 280 fonts de catàleg i cap equivalent cristal·lí absent entre les 265 fonts comunes adaptables. git diff --check correcte. No s'ha provat amb Godot, absent del PATH.

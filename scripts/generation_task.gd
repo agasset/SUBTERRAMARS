@@ -8,11 +8,11 @@ var _phase: String = "Preparant sales..."
 var _completed: bool = false
 var _result: Dictionary = {}
 
-func start(seed_value: int, final_level: bool, biome: int) -> Error:
-	return _thread.start(_execute.bind(seed_value, final_level, biome))
+func start(seed_value: int, final_level: bool, biome: int, larger_rooms: bool = true) -> Error:
+	return _thread.start(_execute.bind(seed_value, final_level, biome, larger_rooms))
 
-func _execute(seed_value: int, final_level: bool, biome: int) -> void:
-	var generated: Dictionary = Generator.generate(seed_value, final_level, biome, Callable(self, "_set_progress"))
+func _execute(seed_value: int, final_level: bool, biome: int, larger_rooms: bool) -> void:
+	var generated: Dictionary = Generator.generate(seed_value, final_level, biome, Callable(self, "_set_progress"), larger_rooms)
 	_mutex.lock()
 	_result = generated
 	_completed = true

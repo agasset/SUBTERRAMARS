@@ -1,0 +1,16 @@
+extends SceneTree
+func _initialize() -> void:
+	var surface:=SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for point in [Vector3(-15,155,0),Vector3(15,155,0),Vector3(0,165,10)]: surface.add_vertex(point)
+	var mesh:=surface.commit()
+	var origin:=Vector2(300,400)
+	var indices:=preload("res://scripts/projected_rock_fog.gd").cells(mesh,origin,10.0,Vector2i(80,80),8)
+	var point:=origin+Vector2(0,3.333-158.333*0.8216446921/0.57)
+	assert(point.y<origin.y-100.0,"Regression must sit above the old fixed visibility margin")
+	var cell:=Vector2i((point/10.0).floor())+Vector2i(8,8)
+	assert(indices.has(cell.y*96+cell.x),"Real elevated rock must remain visible")
+	assert(not indices.has((70+8)*96+70+8),"Unrelated unknown world must remain hidden")
+	assert(indices==preload("res://scripts/projected_rock_fog.gd").cells(mesh,origin,10.0,Vector2i(80,80),8))
+	print("PROJECTED_ROOM_FOG_OK actual high-rock coverage beyond old margin, distant cells absent, deterministic raster")
+	quit()

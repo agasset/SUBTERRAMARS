@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <!-- Silhouette and feet -->
+  <path fill="#08131b" d="M5 12h22v17H5zM3 27h26v3H3zM9 3h8v10H9zM17 5h5v7h-5z"/>
+  <!-- Chimney and exhaust cap -->
+  <path fill="#283541" d="M10 4h6v8h-6zM8 2h10v3H8zM18 6h4v6h-4z"/>
+  <path fill="#93a1a9" d="M9 2h8v1H9zm2 3h3v6h-3zm7 2h2v4h-2z"/>
+  <path fill="#f08b37" d="M9 11h9v2H9zM19 11h4v2h-4z"/>
+  <!-- Main armored furnace body -->
+  <path fill="#273541" d="M6 13h20v13H6z"/>
+  <path fill="#53616a" d="M7 14h18v2H7zm-1 3h2v8H6zm18 0h2v8h-2z"/>
+  <path fill="#111d26" d="M9 17h13v9H9z"/>
+  <!-- Heated refining chamber -->
+  <path fill="#a64c24" d="M10 18h11v7H10z"/>
+  <path fill="#ff9c3e" d="M11 19h9v5h-9z"/>
+  <path fill="#ffd17a" d="M13 20h5v3h-5z"/>
+  <path fill="#fff0bd" d="M14 20h2v1h-2z"/>
+  <path fill="#f17429" d="M11 24h9v1h-9z"/>
+  <!-- Control panel and hazard markings -->
+  <path fill="#101a22" d="M22 17h3v5h-3z"/>
+  <path fill="#42e1e3" d="M23 18h1v2h-1z"/>
+  <path fill="#f28c35" d="M7 26h4v1H7zm12 0h5v1h-5zM7 28h2v1H7zm4 0h2v1h-2zm11 0h2v1h-2z"/>
+  <path fill="#81919a" d="M4 29h6v1H4zm18 0h6v1h-6z"/>
+  <path fill="#42d9dc" d="M26 14h1v2h-1z"/>
+</svg>

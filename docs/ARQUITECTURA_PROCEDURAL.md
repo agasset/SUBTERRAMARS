@@ -1,5 +1,7 @@
 # Arquitectura procedural de SUBTERRA: MARS
 
+Actualització 28/11/2026: `gallery_light_installation.gd` deriva posicions i índexs estables de la polilínia completa de cada galeria. `gallery_lights_installed` és estat de l'estrat, independent de la representació i de la descoberta; es persisteix també una instal·lació parcial. Instal·lar no revela ruta ni completa la galeria. Una travessa ja completada implica les llums instal·lades per compatibilitat. El progrés temporal de 0.65 s és cancel·lable i no forma part del desament; només es consoliden peces acabades. Posicions compartides pel moviment, les peces dibuixades i les fonts de llum.
+
 Versió 1.3 · Especificació per implementar; encara sense codi de joc.
 
 ## Contracte del món
@@ -69,3 +71,19 @@ La descoberta de noms és persistent per identitat a discovered_biomes del perfi
 ## Defensa i recuperació persistents — 20/11/2026
 
 L’estat dels depredadors es desa dins el món, indexat per sala, amb identitat biològica lligada a fauna_species_by_room. La IA canvia posició només durant simulació: nodes i arestes segures segons màscara compartida, amb cerques acotades i sense travessar roques. Renderització, zoom i canvi de vista no creen enemics ni reinicien salut. Equip global a defence_state, camp opcional en versions antigues. Els paquets de materials perduts són world.recovery_caches_v1 amb marca recovered abans de la recompensa; la derrota no crea una llavor nova. Les singularitats reutilitzen petjades d’obstacles; la migració de goteres obre les velles cel·les de decoració del sostre sense canviar el graf ni moure l’explorador.
+
+### Amplada variable de galeria confirmada — 27/11/2026
+
+Albert confirma que una galeria pot unir dues boques de diferent amplada. Cal representar amplada a cada extrem i una transició suau al llarg de la distància acumulada del recorregut. Aquest perfil compartit ha de governar vores del terra, mida de cada boca, retall del mur i màscara transitable. L'amplada mínima ha de permetre el pas de les unitats previstes; canviar la vista no altera el perfil ni la màscara. Persistir les amplades amb identitats i versió de generació. No deduir amplades aleatòries al renderer.
+
+Implementació pendent: migració de l'amplada única actual, generació acotada de boques compatibles, geometria compartida i verificació de navegació. La prova visual no acredita encara aquest contracte.
+
+## Revisió 28/11/2026 — marge de distribució i volum de representació
+
+Generador v224-oxide-room-clearance: cave_clearance(1) = 100 unitats, resta 20. La comprovació s'aplica a la proposta aleatòria i a l'acceptació completa de la distribució, també abans de construir rutes i màscares. Llindar provisional per al volum visual actual. Es desen les coordenades resultants; canviar zoom, vista o carregar una partida no torna a distribuir sales. Els mons antics continuen vàlids i es carreguen com estaven.
+
+room_presentation_clearance.gd només deriva límits d'alçada visuals sobre peus/boques protegits, en la mateixa projecció. projected_rock_fog.gd deriva cel·les de màscara visual a partir de malles en memòria cau; no escriu revealed_mask ni walkable_mask. Cap dels dos recursos modifica el graf ni es desa com a geometria lògica. Raster i ajust d'alçada es preparen una vegada per sala/món, fora del recorregut recurrent de moviment.
+
+## Revisió 28/11/2026 — famílies estructurals al visor aïllat
+
+crystal_room_families deriva tres famílies deterministes sobre els contorns originals del muntatge de proves. El canvi explícit de perfil al visor pot modificar aquestes dades temporals i reconstruir les màscares compartides; carregar una partida o canviar la vista de campanya no ho fa. Protecció exacta de boques, reserva de contingut i màxim tres intents amb força decreixent, triangulació i connectivitat comprovades; reserva segura del contorn original. En sortir del perfil cristal·lí es recuperen contorns i màscares originals exactes. No s'ha canviat la versió del generador de campanya ni el format de desament per aquesta prova. La futura generació nativa per bioma haurà d'integrar les famílies abans de distribuir contingut i persistir-ne la geometria resultant.
