@@ -167,6 +167,10 @@ func _environment_verified_texture(path: String) -> Texture2D:
 		var crystalline_source := path.replace("/crystalline/", "/oxidized/")
 		var crystalline_texture := _crystalline_mirror_texture(crystalline_source)
 		if crystalline_texture != null: return crystalline_texture
+	if _procedural_gallery_test and _test_visual_biome==7:
+		var glacial_source := path.replace("/glacial/", "/oxidized/")
+		var glacial_texture := _glacial_mirror_texture(glacial_source)
+		if glacial_texture != null: return glacial_texture
 	# Approved PNGs already have clean alpha and Godot's imported edge fix.
 	# Never enqueue them for pixel-by-pixel cleaning during exploration:
 	# a pending null texture made valid objects appear seconds after the room.
@@ -1859,6 +1863,8 @@ func _set_test_visual_biome(biome: int) -> void:
 	if _test_original_species.is_empty():
 		_test_original_species={"flora":flora_species_by_room.duplicate(),"fauna":fauna_species_by_room.duplicate()}
 	_test_visual_biome=biome
+	current_level = biome
+	deepest_reached = maxi(deepest_reached, biome)
 	_test_apply_room_family(biome)
 	# New combinable recipes belong only to this isolated preview.
 	for group in [false,true]:
@@ -1873,6 +1879,9 @@ func _set_test_visual_biome(biome: int) -> void:
 			target[room_id]=preload("res://scripts/organism_library.gd").roll(family,group,biome,rng)
 	fauna_safe_paths.clear()
 	render_room_lights.clear()
+	if has_node("SpecimenCatalogue"):
+		var catalogue := get_node("SpecimenCatalogue").get_child(0)
+		catalogue.biome = biome
 	var picker=get_node_or_null("TestBiomePicker")
 	if picker!=null: picker.select(picker.get_item_index(biome))
 	_floor_mesh_cache.clear()
@@ -4855,11 +4864,16 @@ func _v154_draw_pixel_gallery_wall(span: Array) -> void:
 		var rock: Color = Color("52302b") if seed_value % 4 == 0 else Color("412724")
 		var rim: Color = Color("895040") if seed_value % 3 == 0 else Color("704038")
 		var fissure_color := Color("b05d35")
-		if _biome_at_depth(current_level) == 7:
-			dark = Color("182530")
-			rock = Color("354b5a") if seed_value % 4 == 0 else Color("293b49")
-			rim = Color("718da0") if seed_value % 3 == 0 else Color("536f80")
-			fissure_color = Color("91cce0")
+		if _biome_at_depth(current_level) in [4,7]:
+			dark = Color("202f3b")
+			if _biome_at_depth(current_level) == 7:
+				rock = Color("465e6d") if seed_value % 4 == 0 else Color("3a505e")
+				rim = Color("829eac") if seed_value % 3 == 0 else Color("6c8999")
+				fissure_color = Color("a9d8e6")
+			else:
+				rock = Color("49495f") if seed_value % 4 == 0 else Color("37384f")
+				rim = Color("aaa5c5") if seed_value % 3 == 0 else Color("777894")
+				fissure_color = Color("8bcde0")
 		elif _biome_at_depth(current_level) != 1:
 			var biome_ink: Dictionary = preload("res://scripts/cave_visual_style.gd").profile(_biome_at_depth(current_level))
 			dark = Color(biome_ink.shadow).darkened(0.25)
@@ -4870,7 +4884,7 @@ func _v154_draw_pixel_gallery_wall(span: Array) -> void:
 		draw_colored_polygon(quad, dark)
 		draw_colored_polygon(PackedVector2Array([p0 + Vector2(0, -step), p1 + Vector2(0, -step), top1 + Vector2(0, step), top0 + Vector2(0, step)]), rock)
 		draw_line(top0, top1, rim, maxf(1.0, zoom_level * 1.35), false)
-		if seed_value % 4 == 0 and _biome_at_depth(current_level) != 7:
+		if seed_value % 4 == 0 and _biome_at_depth(current_level) not in [4,7]:
 			var fissure: Vector2 = p0.lerp(p1, 0.55)
 			draw_line(fissure + Vector2(0, -height * 0.30), fissure + Vector2(step, -height * 0.65), fissure_color, maxf(1.0, zoom_level * 0.5), false)
 
@@ -5937,7 +5951,8 @@ func _v169_draw_procedural_room(cave: Dictionary, occupied: bool) -> void:
 	var max_x: int = mini(int(world.grid_size.x) - 1, ceili((cave.position.x + local_bounds.end.x) / cell_size))
 	var min_y: int = maxi(0, floori((cave.position.y + local_bounds.position.y) / cell_size))
 	var max_y: int = mini(int(world.grid_size.y) - 1, ceili((cave.position.y + local_bounds.end.y) / cell_size))
-	var floor_tint: Color = Color(0.94, 0.88, 0.82) if occupied else Color(0.82, 0.76, 0.70)
+	var floor_biome := _biome_at_depth(current_level)
+	var floor_tint: Color = Color(0.94, 0.99, 1.04) if floor_biome in [4,7] and occupied else Color(0.90, 0.96, 1.0) if floor_biome in [4,7] else Color(0.94, 0.88, 0.82) if occupied else Color(0.82, 0.76, 0.70)
 	# Terra texturitzat procedural: les cel·les revelades continuen condicionades per la boira.
 	_draw_isometric_floor(cave, min_x, max_x, min_y, max_y, floor_tint)
 	_draw_visible_ground_veins(cave)
@@ -6732,8 +6747,12 @@ func _draw_isometric_room_terrain(cave: Dictionary, occupied: bool) -> void:
 	var contour: PackedVector2Array = cave.contour
 	var room_is_scanned: bool = explored_caves.has(cave.id)
 	var floor_tint := Color.WHITE
+	var floor_biome := _biome_at_depth(current_level)
 	if current_level==1: floor_tint=Color(0.76,0.88,0.94)
-	if occupied:
+	if floor_biome in [4,7]:
+		# Prevent Oxidized's warm room-light multiplier from tinting cold biomes.
+		floor_tint = Color(0.94, 0.99, 1.04) if occupied else Color(0.90, 0.96, 1.0)
+	elif occupied:
 		floor_tint *= Color(1.28, 1.23, 1.12)
 	var local_bounds := Rect2(contour[0], Vector2.ZERO)
 	for point in contour:
@@ -6746,7 +6765,8 @@ func _draw_isometric_room_terrain(cave: Dictionary, occupied: bool) -> void:
 		var known_contour := PackedVector2Array()
 		for point in contour:
 			known_contour.append(_world_to_screen(cave.position + point))
-		draw_colored_polygon(known_contour, Color("432e2c"))
+		var contour_tint := Color("25323d") if floor_biome in [4,7] else Color("432e2c")
+		draw_colored_polygon(known_contour, contour_tint)
 	_draw_isometric_floor(cave, min_cell_x, max_cell_x, min_cell_y, max_cell_y, floor_tint)
 	# Les vetes del terreny es dibuixen realment, sota els objectes.
 	_draw_visible_ground_veins(cave)
@@ -7726,6 +7746,8 @@ func _glacial_floor_texture() -> Texture2D:
 func _get_cave_room_floor_texture(cave_id: int) -> Texture2D:
 	if _procedural_gallery_test and _biome_at_depth(current_level)==4:
 		return _crystal_floor_preview_texture()
+	if _procedural_gallery_test and _biome_at_depth(current_level)==7:
+		return _glacial_floor_texture()
 	if _biome_at_depth(current_level) == 1 and V169_PROCEDURAL_ROOMS_TEST:
 		return _v151_oxidized_gallery_texture()
 	if _biome_at_depth(current_level) == 1:
@@ -8629,7 +8651,7 @@ func _draw_covered_galleries() -> void:
 				if attached_id in _procedural_test_room_order:
 					_match_gallery_opening(sockets[end_index],_ensure_joined_room_wall(world.caves[attached_id]),int(corridor.id))
 			var data := preload("res://scripts/covered_gallery.gd").geometry(left, right, thickness, hash([int(world.seed), int(corridor.id)]), partial, portal_widths, sockets)
-			data.base["oxide_polish"]=_biome_at_depth(current_level)==1 or _procedural_gallery_test
+			data.base["oxide_polish"]=_biome_at_depth(current_level)==1
 			data.base["biome_profile"]=_biome_at_depth(current_level)
 			data["origin"] = mouth_a
 			data["occluders"] = []
@@ -8680,7 +8702,10 @@ func _draw_campaign_gallery_cover(prepare_corridor: int = -1) -> void:
 	# Known roofs remain visible from rooms too. Never build an unknown route.
 	_campaign_visible_gallery_covers.clear()
 	_campaign_gallery_cover_visibility_key=0
-	if _biome_at_depth(current_level)!=1: return
+	# Oxidized and Glacial galleries share the same ground-derived shell.
+	# The corridor floor defines its path, width and mouth joins for both.
+	var biome_profile := _biome_at_depth(current_level)
+	if biome_profile not in [1, 4, 7]: return
 	if OS.get_cmdline_user_args().has("--no-gallery-covers"): return
 	var cover_signatures := PackedInt64Array()
 	var visible_views: Array[Vector2i] = []
@@ -8769,8 +8794,8 @@ func _draw_campaign_gallery_cover(prepare_corridor: int = -1) -> void:
 					_match_gallery_opening(sockets[end_index],_joined_room_wall_data.get(attached_id,{}),int(corridor.id))
 				var widths := Vector2(Generator.gallery_width_at(corridor,span[0]),Generator.gallery_width_at(corridor,span[-1]))*0.65
 				var data := preload("res://scripts/covered_gallery.gd").geometry(left,right,5.0,hash([world.seed,corridor.id]),partial,widths,sockets)
-				data.base["oxide_polish"]=true
-				data.base["biome_profile"]=1
+				data.base["oxide_polish"]=biome_profile==1
+				data.base["biome_profile"]=biome_profile
 				data["occluders"]=[]
 				for room_id in cover_room_ids:
 					var depth_key := "campaign_room_depth_%d" % room_id
@@ -8966,7 +8991,7 @@ func _ensure_joined_room_wall(cave: Dictionary) -> Dictionary:
 		data = preload("res://scripts/portal_wall_pilot.gd").clean_presentation(data)
 		data = preload("res://scripts/portal_wall_pilot.gd").widen_outward(data, 8.0, hash([int(world.seed), int(cave.id)]))
 		data = preload("res://scripts/portal_wall_pilot.gd").enlarge_rear_walls(data)
-		data["oxide_polish"] = _biome_at_depth(current_level)==1 or _procedural_gallery_test
+		data["oxide_polish"] = _biome_at_depth(current_level)==1
 		if _procedural_gallery_test and _test_visual_biome==4:
 			data=preload("res://scripts/crystal_geology.gd").shape(data,int(world.seed)+int(cave.id))
 		else:
@@ -9088,7 +9113,8 @@ func _draw_wall_ground_contact(data: Dictionary, anchor: Vector2, origin: Vector
 		draw_mesh(batch.mesh,batch.texture,Transform2D(Vector2(zoom_level,0),Vector2(0,zoom_level),anchor))
 
 func _build_wall_ground_contact(data: Dictionary, origin: Vector2, painter) -> void:
-	var texture: Texture2D = _crystal_floor_preview_texture() if _procedural_gallery_test and _test_visual_biome==4 else preload("res://assets/arches/cave_rock_detail_v1.png")
+	var floor_biome := int(data.get("biome_profile", _biome_at_depth(current_level)))
+	var texture: Texture2D = _crystal_floor_preview_texture() if floor_biome==4 else _glacial_floor_texture() if floor_biome==7 else preload("res://assets/arches/cave_rock_detail_v1.png")
 	var roof: Array = data.get("roof", [])
 	var deepest := -1
 	for i in range(roof.size()):
@@ -9096,7 +9122,7 @@ func _build_wall_ground_contact(data: Dictionary, origin: Vector2, painter) -> v
 	if deepest >= 0:
 		var position: Vector2 = roof[deepest].point
 		_draw_wall_floor_pool(painter, position, Vector2(data.height * 1.35, data.height * 0.75), Color(0.025, 0.015, 0.02, 0.075))
-		if not (_procedural_gallery_test and _test_visual_biome==4):
+		if floor_biome == 1:
 			_draw_wall_floor_pool(painter, position + Vector2(7, 8), Vector2(data.height, data.height * 0.75), Color(1.0, 0.49, 0.16, 0.06))
 	for socket in ([] if bool(data.get("clean", false)) else data.get("sockets", [])):
 		var position: Vector2 = socket.center - Vector2(socket.direction) * float(socket.width) * 0.3
@@ -9115,10 +9141,10 @@ func _build_wall_ground_contact(data: Dictionary, origin: Vector2, painter) -> v
 				var angle := TAU * float(i) / 12.0
 				var p := center + Vector2(cos(angle) * (radius + float(caster.length) * 0.18), sin(angle) * radius)
 				polygon.append(_render_project_delta(p))
-			painter.draw_colored_polygon(polygon, Color(0.025,0.04,0.05,0.07*float(caster.get("opacity",1.0))) if _procedural_gallery_test and _test_visual_biome==4 else Color(0.10, 0.045, 0.025, 0.07 * float(caster.get("opacity", 1.0))))
+			painter.draw_colored_polygon(polygon, Color(0.025,0.04,0.05,0.07*float(caster.get("opacity",1.0))) if floor_biome in [4,7] else Color(0.10, 0.045, 0.025, 0.07 * float(caster.get("opacity", 1.0))))
 	for apron in data.get("contact", {}).get("aprons", []):
 		var points: PackedVector2Array = apron.points
-		var tint: Color = Color("8cabb6") if _procedural_gallery_test and _test_visual_biome==4 else data.contact.get("dust_tint", Color(1.0, 0.9, 0.8))
+		var tint: Color = Color("8cabb6") if floor_biome in [4,7] else data.contact.get("dust_tint", Color(1.0, 0.9, 0.8))
 		for quad in [[0, 3, 4], [0, 4, 1], [1, 4, 5], [1, 5, 2]]:
 			if absf((points[quad[1]] - points[quad[0]]).cross(points[quad[2]] - points[quad[0]])) < 0.0001: continue
 			var polygon := PackedVector2Array()
@@ -9411,10 +9437,20 @@ func _v210_draw_room_rock_walls(cave: Dictionary, wall_pass: int = -1) -> void:
 			Vector2(u_b, wall_height / tile_screen), Vector2(u_a, wall_height / tile_screen)
 		])
 		var face: Color = Color(0.76, 0.72, 0.69, 0.96)
+		var crown_ink := Color("a26a4c", 0.88)
+		var foot_ink := Color("3b201b", 0.83)
+		if _biome_at_depth(current_level) in [4,7]:
+			face = Color(0.68, 0.80, 0.87, 0.96)
+			crown_ink = Color("829eac", 0.88)
+			foot_ink = Color("25323d", 0.83)
+			if _biome_at_depth(current_level) == 4:
+				face = Color(0.73, 0.75, 0.86, 0.96)
+				crown_ink = Color("9294ad", 0.88)
+				foot_ink = Color("292b3d", 0.83)
 		draw_polygon(corners, PackedColorArray([face, face, face, face]), uvs, rock)
 		# Cantell superior irregular i junta fosca amb el terra.
-		draw_line(top_a, top_b, Color("a26a4c", 0.88), maxf(1.0, zoom_level * 0.55), true)
-		draw_line(foot_a, foot_b, Color("3b201b", 0.83), maxf(1.0, zoom_level * 0.57), true)
+		draw_line(top_a, top_b, crown_ink, maxf(1.0, zoom_level * 0.55), true)
+		draw_line(foot_a, foot_b, foot_ink, maxf(1.0, zoom_level * 0.57), true)
 	texture_repeat = was_repeat
 
 # FASE 43 - Primer assaig de parets HD al joc principal (no a una escena de prova).
@@ -21902,9 +21938,10 @@ func _helmet_view_draw() -> void:
 	var h: float = view_size.y
 	var horizon: float = h * 0.47
 	draw_rect(Rect2(Vector2.ZERO, Vector2(w, horizon)), Color(0.045, 0.037, 0.037), true)
-	draw_rect(Rect2(Vector2(0.0, horizon), Vector2(w, h - horizon)), Color(0.16, 0.105, 0.086), true)
+	var view_biome := _biome_at_depth(current_level)
+	draw_rect(Rect2(Vector2(0.0, horizon), Vector2(w, h - horizon)), Color("243746") if view_biome in [4,7] else Color(0.16, 0.105, 0.086), true)
 	# Franges de terra en perspectiva; textura del bioma reutilitzada.
-	var floor_texture: Texture2D = OXIDIZED_FLOOR_TEXTURE if _biome_at_depth(current_level) == 1 else CAVE_WALL_TEXTURE
+	var floor_texture: Texture2D = _get_cave_room_floor_texture(current_cave_id) if view_biome in [1,4,7] else CAVE_WALL_TEXTURE
 	var floor_size: Vector2 = floor_texture.get_size()
 	var screen_y: float = horizon + 1.0
 	while screen_y < h:
@@ -21914,7 +21951,8 @@ func _helmet_view_draw() -> void:
 		var ground_v: float = fposmod(unit_position.y * 2.0 + sin(_helmet_heading) * distance_ground, maxf(1.0, floor_size.y - 8.0))
 		var ground_source := Rect2(Vector2(ground_u, ground_v), Vector2(minf(64.0, floor_size.x), minf(8.0, floor_size.y)))
 		var ground_shade: float = clampf(1.0 - distance_ground / 430.0, 0.25, 0.72)
-		draw_texture_rect_region(floor_texture, Rect2(Vector2(0.0, screen_y), Vector2(w, step_y + 1.0)), ground_source, Color(ground_shade, ground_shade * 0.84, ground_shade * 0.70, 0.65), false, true)
+		var warmth := 0.70 if view_biome not in [4,7] else 0.98
+		draw_texture_rect_region(floor_texture, Rect2(Vector2(0.0, screen_y), Vector2(w, step_y + 1.0)), ground_source, Color(ground_shade, ground_shade * 0.94, ground_shade * warmth, 0.65), false, true)
 		screen_y += step_y
 	# Vista frontal: textura de paret opaca en lloc de mostres de sprites
 	# transparents pensats per a la perspectiva isometrica.

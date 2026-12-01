@@ -4,6 +4,11 @@ const Rules = preload("res://scripts/campaign_rules.gd")
 func _initialize() -> void:
 	call_deferred("_run")
 func _run() -> void:
+	assert(Rules.equipment_level_cap(1)==3)
+	assert(Rules.equipment_level_cap(4)==6)
+	assert(Rules.equipment_level_cap(7)==9)
+	assert(Rules.equipment_level_cap(10)==12)
+	assert(Rules.equipment_level_cap(16)==18)
 	var orders := {}
 	for seed_value in range(50):
 		var order := Rules.order_for_seed(seed_value)

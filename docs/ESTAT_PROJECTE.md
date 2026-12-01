@@ -2796,3 +2796,20 @@ Verificat: Godot 4.7.2 `--headless --editor --import` correcte; `scripts/main.gd
 30/11 — Reparada la incoherència del portal a la profunditat: una instal·lació existent evita que el selector marqui l'estrat com a PENDENT. Si falta la còpia desada de l'estrat, l'entrada pel portal la reconstrueix amb la llavor determinista de la run i registra la sala d'arribada com a visitada. El canvi de nivell també força el mode subterrani en teletransportar-se des de superfície. git diff --check correcte; Godot no és disponible per validar el flux en aquesta sessió.
 
 30/11 — Complets els lots de minerals: quars (18) i magnetita (19) integrats a mida nativa i amb alfa transparent; conjunt amb ferro, els 30 sprites de mineral_rocks tenen equivalents individuals. Els recomptes actuals del catàleg passen a 280 entrades Oxidades (260 objectes/recursos + 20 parets) i 275 cristal·lines (265 equivalents + 7 exclusives + 1 fita pròpia + 2 llums compartits). El generador de paleta automàtic omet mineral_rocks perquè no sobreescrigui les il·lustracions aprovades. He verificat les dimensions natives, canal alfa i cantonades transparents dels lots 18–19; auditoria local: 280 fonts de catàleg i cap equivalent cristal·lí absent entre les 265 fonts comunes adaptables. git diff --check correcte. No s'ha provat amb Godot, absent del PATH.
+# 01/12/2026 — Ajust visual del bioma glacial
+
+El terra escanejat de les sales glaciars ja no rep el contorn marró (`#432e2c`) de les coves oxidades; usa un blau pissarra fosc. El tint de la sala ocupada també s'ha refredat perquè l'astronauta no torni a introduir tons vermells. Les parets laterals de galeria tenen ara blaus més clars, propers a la pedra de les boques. La roca texturitzada de les parets glaciars conserva més saturació blava i llum.
+
+Les galeries glacials ara fan servir la coberta rocosa de Coves Oxidades. La base és la geometria real del terra procedural: segueix la ruta, l'amplada i les unions de les boques; manté els forats dels extrems i la paleta blau-gris. No és una peça plana col·locada per damunt de la paret.
+
+Verificació: `git diff --check` correcte. Godot no és accessible al PATH d'aquesta sessió; pendent comprovar l'aspecte final a la partida. No s'afirma verificació visual interactiva.
+
+Revisió de la captura d'Albert: la coberta encara conservava el pigment vermell de la textura comuna perquè la seva roca no estava neutralitzada per al perfil Glacial. Ara la geometria i el relleu continuen venint de la base Oxidades, però la textura es neutralitza abans d'aplicar el blau glacial; també es tenyeixen de fred el revers, els cantells i la llum de rebot. El perfil del bioma s'envia a la coberta i a les parets de sala. `git diff --check` correcte; Godot no accessible, revisió visual pendent.
+
+# 01/12/2026 — Límit d'equip i proves dels tres primers biomes
+
+El límit d'investigació d'equip ara progressa per trams: màxims 3, 6 i 9 per als biomes 1, 2 i 3 (després 12, 15, 18, 19 i 20). Això permet arribar a nivell 9 al tercer bioma, tal com indica la campanya 1–3, 4–6 i 7–9. Afegides assertions als punts de tall principals a `campaign_rules_check.gd`.
+
+Als visors de prova, canviar el selector de bioma actualitza també l'estrat intern i el catàleg obert. El render de sala, el terra de galeria, les parets/cobertes i els objectes consulten el mateix perfil; les adaptacions aprovades es carreguen des dels packs `crystalline_mirror_v2` i `glacial_mirror_v1`. La coberta procedural basada en el terra d'Oxidades també queda activa per Cristal·lines. Eliminat per perfils no oxidats el polit d'Oxidades que contaminava parets i cobertes, així com la taca taronja de rebot i el to vermell/marró de terra, contorn i ombres de contacte en Cristal·lines/Glacial.
+
+Verificació: `git diff --check` correcte. Godot no és al PATH en aquesta sessió, de manera que les assertions i el canvi de paleta/catàleg no s'han executat en el motor; pendent obrir les proves de sala dels biomes 2 i 3 per revisar visualment les boques, cobertes i recursos aprovats.

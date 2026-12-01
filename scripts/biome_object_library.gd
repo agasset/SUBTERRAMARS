@@ -13,8 +13,10 @@ static func entries(biome: int) -> Array[Dictionary]:
 		var mirror=preload("res://scripts/crystalline_mirror_art.gd")
 		for source_entry: Dictionary in entries(1):
 			var source_path: String=str(source_entry.path)
-			if source_path.begins_with("res://assets/gallery_lights/") or "/landmark_" in source_path or "/ambient_variants/oxidized/pit_" in source_path:
-				continue # Shared equipment, Oxidized landmarks and rejected ambient pits are not copied.
+			if source_path.begins_with("res://assets/gallery_lights/") or "/ambient_variants/oxidized/pit_" in source_path:
+				continue # Shared equipment and rejected ambient pits are not biome-specific copies.
+			if biome==7 and "/landmark_" in source_path:
+				continue # Glacial has its own approved features, not Oxidized landmarks.
 			var counterpart: String = mirror.counterpart_path(source_path) if biome==4 else "res://assets/sprites/glacial_mirror_v1/"+source_path.trim_prefix("res://assets/sprites/")
 			_add_mirror(result,seen,source_entry,counterpart,"Cristal·lines" if biome==4 else "Glacial")
 		var wall_sources: Array[String]=mirror.wall_sources()

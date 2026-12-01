@@ -110,6 +110,9 @@ static func geometry(left: PackedVector2Array, right: PackedVector2Array, thickn
 static func mesh(data: Dictionary) -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cold_biome := int(data.get("base", {}).get("biome_profile", 1)) in [4,7]
+	var underside_ink := Color(0.60, 0.74, 0.81) if cold_biome else Color(0.22, 0.20, 0.18)
+	var end_ink := Color(0.72, 0.83, 0.88) if cold_biome else Color(0.48, 0.44, 0.40)
 	var normals := _outer_normals(data.outer_rings)
 	for i in range(data.outer_rings.size() - 1):
 		for j in range(ARCH_STEPS):
@@ -125,7 +128,7 @@ static func mesh(data: Dictionary) -> ArrayMesh:
 			b = data.inner_rings[i][j + 1]
 			c = data.inner_rings[i + 1][j + 1]
 			d = data.inner_rings[i + 1][j]
-			Pilot._quad(surface, [a,b,c,d], Color(0.22,0.20,0.18), Vector3.DOWN, PackedFloat32Array([data.opacity[i],data.opacity[i],data.opacity[i + 1],data.opacity[i + 1]]))
+			Pilot._quad(surface, [a,b,c,d], underside_ink, Vector3.DOWN, PackedFloat32Array([data.opacity[i],data.opacity[i],data.opacity[i + 1],data.opacity[i + 1]]))
 		for edge in [0, ARCH_STEPS]:
 			Pilot._quad(surface, [data.outer_rings[i][edge],data.inner_rings[i][edge],data.inner_rings[i + 1][edge],data.outer_rings[i + 1][edge]], Color.WHITE, Vector3.DOWN, PackedFloat32Array([data.opacity[i],data.opacity[i],data.opacity[i + 1],data.opacity[i + 1]]))
 	for index in [0, data.outer_rings.size() - 1]:
@@ -135,7 +138,7 @@ static func mesh(data: Dictionary) -> ArrayMesh:
 		var sockets: Array = data.get("beam_sockets",[])
 		if socket_index<sockets.size() and not sockets[socket_index].is_empty(): continue
 		for j in range(ARCH_STEPS):
-			Pilot._quad(surface, [data.outer_rings[index][j],data.outer_rings[index][j + 1],data.inner_rings[index][j + 1],data.inner_rings[index][j]], Color(0.48,0.44,0.40,data.opacity[index]))
+			Pilot._quad(surface, [data.outer_rings[index][j],data.outer_rings[index][j + 1],data.inner_rings[index][j + 1],data.inner_rings[index][j]], Color(end_ink, data.opacity[index]))
 	var built := surface.commit()
 	return Pilot._blend_oxide_seams(built,true) if data.base.get("oxide_polish",false) else built
 
@@ -171,11 +174,12 @@ static func create(data: Dictionary, baked_shell: ArrayMesh = null) -> SubViewpo
 	var aim:=Vector3(center.x,0,center.y/0.57)
 	camera.position=aim+Vector3(0,0.57,0.8216446921)*500.0
 	camera.size=maxf(bounds.size.x,bounds.size.y)+8.0
-	if data.base.get("oxide_polish",false):
+	if data.base.get("oxide_polish",false) or int(data.base.get("biome_profile",1)) in [4,7]:
 		var bounce:=DirectionalLight3D.new()
 		bounce.rotation_degrees=Vector3(35,-25,0)
-		bounce.light_color=Color("a4d6df") if int(data.base.get("biome_profile",1))==4 else Color("ffd1a3")
-		bounce.light_energy=0.65
+		var biome := int(data.base.get("biome_profile",1))
+		bounce.light_color=Color("a4d6df") if biome in [4,7] else Color("ffd1a3")
+		bounce.light_energy=0.42 if biome==7 else 0.58
 		bounce.shadow_enabled=false
 		view.add_child(bounce)
 	for child in view.get_children():

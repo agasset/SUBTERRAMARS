@@ -2,7 +2,7 @@ extends RefCounted
 
 const CLASSIC_ORDER := [1,4,7,10,13,16,19,20]
 const STARTS := [1,4,7,10,13,16,19,20]
-const EQUIPMENT_LEVEL_CAPS := [3, 5, 8, 10, 13, 15, 18, 20]
+const EQUIPMENT_LEVEL_CAPS := [3, 6, 9, 12, 15, 18, 19, 20]
 const MAX_EQUIPMENT_LEVEL := 20
 
 static func zone_index_at_depth(depth: int) -> int:

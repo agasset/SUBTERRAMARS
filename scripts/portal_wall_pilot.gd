@@ -1064,7 +1064,13 @@ static func create(data: Dictionary, wall_pass: int = -1, supplied_mesh: ArrayMe
 		var biome: int = int(data.get("biome_profile",1))
 		var ink: Color = preload("res://scripts/cave_visual_style.gd").profile(biome).rock
 		oxidized.set_shader_parameter("oxide_tint",Vector3(ink.r,ink.g,ink.b))
+		# Glacial uses the same rock relief and gallery geometry as Oxidized,
+		# but its wall texture is neutralized before the cold biome pigment is applied.
 		oxidized.set_shader_parameter("neutral_rock",biome!=1)
+		if biome==7:
+			oxidized.set_shader_parameter("oxide_tint",Vector3(0.68,0.81,0.87))
+			oxidized.set_shader_parameter("saturation",0.58)
+			oxidized.set_shader_parameter("brightness",0.94)
 		oxidized.set_shader_parameter("oxide_polish",bool(data.get("oxide_polish",false)))
 		oxidized.set_shader_parameter("crystal_preview",biome==4 and bool(data.get("oxide_polish",false)))
 		if biome==4 and bool(data.get("oxide_polish",false)):
@@ -1106,7 +1112,11 @@ static func create(data: Dictionary, wall_pass: int = -1, supplied_mesh: ArrayMe
 			if int(data.get("biome_profile",1))==4 and data.get("oxide_polish",false):
 				readable_stone.set_shader_parameter("oxide_tint",Vector3(0.62,0.77,0.82))
 				readable_stone.set_shader_parameter("ceiling_bounce",0.58)
+			elif int(data.get("biome_profile",1))==7:
+				readable_stone.set_shader_parameter("oxide_tint",Vector3(0.68,0.81,0.87))
 			readable_stone.set_shader_parameter("saturation",0.42)
+			if int(data.get("biome_profile",1))==7:
+				readable_stone.set_shader_parameter("saturation",0.58)
 			readable_stone.set_shader_parameter("strata_focus",1.0 if data.get("oxide_polish",false) else 0.0)
 			teeth_mesh.material_override = readable_stone
 		view.add_child(teeth_mesh)
@@ -1144,7 +1154,8 @@ static func create(data: Dictionary, wall_pass: int = -1, supplied_mesh: ArrayMe
 	if deepest >= 0 and roof[deepest].depth > 0.5:
 		var warm := OmniLight3D.new()
 		warm.position = Vector3(roof[deepest].point.x, roof[deepest].bottom * 0.55, roof[deepest].point.y + 5.0)
-		warm.light_color = Color("97ced8") if int(data.get("biome_profile",1))==4 and data.get("oxide_polish",false) else Color("ff9854")
+		var warm_biome := int(data.get("biome_profile",1))
+		warm.light_color = Color("97ced8") if (warm_biome==4 and data.get("oxide_polish",false)) or warm_biome==7 else Color("ff9854")
 		warm.light_energy = 9.0
 		warm.omni_attenuation = 0.7
 		warm.omni_range = height * 2.8
@@ -1158,7 +1169,8 @@ static func create(data: Dictionary, wall_pass: int = -1, supplied_mesh: ArrayMe
 	if data.get("ceiling_teeth_pilot",false):
 		var bounce := DirectionalLight3D.new()
 		bounce.rotation_degrees = Vector3(35,-25,0)
-		bounce.light_color = Color("a4d6df") if int(data.get("biome_profile",1))==4 and data.get("oxide_polish",false) else Color("ffd1a3")
+		var bounce_biome := int(data.get("biome_profile",1))
+		bounce.light_color = Color("a4d6df") if (bounce_biome==4 and data.get("oxide_polish",false)) or bounce_biome==7 else Color("ffd1a3")
 		bounce.light_energy = 1.6
 		bounce.shadow_enabled = false
 		view.add_child(bounce)
