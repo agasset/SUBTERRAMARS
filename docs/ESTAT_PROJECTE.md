@@ -609,3 +609,67 @@ Tres textures originals generades, 512×512, vores suavitzades per repetició. S
 ## 05/12/2026 — Perspectiva del terra de la base exterior
 - La textura del terra es projecta amb compressió vertical. Les ombres dels edificis, portals i ascensor segueixen els punts de contacte de la silueta. Les àrees clicables fan servir la mateixa geometria que els sprites.
 - Godot OpenGL ha renderitzat la base a 1440 × 900. La prova del decorat ha verificat punts de contacte als nou sprites diferents de superfície i el clic de Descans.
+
+## 05/12/2026 — Oxigen i desgast al diagnòstic
+- La càrrega del dipòsit i les reserves es mostren també a superfície. El diagnòstic marca les peces amb integritat del 25% o menys, amb una barra pròpia si no tenen avaria activa. Godot headless ha validat el cas amb oxigen a l'11% i eina de mineria al 0%.
+
+## 05/12/2026 — Organismes de Galeries glacials
+
+- 20 plantes, 20 animals pacífics i 10 depredadors integrats al bioma glacial. La generació per llavor utilitza el repertori nou i conserva les identitats existents de la molsa, l’isòpode i la salamandra glacials.
+- Els 30 animals tenen quatre fotogrames de marxa i ombres de contacte. Godot ha verificat la selecció per llavor, les cel·les i els cicles. La inspecció OpenGL ha comprovat els 50 sprites en una previsualització. Pendent de revisar les patrulles en una expedició completa.
+
+### Prompts dels atles glacials
+
+ImageGen integrat, amb fons transparent. Cinc atles de repòs a `assets/sprites/organismes_glacials_*.png` i tres de marxa a `assets/sprites/fauna_glacials_marxa_*.png`.
+
+Prompt dels cinc atles de repòs, substituint `{subjects}` per la llista corresponent.
+
+> Transparent wide landscape pixel-art sprite atlas for the original Subterra Mars 2D game, frozen subterranean Galeries glacials biome. Strict uniform grid exactly 5 columns by 2 rows, ten distinct isolated sprites, centered in their cells with 8% or more empty margin on every side, all fit inside. Read row-major order: {subjects}. Finely textured three-quarter isometric 2D game pixel art, chunky graphite outlines, glacial slate, cyan, lilac, ivory and a few subdued warm markings. Creatures face left with limbs planted and readable silhouettes. True alpha outside subjects. No text, grid, ground, frames, shadows, or extra objects.
+
+- `flora_a` — frost fern, blue icicle bellflower, black hoarfrost lichen, silver snow reeds, coral shaped cyan ice shrub, frosted red berry bush, ice shelf fungus, blue snowdrop rosette, curled frost fiddlehead, frozen pitcher plant.
+- `flora_b` — white needle grass, hollow ice bamboo, sapphire cushions of moss, violet winter orchid, ribbed brine bulbs, white feathery moss, frost-covered tiny willow, ice lily, frozen spiralling vine, transparent frost succulent.
+- `fauna_a` — ice isopod, white salamander, frost crab, woolly armored cave mouse, blue fossil snail, snow beetle, white winged moth on the ground, frozen brine shrimp on feet, frosted gecko, round ice tortoise.
+- `fauna_b` — pale furred burrowing animal, cyan-legged cricket, six-legged snow skink, ice millipede, long-legged snow hare alien, translucent slug, blue cave frog, tiny ivory scorpion, purple frost caterpillar, crested flightless cave bird.
+- `predators` — large frosted claw beast, ice mantis, white cave panther alien, glacier crocodile alien, jagged ice-shelled crab, burrowing armored worm, long-legged frost spider, blue tusked ice stalker, broad-headed snow viper, spiny pale cave raptor.
+
+Prompt dels atles de marxa, amb l’atles de repòs corresponent de referència.
+
+> An animation atlas derived from the ten exact frozen Subterra Mars animal sprites in the reference image. New canvas with EXACTLY FOUR equal columns and TEN equal rows. Each row represents one of the ten source animals in original row-major order. Four consecutive left-facing isometric walk poses per animal, stationary in their cells with planted feet; crawlers contract and extend. Keep anatomy, scale, palette and species distinct and consistent across the row. Tall portrait canvas, each sprite fits within its cell with generous transparent padding. True transparent background, no text, scenery, ground shadows, lines, or extra objects.
+
+## 05/12/2026 — Organismes dels Jardins subterranis
+
+- 20 plantes, 20 animals pacífics i 10 depredadors integrats al bioma dels Jardins. Es conserven les identitats existents de la falguera de jardí, l’escarabat de jardí i l’aranya de les espores.
+- Els 30 animals tenen quatre fotogrames de marxa i ombres de contacte. Godot valida els atles i la selecció per llavor. La làmina de referència es troba a `reports/comparativa-fauna-80.png`. Pendent de comprovar les patrulles en una expedició completa.
+
+### Prompts dels atles dels Jardins
+
+ImageGen integrat, amb fons transparent. Cinc atles de repòs a `assets/sprites/organismes_jardins_*.png` i tres de marxa a `assets/sprites/fauna_jardins_marxa_*.png`.
+
+Prompt dels cinc atles de repòs, substituint `{subjects}` per la llista corresponent.
+
+> Original Subterra Mars 2D game pixel art atlas for lush subterranean gardens on Mars. Strictly 5 equal columns by 2 equal rows, 10 isolated sprites, one per cell with generous gutters, row-major order: {subjects}. Three-quarter isometric view facing left for creatures. Fine visible pixel clusters and dark graphite outlines. Moss, jade, yellow-green and fern palette with amber, turquoise and floral purple accents; organic silhouettes distinct from frozen or crystal creatures. No ground, text, shadows, grid, extra sprites or white backdrop. Background fully transparent, alpha zero throughout the gutters.
+
+- `flora_a` — lime arching fern, amber lantern flowers, jade shelf mushroom, teal reed fan, pink pitcher plants, curled moss fern, yellow spore columns, green lace lichen, round scarlet fruit shrub, pale root flower.
+- `flora_b` — violet coral fern, orange anemone blossom, jade ground rosette, hanging blue bell flowers, golden fan fungus, green curled reed, red branching lichen, striped seed bulbs, velvet turquoise moss, orchid with fan leaves.
+- `fauna_a` — green garden beetle, spotted yellow gecko, moss capped tortoise, large velvet green snail, orange garden cricket, fern tailed salamander, rose winged ground moth, moss back cave crab, striped green millipede, round burrowing mole.
+- `fauna_b` — jade frog, purple shell isopod, seed carrying mouse, leaf wing walking insect, blue spotted slug, green horned beetle, copper garden skink, pale hairy caterpillar, golden cave shrimp, long eared moss hare.
+- `predators` — long legged spore spider, green orchid mantis, fern plated cave raptor, black vine jaguar, thorn shelled scorpion, giant spore centipede, jade armored crocodile, red pitcher mimic quadruped, orchid viper, root claw burrowing beast.
+
+Prompt dels atles de marxa, amb l’atles de repòs corresponent de referència.
+
+> Using the ten exact sprites in the reference from the lush subterranean gardens of original game Subterra Mars, create a tall portrait PNG with 4 equal columns and 10 equal rows. One row per reference species, read left to right then top to bottom. Show four consecutive distinct left-facing three-quarter pixel-art walk poses for each, identical subject identity, ground baseline and scale; crawlers contract and extend. Keep every pose inside a generous transparent gutter, no shadows, floor, text or lines. Real alpha zero in all empty areas. Strict aligned grid throughout the sheet with no additional padding before or after the first or last rows.
+
+## 05/12/2026 — Sensor i persecució dels depredadors
+
+- Sensor a l’esquerra de la zona de joc, sobre la barra de navegació. Detecta el depredador viu més proper fins a 225 unitats, amb distància i direcció de pantalla encara que estigui en una altra sala. Els ecos no descobreixen sales.
+- Els depredadors es mouen més de pressa i fan més mal. Poden esquivar alguns trets i preparar un atac fort anunciat al HUD. El projector continua exigint abast i línia de tir.
+- Els depredadors alertats poden continuar la persecució per les galeries. A intervals variables, un depredador pot deixar la seva sala i patrullar una altra sala accessible. La sala de la base queda exclosa de la persecució.
+- Godot headless ha validat el radar a distància, un trajecte real de generació procedural, la migració de sala, el tret, el cop fort i una sortida de patrulla. Pendent ajustar el balanç i revisar el radar visualment durant una expedició completa.
+
+## 05/12/2026 — Radar i bateria de polsos
+- El radar comparteix les dimensions de la fitxa del cadàver. El projector usa els recanvis automàticament en disparar i el taller només ofereix comprar-los. Godot headless ha validat el consum del recanvi amb un tret real.
+
+## 05/12/2026 — Aportacions a Investigació
+
+- S’actualitza la fitxa en obrir Investigació o seleccionar-ne la pestanya. Això evita que la pantalla conservi el bloqueig del camp després d’arribar a la base.
+- Godot headless ha verificat que, en reobrir la mateixa pestanya a la base exterior, es pot aportar ferro al vestit i es descompta de la motxilla abans de tocar el magatzem. Pendent de comprovació visual en partida.

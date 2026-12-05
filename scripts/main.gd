@@ -1210,7 +1210,7 @@ var refinery_hud_level_label: Label
 var storage_hud_level_label: Label
 var storage_hud_meter: ProgressBar
 var storage_hud_load: Label
-var pulse_battery_supply_button: Button
+var pulse_battery_supply_display: Control
 var backpack_hud_load: Label
 var backpack_hud_level_and_fill: Label
 var backpack_hud_meter: ProgressBar
@@ -1249,6 +1249,7 @@ var material_sites: Dictionary = {}
 var collected_materials: Dictionary = {}
 var materials_in_pack := 0
 var death_dialog: AcceptDialog
+const CORPSE_NOTICE_SIZE := Vector2(168.0, 116.0)
 var dead_corpse_notice: PanelContainer
 var dead_corpse_notice_label: Label
 var dead_corpse_notice_record: Dictionary
@@ -1309,6 +1310,44 @@ var beacon_waves_toggle: CheckButton
 var show_findings := true
 const FLASHLIGHT_USABLE_DOT := 0.68
 const FLORA_SPECIES := {
+	"flors_fanal_jardi": {"biome": 10, "color": "a9d77c", "name": "Fanals d’ambre", "description": "Les flors grogues pengen de tiges fines."},
+	"bolet_jade": {"biome": 10, "color": "a9d77c", "name": "Bolet de jade", "description": "Creix en lleixes verdes sobre la roca humida."},
+	"jonc_ventall": {"biome": 10, "color": "a9d77c", "name": "Jonc de ventall", "description": "Les fulles rígides s’obren en ventall."},
+	"gerra_rosa": {"biome": 10, "color": "a9d77c", "name": "Gerra rosada", "description": "Les fulles formen gerres obertes de color rosa."},
+	"espiral_molsa": {"biome": 10, "color": "a9d77c", "name": "Espiral de molsa", "description": "Els brots s’enrosquen sobre un coixí de molsa."},
+	"columna_espores": {"biome": 10, "color": "a9d77c", "name": "Columna d’espores", "description": "Les tiges verticals acaben en sacs groguencs."},
+	"liquen_randat": {"biome": 10, "color": "a9d77c", "name": "Liquen de randa", "description": "Forma una capa reticulada arran de roca."},
+	"arbust_grana": {"biome": 10, "color": "a9d77c", "name": "Arbust de grana", "description": "Les branques es corben sota el pes dels fruits."},
+	"flor_arrel": {"biome": 10, "color": "a9d77c", "name": "Flor d’arrel", "description": "Creix entre arrels i obre pètals pàl·lids."},
+	"falguera_coral": {"biome": 10, "color": "a9d77c", "name": "Falguera de corall", "description": "Es ramifica en frondes violetes."},
+	"flor_anemone": {"biome": 10, "color": "a9d77c", "name": "Flor d’anemone", "description": "Els filaments taronja s’obren com una anemone."},
+	"roseta_jade": {"biome": 10, "color": "a9d77c", "name": "Roseta de jade", "description": "Les fulles carnoses creixen en capes concèntriques."},
+	"campanes_blaves_jardi": {"biome": 10, "color": "a9d77c", "name": "Campanes blaves", "description": "Les flors blaves pengen dels brots."},
+	"bolet_ventall_daurat": {"biome": 10, "color": "a9d77c", "name": "Bolet de ventall daurat", "description": "Els barrets daurats creixen superposats."},
+	"jonc_cargolat": {"biome": 10, "color": "a9d77c", "name": "Jonc cargolat", "description": "La punta de les fulles forma una espiral."},
+	"liquen_ramat_vermell": {"biome": 10, "color": "a9d77c", "name": "Liquen ramificat vermell", "description": "Els brots vermells es bifurquen sobre la pedra."},
+	"beines_ratllades": {"biome": 10, "color": "a9d77c", "name": "Beines ratllades", "description": "Les beines inflades tenen franges fosques."},
+	"molsa_vellut": {"biome": 10, "color": "a9d77c", "name": "Molsa de vellut", "description": "Cobreix la roca amb una capa turquesa."},
+	"orquidia_ventall": {"biome": 10, "color": "a9d77c", "name": "Orquídia de ventall", "description": "Les flors sobresurten entre fulles en ventall."},
+	"falguera_gebre": {"biome": 7, "form": "molsa", "color": "a9e0f6", "name": "Falguera de gebre", "description": "Les frondes atrapen el gebre a les vores."},
+	"campana_gel": {"biome": 7, "form": "molsa", "color": "a9e0f6", "name": "Campana de glaç", "description": "Les campanes pengen com petits caramells."},
+	"jonc_nevat": {"biome": 7, "form": "molsa", "color": "a9e0f6", "name": "Jonc nevat", "description": "Les tiges fines creixen vora els tolls glaçats."},
+	"corall_gel": {"biome": 7, "form": "molsa", "color": "a9e0f6", "name": "Corall de glaç", "description": "Les branques rígides s’obren en forma de corall."},
+	"arbust_baies_gebre": {"biome": 7, "form": "molsa", "color": "a9e0f6", "name": "Arbust de baies gebrades", "description": "Les baies vermelles sobresurten entre les branques gebrades."},
+	"bolet_gel": {"biome": 7, "form": "molsa", "color": "a9e0f6", "name": "Bolet de glaç", "description": "Creix en lleixes superposades a la roca."},
+	"roseta_neu": {"biome": 7, "form": "molsa", "color": "a9e0f6", "name": "Roseta de neu", "description": "Les fulles blaves s’agrupen arran de terra."},
+	"espiral_gebre": {"biome": 7, "form": "molsa", "color": "a9e0f6", "name": "Espiral de gebre", "description": "Els brots es desenrotllen en espiral."},
+	"gerra_gelada": {"biome": 7, "form": "molsa", "color": "a9e0f6", "name": "Gerra gelada", "description": "Les fulles formen gerres cobertes de gebre."},
+	"herba_agulla": {"biome": 7, "form": "molsa", "color": "a9e0f6", "name": "Herba d’agulla", "description": "Les fulles blanques tenen forma d’agulla."},
+	"canya_gel": {"biome": 7, "form": "molsa", "color": "a9e0f6", "name": "Canya de glaç", "description": "Les tiges buides retenen petites gotes."},
+	"molsa_blava_glacial": {"biome": 7, "form": "molsa", "color": "a9e0f6", "name": "Molsa blava glacial", "description": "Forma coixins de color blau safir."},
+	"orquidia_hivern": {"biome": 7, "form": "molsa", "color": "a9e0f6", "name": "Orquídia d’hivern", "description": "Les flors violàcies creixen en racons protegits."},
+	"bulbs_salmorra": {"biome": 7, "form": "molsa", "color": "a9e0f6", "name": "Bulbs de salmorra", "description": "Els bulbs estriats acumulen aigua salada."},
+	"molsa_ploma": {"biome": 7, "form": "molsa", "color": "a9e0f6", "name": "Molsa de ploma", "description": "Té fulles fines que recorden una ploma."},
+	"salze_gebre": {"biome": 7, "form": "molsa", "color": "a9e0f6", "name": "Salze de gebre", "description": "Les branques flexibles suporten capes de gebre."},
+	"lliri_gel": {"biome": 7, "form": "molsa", "color": "a9e0f6", "name": "Lliri de glaç", "description": "Els pètals pàl·lids s’obren prop de l’aigua."},
+	"enfiladissa_gelada": {"biome": 7, "form": "molsa", "color": "a9e0f6", "name": "Enfiladissa gelada", "description": "La tija s’enrosca entre les esquerdes de la roca."},
+	"suculenta_translucida": {"biome": 7, "form": "molsa", "color": "a9e0f6", "name": "Suculenta translúcida", "description": "Les fulles deixen passar una mica de llum."},
 	"ventall_quars": {"biome": 4, "name": "Ventall de quars", "description": "Les frondes transparents s’obren en ventall."},
 	"perles_geoda": {"biome": 4, "name": "Perles de geoda", "description": "Els bulbs rodons brillen sobre tiges arran de terra."},
 	"campanes_ametista": {"biome": 4, "name": "Campanes d’ametista", "description": "Les flors penjants filtren la llum com un prisma."},
@@ -1363,6 +1402,62 @@ var flora_sites: Dictionary = {}
 var flora_species_by_room: Dictionary = {}
 var analyzed_flora: Dictionary = {}
 const FAUNA_SPECIES := {
+	"geco_groc": {"biome": 10, "color": "a9d77c", "name": "Geco groc", "description": "Les taques clares li cobreixen l’esquena."},
+	"tortuga_molsa": {"biome": 10, "color": "a9d77c", "name": "Tortuga de molsa", "description": "Porta una capa de molsa sobre la closca."},
+	"cargol_vellut": {"biome": 10, "color": "a9d77c", "name": "Cargol de vellut", "description": "La closca presenta una espiral ampla."},
+	"grill_taronja_jardi": {"biome": 10, "color": "a9d77c", "name": "Grill taronja", "description": "Fa salts curts entre les plantes."},
+	"salamandra_falguera": {"biome": 10, "color": "a9d77c", "name": "Salamandra de cua de falguera", "description": "La cua s’obre com una fronda."},
+	"arna_rosa": {"biome": 10, "color": "a9d77c", "name": "Arna rosada", "description": "Camina amb les ales plegades."},
+	"cranc_molsa": {"biome": 10, "color": "a9d77c", "name": "Cranc de molsa", "description": "La molsa li cobreix la part superior de la closca."},
+	"milpeus_ratllat": {"biome": 10, "color": "a9d77c", "name": "Milpeus ratllat", "description": "Les potes es mouen en ona sota el cos."},
+	"talp_rodo": {"biome": 10, "color": "a9d77c", "name": "Talp rodó", "description": "Remena la terra amb les potes davanteres."},
+	"granota_jade": {"biome": 10, "color": "a9d77c", "name": "Granota de jade", "description": "La pell verda el camufla entre les fulles."},
+	"isopode_pruna": {"biome": 10, "color": "a9d77c", "name": "Isòpode de closca pruna", "description": "La closca violàcia es divideix en plaques."},
+	"ratoli_llavors": {"biome": 10, "color": "a9d77c", "name": "Ratolí de llavors", "description": "Transporta llavors entre les arrels."},
+	"insecte_ala_fulla": {"biome": 10, "color": "a9d77c", "name": "Insecte d’ala de fulla", "description": "Les ales plegades tenen forma de fulla."},
+	"llimac_taques_blaves": {"biome": 10, "color": "a9d77c", "name": "Llimac de taques blaves", "description": "Les taques destaquen sobre el cos humit."},
+	"escarabat_banya_verda": {"biome": 10, "color": "a9d77c", "name": "Escarabat de banya verda", "description": "La banya sobresurt de la part frontal de la closca."},
+	"sauri_coure_jardi": {"biome": 10, "color": "a9d77c", "name": "Sauri de coure del jardí", "description": "Les escates recorden el coure envellit."},
+	"eruga_llanosa": {"biome": 10, "color": "a9d77c", "name": "Eruga llanosa", "description": "Avança arran de terra amb el cos ondulant."},
+	"gamba_daurada": {"biome": 10, "color": "a9d77c", "name": "Gamba daurada", "description": "Explora els tolls amb antenes llargues."},
+	"llebre_molsa": {"biome": 10, "color": "a9d77c", "name": "Llebre de molsa", "description": "S’atura amb les orelles alçades entre els joncs."},
+	"depredador_mantis_orquidia": {"biome": 10, "predator": true, "color": "a9d77c", "name": "Mantis orquídia", "description": "Es camufla entre les flors amb les urpes plegades."},
+	"depredador_rapinyaire_falguera": {"biome": 10, "predator": true, "color": "a9d77c", "name": "Rapinyaire de falguera", "description": "Les plaques del llom semblen fulles de falguera."},
+	"depredador_jaguar_enfiladis": {"biome": 10, "predator": true, "color": "a9d77c", "name": "Jaguar d’enfiladissa", "description": "Avança arran de terra entre les enfiladisses."},
+	"depredador_escorpi_espines": {"biome": 10, "predator": true, "color": "a9d77c", "name": "Escorpí d’espines", "description": "La closca té espines i la cua és llarga."},
+	"depredador_centpeus_espores": {"biome": 10, "predator": true, "color": "a9d77c", "name": "Centpeus d’espores", "description": "La filera de segments serpenteja entre arrels."},
+	"depredador_cocodril_jade": {"biome": 10, "predator": true, "color": "a9d77c", "name": "Cocodril de jade", "description": "Es desplaça amb el ventre a tocar del terra."},
+	"depredador_gerra_mimetica": {"biome": 10, "predator": true, "color": "a9d77c", "name": "Bèstia gerra", "description": "El llom imita les gerres rosades del jardí."},
+	"depredador_escurco_orquidia": {"biome": 10, "predator": true, "color": "a9d77c", "name": "Escurçó orquídia", "description": "Les escates imiten els pètals d’una orquídia."},
+	"depredador_urpa_arrel": {"biome": 10, "predator": true, "color": "a9d77c", "name": "Excavador d’urpes d’arrel", "description": "Les urpes corbades obren espai entre les arrels."},
+	"salamandra_neu": {"biome": 7, "color": "a9e0f6", "name": "Salamandra de neu", "description": "El cos pàl·lid es confon amb el glaç."},
+	"cranc_gel": {"biome": 7, "color": "a9e0f6", "name": "Cranc de glaç", "description": "Les pinces curtes l’ajuden a avançar entre les roques."},
+	"ratoli_llanos": {"biome": 7, "color": "a9e0f6", "name": "Ratolí llanós", "description": "El pèl espès sobresurt entre les plaques del llom."},
+	"cargol_gebre": {"biome": 7, "color": "a9e0f6", "name": "Cargol de gebre", "description": "S’arrossega sota una closca marcada per vetes blaves."},
+	"escarabat_neu": {"biome": 7, "color": "a9e0f6", "name": "Escarabat de neu", "description": "La closca clara cobreix gairebé tot el cos."},
+	"arna_blanca_glacial": {"biome": 7, "color": "a9e0f6", "name": "Arna blanca glacial", "description": "Es desplaça a peu amb les ales plegades."},
+	"gamba_salmorra": {"biome": 7, "color": "a9e0f6", "name": "Gamba de salmorra", "description": "Explora els tolls salats amb les antenes."},
+	"geco_gebre": {"biome": 7, "color": "a9e0f6", "name": "Geco gebrat", "description": "S’arrapa a la roca amb els dits oberts."},
+	"tortuga_gel": {"biome": 7, "color": "a9e0f6", "name": "Tortuga de glaç", "description": "Té una closca rodona amb vores blavoses."},
+	"excavador_ivori": {"biome": 7, "color": "a9e0f6", "name": "Excavador d’ivori", "description": "Es fica sota les pedres gràcies al cap reforçat."},
+	"grill_cian": {"biome": 7, "color": "a9e0f6", "name": "Grill de potes cian", "description": "Mou les antenes mentre avança amb passes curtes."},
+	"sauri_neu": {"biome": 7, "color": "a9e0f6", "name": "Sauri de neu", "description": "Les sis potes li donen estabilitat sobre el glaç."},
+	"milpeus_glacial": {"biome": 7, "color": "a9e0f6", "name": "Milpeus glacial", "description": "Avança amb una ona de potes sota els segments."},
+	"llebre_gel": {"biome": 7, "color": "a9e0f6", "name": "Llebre de glaç", "description": "Fa pauses breus entre desplaçaments ràpids."},
+	"llimac_glacial": {"biome": 7, "color": "a9e0f6", "name": "Llimac glacial", "description": "Estén el cos i deixa un rastre brillant."},
+	"granota_gel": {"biome": 7, "color": "a9e0f6", "name": "Granota de glaç", "description": "S’ajup abans de fer petits salts."},
+	"escorpi_ivori": {"biome": 7, "color": "a9e0f6", "name": "Escorpí d’ivori", "description": "Du la cua recollida quan patrulla."},
+	"eruga_gebre": {"biome": 7, "color": "a9e0f6", "name": "Eruga de gebre", "description": "Es corba i s’estira arran del terra."},
+	"ocell_cresta_gel": {"biome": 7, "color": "a9e0f6", "name": "Ocell de cresta gelada", "description": "Camina sobre el glaç amb les ales recollides."},
+	"depredador_mantis_gel": {"biome": 7, "predator": true, "color": "a9e0f6", "name": "Mantis glacial", "description": "Plega les urpes davanteres quan espera."},
+	"depredador_feli_neu": {"biome": 7, "predator": true, "color": "a9e0f6", "name": "Felí de neu", "description": "S’apropa arran de terra abans d’atacar."},
+	"depredador_cocodril_glacial": {"biome": 7, "predator": true, "color": "a9e0f6", "name": "Cocodril glacial", "description": "Té un musell ample i el llom protegit."},
+	"depredador_cranc_serrat": {"biome": 7, "predator": true, "color": "a9e0f6", "name": "Cranc serrat", "description": "Les vores serrades de les pinces atrapen les preses."},
+	"depredador_cuc_cuirassat": {"biome": 7, "predator": true, "color": "a9e0f6", "name": "Cuc cuirassat", "description": "Els segments cuirassats protegeixen el cos quan s’enrosca."},
+	"depredador_aranya_gebre": {"biome": 7, "predator": true, "color": "a9e0f6", "name": "Aranya de gebre", "description": "Les potes llargues li permeten travessar esquerdes."},
+	"depredador_ullals_gel": {"biome": 7, "predator": true, "color": "a9e0f6", "name": "Assetjador d’ullals de glaç", "description": "Els ullals sobresurten d’un cap recobert de glaç."},
+	"depredador_escurco_neu": {"biome": 7, "predator": true, "color": "a9e0f6", "name": "Escurçó de neu", "description": "Manté el cap alçat mentre vigila la sala."},
+	"depredador_rapinyaire_gebre": {"biome": 7, "predator": true, "color": "a9e0f6", "name": "Rapinyaire de gebre", "description": "Combina urpes llargues amb un llom espinós."},
 	"geco_cua_vidre": {"biome": 4, "name": "Geco de cua de vidre", "description": "Té una cua translúcida i el llom blau."},
 	"saltador_quars": {"biome": 4, "name": "Saltador de quars", "description": "Té les potes posteriors llargues i anguloses."},
 	"arna_opal": {"biome": 4, "name": "Arna d’òpals", "description": "Es mou per terra amb les ales plegades."},
@@ -3033,6 +3128,8 @@ func _draw() -> void:
 	var view := _view_rect()
 	if analysis_mode:
 		_draw_isometric_room()
+		if not taking_field_photo:
+			defence_system.draw_travellers(self)
 		_release_inactive_gallery_masks()
 		if _procedural_gallery_test:
 			_draw_procedural_gallery_test_overlays()
@@ -13531,6 +13628,8 @@ func _on_inventory_section_changed(tab: int) -> void:
 		_refresh_martian_relic_catalog()
 	elif tab == 2:
 		_refresh_biological_catalog()
+	elif tab == 4:
+		_refresh_permanent_technology_tab()
 
 func _workshop_state_snapshot() -> Dictionary:
 	var snapshot: Dictionary = {}
@@ -14821,17 +14920,9 @@ func _add_inventory_strip_group(groups: HBoxContainer, title: String, slots: Arr
 		if index in [STRIP_OXYGEN_SLOT, 5, STRIP_LADDER_SLOT, 10, STRIP_MEDKIT_SLOT, 1, STRIP_BIO_SCANNER_SLOT]:
 			footer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		if index == 19:
-			pulse_battery_supply_button = _new_reserve_button(func() -> void:
-				defence_system.reload_weapon(self)
-				_update_equipment_display()
-			, true)
-			# Pulse reserves share the helmet battery footer layout.
-			for connection in pulse_battery_supply_button.draw.get_connections():
-				pulse_battery_supply_button.draw.disconnect(connection.callable)
-			pulse_battery_supply_button.draw.connect(func() -> void:
-				_draw_supply_instances(pulse_battery_supply_button, int(defence_state.get("weapon_batteries", 0)), -1, PULSE_SPARE_ICON)
-			)
-			footer.add_child(pulse_battery_supply_button)
+			pulse_battery_supply_display = footer
+			footer.draw.connect(func() -> void:
+				_draw_supply_instances(footer, int(defence_state.get("weapon_batteries", 0)), -1, PULSE_SPARE_ICON))
 		if index in [1, STRIP_LADDER_SLOT, 10, STRIP_MEDKIT_SLOT]:
 			footer.draw.connect(_draw_supply_footer_panel.bind(footer, index))
 		var modifier_slots := {9: "botes", 4: "vestit", STRIP_MINING_SLOT: "mineria", STRIP_BIO_SCANNER_SLOT: "escaner", STRIP_OXYGEN_SLOT: "oxigen", 5: "casc",19:"arma",20:"escut"}
@@ -15042,13 +15133,8 @@ func _add_hud_percent_meter(body: VBoxContainer, color: Color) -> Dictionary:
 	return {"meter": meter, "amount": amount}
 
 func _update_pulse_battery_supply() -> void:
-	if not is_instance_valid(pulse_battery_supply_button):
-		return
-	var count := int(defence_state.get("weapon_batteries", 0))
-	var percent := 100.0 * float(defence_state.get("energy", 0.0)) / maxf(1.0, defence_system.weapon_capacity(int(defence_state.get("weapon_tier", 0))))
-	pulse_battery_supply_button.tooltip_text = "Canvia la bateria de polsos al 10%% o menys · %d recanvis" % count
-	pulse_battery_supply_button.disabled = count <= 0 or percent > 10.0
-	pulse_battery_supply_button.queue_redraw()
+	if is_instance_valid(pulse_battery_supply_display):
+		pulse_battery_supply_display.queue_redraw()
 
 func _add_resource_action_card(cards: GridContainer, title: String, facility_id: String, description: String, action: Callable) -> Dictionary:
 	var contents := _add_equipment_card(cards, Vector2(108 if facility_id == "storage" else 78, HUD_INVENTORY_CARD_HEIGHT))
@@ -15674,6 +15760,8 @@ func _open_inventory_tab(tab: int) -> void:
 	inventory_tabs.current_tab = tab
 	inventory_window.popup_centered(_inventory_tab_size(tab))
 	_update_inventory_screen()
+	if tab == 4:
+		_refresh_permanent_technology_tab()
 	_resize_inventory_tab(tab)
 	var resize := _resize_inventory_tab.bind(tab)
 	if not get_tree().process_frame.is_connected(resize):
@@ -17905,7 +17993,7 @@ func _pick_biome_species(species: Dictionary, depth: int, rng: RandomNumberGener
 	var native: Array[String] = []
 	for id in species:
 		if species[id].get("predator",false): continue
-		if biome in [1, 4] and not preload("res://scripts/oxide_organism_sprites.gd").is_redesigned(id):
+		if biome in [1, 4, 7, 10] and not preload("res://scripts/oxide_organism_sprites.gd").is_redesigned(id):
 			continue
 		if basic_scanner_only and id in ["molsa_ferrica", "escarabat_ferric"]:
 			continue
@@ -18322,7 +18410,7 @@ func _fauna_safe_patrol(cave_id: int) -> PackedVector2Array:
 				if clear_edge:
 					parents[next] = cell
 					queue.append(next)
-		if _biome_at_depth(current_level) in [1, 4] or grid.get_point_position(best).distance_to(grid.get_point_position(first)) < 14.0:
+		if _biome_at_depth(current_level) in [1, 4, 7, 10] or grid.get_point_position(best).distance_to(grid.get_point_position(first)) < 14.0:
 			best = farthest
 		var cell := best
 		while cell != first:
@@ -18361,7 +18449,7 @@ func _fauna_position(cave_id: int, time_offset: float = 0.0) -> Vector2:
 	if movement == 2:
 		phase = (phase + sin(phase * 7.0) * 0.09)
 	var along := clampf(phase * speed, 0.0, distance)
-	if _biome_at_depth(current_level) in [1, 4]:
+	if _biome_at_depth(current_level) in [1, 4, 7, 10]:
 		along = _natural_patrol_distance(cave_id, elapsed, distance, travel_time)
 	elif phase >= travel_time + pause:
 		along = distance - clampf((phase - travel_time - pause) * speed, 0.0, distance)
@@ -18399,6 +18487,8 @@ func _fauna_is_visible() -> bool:
 
 func _fauna_is_visible_in_room(cave_id: int) -> bool:
 	var corpse := defence_system.predator(self,cave_id)
+	if corpse.is_empty() and world.get("predators_v1", {}).has(cave_id):
+		return false # El depredador es dibuixa separat mentre travessa la galeria.
 	if not corpse.is_empty() and bool(corpse.alert) and _cave_at_position(unit_position)==cave_id: return true
 	if not corpse.is_empty() and float(corpse.hp)<=0:
 		return _room_is_fully_lit(cave_id) or _is_revealed(corpse.position)
@@ -19160,7 +19250,7 @@ func _layout_room_controls() -> void:
 	navigation_panel.position = Vector2(left_edge+(available_width - navigation_panel.size.x * scale) * 0.5,
 		equipment_bar.position.y - navigation_panel.size.y * scale - 8.0)
 	if is_instance_valid(dead_corpse_notice) and dead_corpse_notice.visible:
-		dead_corpse_notice.size = Vector2(168.0, 116.0)
+		dead_corpse_notice.size = CORPSE_NOTICE_SIZE
 		var gap_left := navigation_panel.position.x + navigation_panel.size.x * scale + 8.0
 		var gap_right := level_panel.position.x - 8.0
 		var gap_width := gap_right - gap_left
@@ -20566,14 +20656,10 @@ func _handle_world_left_click(screen_position: Vector2) -> void:
 	# Disparem només si el clic normal cau sobre un depredador viu i visible.
 	# La resta de clics conserven l'anàlisi i les interaccions existents.
 	if analysis_mode:
-		var hostile := defence_system.predator(self, _cave_at_position(unit_position))
-		if not hostile.is_empty() and float(hostile.get("hp", 0.0)) > 0.0:
-			var enemy_room := int(hostile.get("cave_id", -1))
-			var visible := _fauna_is_visible_in_room(enemy_room) or (
-				bool(hostile.get("alert", false)) and unit_position.distance_to(hostile.position) <= 31.0)
-			if visible and defence_system.sprite_rect(self, hostile.position).has_point(screen_position):
-				defence_system.fire(self)
-				return
+		var hostile := defence_system.enemy_at_screen(self, screen_position)
+		if not hostile.is_empty():
+			defence_system.fire(self, hostile)
+			return
 	if _clear_rockfall_at(screen_position): return
 	if defence_system.recover_click(self,screen_position): return
 	if _try_recover_dead_explorer(screen_position): return
@@ -21061,9 +21147,12 @@ func _build_equipment_report(content: VBoxContainer) -> void:
 	var forecast := VBoxContainer.new()
 	forecast.add_theme_constant_override("separation", 6)
 	forecast_frame.add_child(forecast)
-	_add_equipment_label(forecast, "PREVISIÓ", 14, CYAN)
+	_add_equipment_label(forecast, "SUBMINISTRAMENTS" if surface_mode else "PREVISIÓ", 14, CYAN)
+	var oxygen_detail := "1 reserva d’oxigen" if oxygen_cartridges == 1 else "%d reserves d’oxigen" % oxygen_cartridges
 	if not surface_mode:
-		_add_diagnostic_row(forecast, "Oxigen del dipòsit", "Reserves totals · " + _equipment_time_text(oxygen_eta), CYAN, "oxygen_tank", 100.0 * oxygen_seconds / _oxygen_capacity())
+		oxygen_detail += " · " + _equipment_time_text(oxygen_eta) + " en total"
+	_add_diagnostic_row(forecast, "Oxigen del dipòsit", oxygen_detail, CYAN, "oxygen_tank", 100.0 * oxygen_seconds / _oxygen_capacity())
+	if not surface_mode:
 		_add_diagnostic_row(forecast, "Asfíxia", "Sense recuperar oxigen · " + _equipment_time_text(asphyxia_eta), CYAN, "health")
 		_add_diagnostic_row(forecast, "Integritat del vestit", "Fins a 0% · " + _equipment_time_text(suit_eta) if suit_eta < INF else "Sense desgast ambiental actiu", CYAN, "suit", suit_integrity)
 		if fatigue_eta < INF:
@@ -21099,6 +21188,18 @@ func _build_equipment_report(content: VBoxContainer) -> void:
 		var target := FIELD_REPAIR_FAULTS.find(fault)
 		var condition_key: String = "oxigen" if fault == "diposit" else fault
 		_add_diagnostic_row(damage, _field_repair_fault_label(target), effects.get(fault, ""), ORANGE, FIELD_REPAIR_EQUIPMENT[target], float(condition.get(condition_key, 100.0)))
+	var condition_keys := ["vestit", "botes", "mineria", "escaner", "casc", "oxigen", "supply_drone", "escut", "arma", "backpack"]
+	var wear_heading := false
+	for index in range(condition_keys.size()):
+		var key: String = condition_keys[index]
+		var integrity := float(condition[key])
+		var id: String = FIELD_REPAIR_EQUIPMENT[index]
+		if id == "shield" or integrity > 25.0 or not _field_repair_fault_label(index).is_empty():
+			continue
+		if not wear_heading:
+			_add_equipment_label(damage, "EQUIP AMB DESGAST GREU", 13, ORANGE)
+			wear_heading = true
+		_add_diagnostic_row(damage, TECHNOLOGY_EQUIPMENT[id], "Fora de servei · Cal reparar" if integrity <= 0.0 else "", ORANGE, id, integrity)
 	if flashlight_spares <= 0 and flashlight_charge <= 0.0:
 		_add_diagnostic_row(damage, "Sense llum", "A la foscor l’expedició pot acabar immediatament.", ORANGE)
 	if health <= 30.0:
@@ -22910,7 +23011,7 @@ func _recover_stuck_explorer() -> void:
 	queue_redraw()
 	_save_active_profile()
 
-func _find_path(from: Vector2, to: Vector2, gallery: Dictionary = {}, known_galleries_only: bool = false, explore_room: int = -1, completed_only: bool = false) -> Array[Vector2]:
+func _find_path(from: Vector2, to: Vector2, gallery: Dictionary = {}, known_galleries_only: bool = false, explore_room: int = -1, completed_only: bool = false, ignore_fog: bool = false) -> Array[Vector2]:
 	if gallery.is_empty() and explore_room<0 and _cave_at_position(from)>=0 and _cave_at_position(to)>=0 and _cave_at_position(from)!=_cave_at_position(to):
 		return _find_graph_gallery_route(from,to,known_galleries_only,completed_only)
 	var path: Array[Vector2] = []
@@ -22942,7 +23043,7 @@ func _find_path(from: Vector2, to: Vector2, gallery: Dictionary = {}, known_gall
 			if next.x < 0 or next.x >= grid_size.x or next.y < 0 or next.y >= grid_size.y:
 				continue
 			var next_index := next.y * grid_size.x + next.x
-			if mask[next_index] == 0 or (explore_room < 0 and not dev_mode and revealed_mask[next_index] == 0) or previous[next_index] != -2:
+			if mask[next_index] == 0 or (not ignore_fog and explore_room < 0 and not dev_mode and revealed_mask[next_index] == 0) or previous[next_index] != -2:
 				continue
 			if explore_room >= 0 and not explore_unknown and revealed_mask[next_index] == 0:
 				continue
@@ -22984,6 +23085,8 @@ func _find_path(from: Vector2, to: Vector2, gallery: Dictionary = {}, known_gall
 	for index in range(1, reversed_path.size()):
 		var cell_index: int = reversed_path[index]
 		path.append(Vector2((float(cell_index % grid_size.x) + 0.5) * cell_size, (float(cell_index / grid_size.x) + 0.5) * cell_size))
+	if ignore_fog:
+		return path
 	if completed_only:
 		# Automatic returns retain the validated cell route. Replacing portions
 		# with nearby corridor centerlines can introduce shortcuts at crossings.

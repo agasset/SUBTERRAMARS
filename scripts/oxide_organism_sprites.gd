@@ -18,6 +18,28 @@ const CRYSTAL_FAUNA_B := ["escarabat_calcedonia","granota_taques_violeta","milpe
 const CRYSTAL_PREDATORS := ["depredador_cristalli","depredador_centpeus_fluorita","depredador_aranya_cobalt","depredador_caiman_quars","depredador_urpa_ametista","depredador_ullals_prisma","depredador_mandibula_serra","depredador_cranc_bessons","depredador_assetjador_quars","depredador_mantis_prisma"]
 const CRYSTAL_ATLAS_GROUPS := {"flora_a": CRYSTAL_FLORA_A, "flora_b": CRYSTAL_FLORA_B, "fauna_a": CRYSTAL_FAUNA_A, "fauna_b": CRYSTAL_FAUNA_B, "predators": CRYSTAL_PREDATORS}
 const CRYSTAL_WALK_GROUPS := {"fauna_a": CRYSTAL_FAUNA_A, "fauna_b": CRYSTAL_FAUNA_B, "predators": CRYSTAL_PREDATORS}
+const GLACIAL_FLORA_A := ["falguera_gebre","campana_gel","molsa_glacial","jonc_nevat","corall_gel","arbust_baies_gebre","bolet_gel","roseta_neu","espiral_gebre","gerra_gelada"]
+const GLACIAL_FLORA_B := ["herba_agulla","canya_gel","molsa_blava_glacial","orquidia_hivern","bulbs_salmorra","molsa_ploma","salze_gebre","lliri_gel","enfiladissa_gelada","suculenta_translucida"]
+const GLACIAL_FAUNA_A := ["isopode_glacial","salamandra_neu","cranc_gel","ratoli_llanos","cargol_gebre","escarabat_neu","arna_blanca_glacial","gamba_salmorra","geco_gebre","tortuga_gel"]
+const GLACIAL_FAUNA_B := ["excavador_ivori","grill_cian","sauri_neu","milpeus_glacial","llebre_gel","llimac_glacial","granota_gel","escorpi_ivori","eruga_gebre","ocell_cresta_gel"]
+const GLACIAL_PREDATORS := ["depredador_glacial","depredador_mantis_gel","depredador_feli_neu","depredador_cocodril_glacial","depredador_cranc_serrat","depredador_cuc_cuirassat","depredador_aranya_gebre","depredador_ullals_gel","depredador_escurco_neu","depredador_rapinyaire_gebre"]
+const GLACIAL_ATLAS_GROUPS := {"flora_a": GLACIAL_FLORA_A, "flora_b": GLACIAL_FLORA_B, "fauna_a": GLACIAL_FAUNA_A, "fauna_b": GLACIAL_FAUNA_B, "predators": GLACIAL_PREDATORS}
+const GLACIAL_WALK_GROUPS := {"fauna_a": GLACIAL_FAUNA_A, "fauna_b": GLACIAL_FAUNA_B, "predators": GLACIAL_PREDATORS}
+const GARDEN_FLORA_A := ["falguera_jardi","flors_fanal_jardi","bolet_jade","jonc_ventall","gerra_rosa","espiral_molsa","columna_espores","liquen_randat","arbust_grana","flor_arrel"]
+const GARDEN_FLORA_B := ["falguera_coral","flor_anemone","roseta_jade","campanes_blaves_jardi","bolet_ventall_daurat","jonc_cargolat","liquen_ramat_vermell","beines_ratllades","molsa_vellut","orquidia_ventall"]
+const GARDEN_FAUNA_A := ["escarabat_jardi","geco_groc","tortuga_molsa","cargol_vellut","grill_taronja_jardi","salamandra_falguera","arna_rosa","cranc_molsa","milpeus_ratllat","talp_rodo"]
+const GARDEN_FAUNA_B := ["granota_jade","isopode_pruna","ratoli_llavors","insecte_ala_fulla","llimac_taques_blaves","escarabat_banya_verda","sauri_coure_jardi","eruga_llanosa","gamba_daurada","llebre_molsa"]
+const GARDEN_PREDATORS := ["depredador_jardi","depredador_mantis_orquidia","depredador_rapinyaire_falguera","depredador_jaguar_enfiladis","depredador_escorpi_espines","depredador_centpeus_espores","depredador_cocodril_jade","depredador_gerra_mimetica","depredador_escurco_orquidia","depredador_urpa_arrel"]
+const GARDEN_ATLAS_GROUPS := {"flora_a": GARDEN_FLORA_A, "flora_b": GARDEN_FLORA_B, "fauna_a": GARDEN_FAUNA_A, "fauna_b": GARDEN_FAUNA_B, "predators": GARDEN_PREDATORS}
+const GARDEN_WALK_GROUPS := {"fauna_a": GARDEN_FAUNA_A, "fauna_b": GARDEN_FAUNA_B, "predators": GARDEN_PREDATORS}
+const BIOME_ATLASES := {
+	"oxidades": ATLAS_GROUPS, "cristallines": CRYSTAL_ATLAS_GROUPS,
+	"glacials": GLACIAL_ATLAS_GROUPS, "jardins": GARDEN_ATLAS_GROUPS,
+}
+const BIOME_WALKS := {
+	"oxidades": WALK_GROUPS, "cristallines": CRYSTAL_WALK_GROUPS,
+	"glacials": GLACIAL_WALK_GROUPS, "jardins": GARDEN_WALK_GROUPS,
+}
 
 static var _sheets: Dictionary = {}
 static var _entries: Dictionary = {}
@@ -25,7 +47,13 @@ static var _walk_cycles: Dictionary = {}
 
 static func is_redesigned(id: String) -> bool:
 	var family := id.get_slice("~", 0)
-	return _contains_family(family, ATLAS_GROUPS) or _contains_family(family, CRYSTAL_ATLAS_GROUPS)
+	return not _atlas_biome(family, BIOME_ATLASES).is_empty()
+
+static func _atlas_biome(family: String, atlases: Dictionary) -> String:
+	for biome in atlases:
+		if _contains_family(family, atlases[biome]):
+			return biome
+	return ""
 
 static func _contains_family(family: String, groups: Dictionary) -> bool:
 	for group in groups.values():
@@ -130,9 +158,8 @@ static func _entry(family: String) -> Dictionary:
 			var column := int(PILOT_COLUMNS[family])
 			_entries[family] = {"texture": pilot[0], "rest": pilot[1][column], "active": pilot[1][column + 5]}
 			return _entries[family]
-	var crystalline := _contains_family(family, CRYSTAL_ATLAS_GROUPS)
-	var groups := CRYSTAL_ATLAS_GROUPS if crystalline else ATLAS_GROUPS
-	var atlas_name := "cristallines" if crystalline else "oxidades"
+	var atlas_name := _atlas_biome(family, BIOME_ATLASES)
+	var groups: Dictionary = BIOME_ATLASES.get(atlas_name, {})
 	for group in groups:
 		var index: int = groups[group].find(family)
 		if index >= 0:
@@ -153,9 +180,8 @@ static func _walk_cycle(family: String) -> Dictionary:
 		sheet = _load_atlas(WALK_PATH, columns, 3, true)
 		row = int(WALK_ROWS[family])
 	else:
-		var crystalline := _contains_family(family, CRYSTAL_WALK_GROUPS)
-		var groups := CRYSTAL_WALK_GROUPS if crystalline else WALK_GROUPS
-		var biome_name := "cristallines" if crystalline else "oxidades"
+		var biome_name := _atlas_biome(family, BIOME_WALKS)
+		var groups: Dictionary = BIOME_WALKS.get(biome_name, {})
 		for group in groups:
 			row = groups[group].find(family)
 			if row < 0:
@@ -211,7 +237,7 @@ static func draw(canvas: CanvasItem, anchor: Vector2, id: String, extent: float,
 		return false
 	var other: Rect2 = entry.rest if active else entry.active
 	var frame_extent := maxf(maxf(source.size.x, source.size.y), maxf(other.size.x, other.size.y))
-	var plant := family in FLORA_A or family in FLORA_B or family in CRYSTAL_FLORA_A or family in CRYSTAL_FLORA_B
+	var plant := _atlas_biome(family, BIOME_WALKS).is_empty()
 	var moving := not plant and not centered and clock >= 0.0 and motion > 0.0
 	var cadence := 5.0 if family.begins_with("cargol_") else 8.0
 	var frame := floori(clock * cadence + posmod(hash(id), 6))

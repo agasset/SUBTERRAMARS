@@ -27,10 +27,11 @@ var hit_health := 0.0
 var combat_warning_left := 0.0
 var combat_alarm_left := 0.0
 var radar_ping_left: float = 0.0
-const RADAR_RANGE: float = 155.0
+const RADAR_RANGE: float = 225.0
+var roam_clock := 22.0
 const ARMOR_START: int = 2
 const VULNERABILITY_SECONDS: float = 3.2
-const COMBAT_VERSION: int = 2
+const COMBAT_VERSION: int = 3
 var warned_room := ""
 var weapon_offer: Label
 var shield_offer: Label
@@ -39,7 +40,6 @@ var shield_upgrade: Button
 var shield_repair_button: Button
 var weapon_repair_button: Button
 var weapon_battery_button: Button
-var weapon_reload_button: Button
 const WEAPON_BATTERY_IRON_COST: int = 1
 const WEAPON_MAX_SPARE_BATTERIES: int = 5
 const WEAPON_START_SPARE_BATTERIES: int = 2
@@ -60,6 +60,7 @@ func reset() -> void:
 	combat_warning_left=0.0
 	combat_alarm_left=0.0
 	radar_ping_left=0.0
+	roam_clock = randf_range(18.0, 40.0)
 
 static func defaults() -> Dictionary:
 	return {"weapon_tier":0,"shield_tier":0,"energy":100.0,"weapon_batteries":WEAPON_START_SPARE_BATTERIES,"weapon_integrity":100.0,"shield":40.0,"enabled":true,"cooldown":0.0,"recharge_delay":0.0}
@@ -85,22 +86,22 @@ static func restored(saved: Dictionary) -> Dictionary:
 
 static func stats(depth: int) -> Dictionary:
 	# Combat de supervivència: necessita diversos polsos i gestionar finestres de vulnerabilitat.
-	return {"hp":118.0 + 14.0 * depth, "damage":6.5 + 1.45 * depth,
-		"speed":22.0 + 1.8 * depth, "cooldown":maxf(0.85, 1.65 - 0.025 * depth),
+	return {"hp":132.0 + 15.0 * depth, "damage":10.0 + 1.65 * depth,
+		"speed":28.0 + 1.9 * depth, "cooldown":maxf(0.85, 1.52 - 0.025 * depth),
 		"windup":maxf(0.55, 0.85 - 0.012 * depth), "awareness":80.0 + depth * 2.0}
 
 func _ensure_combat_profile(game, enemy: Dictionary) -> void:
 	# Les partides antigues mantenen els enemics morts i mig ferits.
 	if int(enemy.get("combat_version", 0)) >= COMBAT_VERSION:
 		return
-	var old_max: float = 26.0 + 4.0 * float(game.current_level)
+	var old_max: float = float(enemy.get("max_hp", 26.0 + 4.0 * float(game.current_level)))
 	var new_max: float = float(stats(game.current_level).hp)
 	var current_hp: float = float(enemy.get("hp", old_max))
 	if current_hp > 0.0:
 		enemy["hp"] = new_max * clampf(current_hp / old_max, 0.05, 1.0)
 	enemy["max_hp"] = new_max
-	enemy["armor"] = ARMOR_START if current_hp > 0.0 else 0
-	enemy["vulnerable_left"] = 0.0
+	enemy["armor"] = int(enemy.get("armor", ARMOR_START)) if current_hp > 0.0 else 0
+	enemy["vulnerable_left"] = float(enemy.get("vulnerable_left", 0.0))
 	enemy["combat_version"] = COMBAT_VERSION
 
 func ensure(game) -> void:
@@ -117,9 +118,9 @@ func ensure(game) -> void:
 		if not game._fauna_ground_is_clear(point,room): continue
 		var entry := {"position":point,"home":point,"cave_id":room,"hp":stats(game.current_level).hp,"facing":Vector2(1,1),"cooldown":1.0,"windup":0.0,"stun":0.0,"alert":false,"biome":biome,
 			"armor":ARMOR_START,"vulnerable_left":0.0,"max_hp":stats(game.current_level).hp,"combat_version":COMBAT_VERSION}
-		if biome in [1, 4]:
-			var species_pool: Array = OxideOrganisms.PREDATORS if biome == 1 else OxideOrganisms.CRYSTAL_PREDATORS
-			var species_seed: String = "oxide_predator_species" if biome == 1 else "crystal_predator_species"
+		if biome in [1, 4, 7, 10]:
+			var species_pool: Array = {1: OxideOrganisms.PREDATORS, 4: OxideOrganisms.CRYSTAL_PREDATORS, 7: OxideOrganisms.GLACIAL_PREDATORS, 10: OxideOrganisms.GARDEN_PREDATORS}[biome]
+			var species_seed: String = {1: "oxide_predator_species", 4: "crystal_predator_species", 7: "glacial_predator_species", 10: "garden_predator_species"}[biome]
 			entry["species"] = species_pool[posmod(hash([game.world.seed, room, species_seed]), species_pool.size())]
 		else:
 			entry["species"] = FAMILIES[biome]
@@ -130,13 +131,47 @@ func ensure(game) -> void:
 		if predators.size() >= 2: break
 		predators[candidate.cave_id] = candidate
 	for room in predators:
+		if not predators[room].has("displaced_species"):
+			predators[room].displaced_species = game.fauna_species_by_room.get(room, "")
 		game.fauna_species_by_room[room] = predators[room].get("species", FAMILIES[biome])
 	game.world["predators_v1"]=predators
 	game.world["predator_patrol_layout_v1"] = true
 	game.fauna_safe_paths.clear()
 
 func predator(game, room: int) -> Dictionary:
-	return game.world.get("predators_v1",{}).get(room,{})
+	var enemy: Dictionary = game.world.get("predators_v1",{}).get(room,{})
+	if enemy.has("travel_destination") and game._cave_at_position(enemy.position) != room:
+		return {}
+	return enemy
+
+func _nearest_live_enemy(game, range_limit: float, require_line: bool = false) -> Dictionary:
+	var best := range_limit
+	var result := {}
+	for enemy: Dictionary in game.world.get("predators_v1", {}).values():
+		if float(enemy.hp) <= 0.0:
+			continue
+		var distance: float = game.unit_position.distance_to(enemy.position)
+		if distance <= best and (not require_line or game._segment_is_walkable(game.unit_position, enemy.position, true)):
+			best = distance
+			result = enemy
+	return result
+
+func enemy_at_screen(game, screen: Vector2) -> Dictionary:
+	for enemy: Dictionary in game.world.get("predators_v1", {}).values():
+		if float(enemy.hp) > 0.0 and _can_see_enemy(game, enemy) and sprite_rect(game, enemy.position).has_point(screen):
+			return enemy
+	return {}
+
+func _can_see_enemy(game, enemy: Dictionary) -> bool:
+	var room: int = game._cave_at_position(enemy.position)
+	return (room >= 0 and not enemy.has("travel_destination") and game._fauna_is_visible_in_room(room)) or (
+		game.unit_position.distance_to(enemy.position) <= RADAR_RANGE and game._is_revealed(enemy.position)
+		and game._segment_is_walkable(game.unit_position, enemy.position, true))
+
+func draw_travellers(game) -> void:
+	for enemy: Dictionary in game.world.get("predators_v1", {}).values():
+		if enemy.has("travel_destination") and game._cave_at_position(enemy.position) != int(enemy.cave_id) and _can_see_enemy(game, enemy):
+			draw_creature(game, enemy)
 
 func _grid(game, room: int) -> AStarGrid2D:
 	if grids.has(room): return grids[room]
@@ -223,6 +258,124 @@ func _move(game, enemy: Dictionary, delta: float, speed: float) -> void:
 	enemy.striding = not Vector2(enemy.position).is_equal_approx(next)
 	enemy.position=next
 
+func _start_travel(game, enemy: Dictionary, corridor: Dictionary, destination: int) -> bool:
+	var cave: Dictionary = game.world.caves[destination]
+	var reserved: Array[Vector2] = []
+	var target: Vector2 = game._sample_room_site(cave, RandomNumberGenerator.new(), 18.0, reserved)
+	if not target.is_finite() or not game._fauna_ground_is_clear(target, destination):
+		return false
+	var route: Array[Vector2] = game._find_path(enemy.position, target, corridor, false, -1, false, true)
+	if route.is_empty():
+		return false
+	enemy.travel_destination = destination
+	enemy.travel_route = PackedVector2Array(route)
+	enemy.windup = 0.0
+	enemy.erase("dodge_target")
+	return true
+
+func _move_between_rooms(game, predators: Dictionary, enemy: Dictionary, delta: float) -> void:
+	var route: PackedVector2Array = enemy.travel_route
+	var origin := int(enemy.cave_id)
+	if not route.is_empty():
+		var before := Vector2(enemy.position)
+		var next := before.move_toward(route[0], (36.0 if bool(enemy.alert) else 19.0) * delta)
+		if not game._segment_is_walkable(before, next, true):
+			# Wait for the obstruction to clear instead of crossing it.
+			return
+		enemy.facing = before.direction_to(next)
+		enemy.striding = not before.is_equal_approx(next)
+		enemy.position = next
+		if next.is_equal_approx(route[0]):
+			route.remove_at(0)
+			enemy.travel_route = route
+		return
+	var destination := int(enemy.travel_destination)
+	if predators.has(destination):
+		return
+	var displaced := str(enemy.get("displaced_species", ""))
+	if displaced.is_empty() or displaced == str(enemy.species):
+		game.fauna_sites.erase(origin)
+		game.fauna_species_by_room.erase(origin)
+	else:
+		game.fauna_species_by_room[origin] = displaced
+	enemy.displaced_species = game.fauna_species_by_room.get(destination, "")
+	enemy.cave_id = destination
+	enemy.erase("travel_destination")
+	enemy.erase("travel_route")
+	enemy.erase("patrol_waypoint")
+	enemy.erase("patrol_pause")
+	predators.erase(origin)
+	predators[destination] = enemy
+	if not game.fauna_sites.has(destination):
+		game.fauna_sites[destination] = enemy.position
+	game.fauna_species_by_room[destination] = enemy.species
+	paths.erase(origin)
+	paths.erase(destination)
+	path_clocks.erase(origin)
+	path_clocks.erase(destination)
+
+func _tick_predator_travel(game, predators: Dictionary, room: int, delta: float) -> void:
+	for enemy: Dictionary in predators.values():
+		if not enemy.has("travel_destination") or float(enemy.hp) <= 0.0:
+			continue
+		enemy.striding = false
+		_move_between_rooms(game, predators, enemy, delta)
+		return
+	roam_clock -= delta
+	var roam := roam_clock <= 0.0
+	if roam:
+		roam_clock = randf_range(24.0, 62.0)
+	var origins: Array = predators.keys()
+	if roam:
+		origins.shuffle()
+	for origin: int in origins:
+		var enemy: Dictionary = predators[origin]
+		if float(enemy.hp) <= 0.0 or origin == room:
+			continue
+		var hunting: bool = bool(enemy.alert) and game.unit_position.distance_to(enemy.position) < RADAR_RANGE * 1.5
+		if not hunting and not roam:
+			continue
+		enemy.travel_retry = maxf(0.0, float(enemy.get("travel_retry", 0.0)) - delta)
+		if enemy.travel_retry > 0.0:
+			continue
+		enemy.travel_retry = 1.0
+		var options := []
+		var pursuit_room := _pursuit_next_room(game, predators, origin, room) if hunting and room >= 0 else -1
+		for corridor: Dictionary in game.world.corridors:
+			if int(corridor.a) != origin and int(corridor.b) != origin:
+				continue
+			var destination := int(corridor.b) if int(corridor.a) == origin else int(corridor.a)
+			if predators.has(destination) or destination == int(game.world.entry) or destination == int(game.descent_access):
+				continue
+			if hunting and destination != pursuit_room and not game._point_inside_corridor(game.unit_position, corridor):
+				continue
+			options.append([corridor, destination])
+		options.shuffle()
+		for option in options:
+			if _start_travel(game, enemy, option[0], option[1]):
+				return
+
+func _pursuit_next_room(game, predators: Dictionary, origin: int, goal: int) -> int:
+	if goal in [int(game.world.entry), int(game.descent_access)]:
+		return -1
+	var routes := {origin: -1}
+	var queue: Array[int] = [origin]
+	var head := 0
+	while head < queue.size():
+		var room := queue[head]
+		head += 1
+		for corridor: Dictionary in game.world.corridors:
+			if int(corridor.a) != room and int(corridor.b) != room:
+				continue
+			var other := int(corridor.b) if int(corridor.a) == room else int(corridor.a)
+			if routes.has(other) or predators.has(other) or other in [int(game.world.entry), int(game.descent_access)]:
+				continue
+			routes[other] = other if room == origin else routes[room]
+			if other == goal:
+				return int(routes[other])
+			queue.append(other)
+	return -1
+
 func tick(game, delta: float) -> void:
 	game.defence_state.enabled=true
 	if game.inventory_window.visible:
@@ -258,12 +411,17 @@ func tick(game, delta: float) -> void:
 		refresh_ui(game)
 		return
 	var room: int = game._cave_at_position(game.unit_position)
+	_tick_predator_travel(game, predators, room, delta)
+	var radar_enemy := _nearest_live_enemy(game, RADAR_RANGE)
+	if not radar_enemy.is_empty() and radar_ping_left <= 0.0:
+		var distance: float = game.unit_position.distance_to(radar_enemy.position)
+		game.game_audio.play("radar_ping")
+		radar_ping_left = lerpf(0.33, 1.8, distance / RADAR_RANGE)
 	for patrol_room in predators:
 		var patrol_enemy: Dictionary = predators[patrol_room]
+		if patrol_enemy.has("travel_destination"):
+			continue
 		patrol_enemy.striding = false
-		if patrol_room != room and int(patrol_enemy.biome) in [1, 4]:
-			patrol_enemy.alert = false
-			patrol_enemy.windup = 0.0
 		if float(patrol_enemy.hp) <= 0.0 or (patrol_room == room and bool(patrol_enemy.alert)):
 			continue
 		var patrol_route: PackedVector2Array = game._fauna_safe_patrol(patrol_room)
@@ -271,7 +429,7 @@ func tick(game, delta: float) -> void:
 			continue
 		var waypoint := clampi(int(patrol_enemy.get("patrol_waypoint", 1)), 0, patrol_route.size() - 1)
 		var direction := int(patrol_enemy.get("patrol_direction", 1))
-		if int(patrol_enemy.biome) in [1, 4]:
+		if int(patrol_enemy.biome) in [1, 4, 7, 10]:
 			var pause_left := maxf(0.0, float(patrol_enemy.get("patrol_pause", 0.0)) - delta)
 			patrol_enemy.patrol_pause = pause_left
 			if pause_left > 0.0:
@@ -286,18 +444,22 @@ func tick(game, delta: float) -> void:
 			if point.is_equal_approx(patrol_route[waypoint]):
 				if waypoint == 0: direction = 1
 				elif waypoint == patrol_route.size() - 1: direction = -1
-				if int(patrol_enemy.biome) in [1, 4] and (waypoint == 0 or waypoint == patrol_route.size() - 1 or posmod(hash([game.world.seed, patrol_room, waypoint, direction]), 7) == 0):
+				if int(patrol_enemy.biome) in [1, 4, 7, 10] and (waypoint == 0 or waypoint == patrol_route.size() - 1 or posmod(hash([game.world.seed, patrol_room, waypoint, direction]), 7) == 0):
 					patrol_enemy.patrol_pause = 0.7 + float(posmod(hash([patrol_room, waypoint, direction]), 15)) * 0.1
 				patrol_enemy.patrol_waypoint = waypoint + direction
 				patrol_enemy.patrol_direction = direction
 	var enemy := predator(game,room)
+	if enemy.is_empty() and room != int(game.world.get("entry", -2)):
+		var nearby := _nearest_live_enemy(game, 34.0, true)
+		if nearby.has("travel_destination"):
+			enemy = nearby
 	if not enemy.is_empty():
 		_ensure_combat_profile(game, enemy)
 	var room_key := str([game.world.seed,game.current_level,room])
 	if room_key!=warned_room:
 		warned_room=room_key
 		if not enemy.is_empty() and float(enemy.hp)>0:
-			game._action_notice("FAUNA HOSTIL A LA SALA · Consulta el radar. Clica el depredador per disparar · Escut automàtic")
+			game._action_notice("FAUNA HOSTIL A PROP · Consulta el radar. Clica el depredador per disparar.")
 			game.game_audio.play("alarm")
 	var threat := false
 	if not enemy.is_empty() and float(enemy.hp)>0 and not game.inventory_window.visible:
@@ -306,15 +468,12 @@ func tick(game, delta: float) -> void:
 			nav_signature=signature; grids.clear(); paths.clear(); path_clocks.clear(); safe_edges.clear()
 		var config := stats(game.current_level)
 		var distance: float = game.unit_position.distance_to(enemy.position)
-		if distance <= RADAR_RANGE and radar_ping_left <= 0.0:
-			game.game_audio.play("radar_ping")
-			radar_ping_left = 0.36 if distance < 35.0 else (0.66 if distance < 70.0 else (1.10 if distance < 110.0 else 1.75))
 		var vulnerable: float = float(enemy.get("vulnerable_left", 0.0))
 		if vulnerable > 0.0:
 			enemy["vulnerable_left"] = maxf(0.0, vulnerable - delta)
 			if float(enemy.vulnerable_left) <= 0.0 and float(enemy.hp) > 0.0:
 				enemy["armor"] = 1 # Recupera només una capa de cuirassa.
-		threat = int(enemy.biome) in [1, 4] or distance < float(config.awareness)
+		threat = bool(enemy.alert) or distance < float(config.awareness)
 		if threat and not enemy.alert:
 			game.status_label.text="DEPREDADOR A PROP · CLICA EL DEPREDADOR PER DISPARAR · ESCUT AUTOMÀTIC"
 			game.game_audio.play("predator")
@@ -327,20 +486,34 @@ func tick(game, delta: float) -> void:
 		enemy.cooldown=maxf(0,float(enemy.cooldown)-delta)
 		enemy.stun=maxf(0,float(enemy.stun)-delta)
 		if threat and float(enemy.stun)<=0:
-			if float(enemy.windup)>0:
+			if enemy.has("dodge_target"):
+				var before := Vector2(enemy.position)
+				var dodge := Vector2(enemy.dodge_target)
+				var next := before.move_toward(dodge, float(config.speed) * 1.65 * delta)
+				if game._fauna_ground_is_clear(next, int(enemy.cave_id)) and game._segment_is_walkable(before, next, true):
+					enemy.position = next
+					enemy.striding = true
+				else:
+					next = dodge
+				if next.is_equal_approx(dodge):
+					enemy.erase("dodge_target")
+			elif float(enemy.windup)>0:
 				enemy.windup=maxf(0,float(enemy.windup)-delta)
-				if distance>31: enemy.windup=0.0
+				if distance>38: enemy.windup=0.0
 				elif float(enemy.windup)<=0:
 					if game._segment_is_walkable(enemy.position,game.unit_position,true):
 						attack_room=room
 						attack_from=enemy.position
 						attack_to=game.unit_position
 						attack_left=0.35
-						damage(game,float(config.damage))
+						damage(game,float(config.damage) * float(enemy.get("strike_power", 1.0)))
 					enemy.cooldown=config.cooldown
-			elif distance<=25 and float(enemy.cooldown)<=0:
+			elif distance<=31 and float(enemy.cooldown)<=0 and game._segment_is_walkable(enemy.position, game.unit_position, true):
 				enemy.windup=config.windup
-			elif distance>25:
+				enemy.strike_power = 1.45 if randf() < 0.30 else 1.0
+				if enemy.strike_power > 1.0:
+					enemy.windup *= 1.25
+			elif not enemy.has("travel_destination") and distance > 29.0:
 				# Persecució amb acceleracions i frenades, sense ignorar col·lisions.
 				var hunting_pace: float = 0.90 + 0.24 * (0.5 + 0.5 * sin(game.fauna_time * 3.3 + float(room)))
 				_move(game,enemy,delta,float(config.speed) * hunting_pace)
@@ -365,18 +538,18 @@ func damage(game, amount: float) -> void:
 	game._update_health_display()
 	if game.health<=0: game._end_expedition("ATAC D’UN DEPREDADOR")
 
-func fire(game) -> bool:
+func fire(game, chosen_enemy: Dictionary = {}) -> bool:
 	if game.surface_mode or game.taking_field_photo or game.inventory_window.visible or game.discovery_dialog.visible or game.death_dialog.visible: return false
 	var state: Dictionary = game.defence_state
 	var modifier: String=game.equipped_modifiers.get("arma","")
 	var energy_cost := 9.0 if modifier=="weapon_efficiency" else (15.0 if modifier=="weapon_focus" else 12.0)
 	if float(state.cooldown)>0: return false
-	if float(state.energy)<energy_cost:
-		game._action_notice("PROJECTOR SENSE CÀRREGA · Canvia la bateria de polsos des de l’inventari.")
+	if float(state.energy) < energy_cost and int(state.get("weapon_batteries", 0)) <= 0:
+		game._action_notice("PROJECTOR SENSE CÀRREGA · Compra bateries de polsos al taller.")
 		return false
 	var room: int = game._cave_at_position(game.unit_position)
-	var enemy := predator(game,room)
-	var target_known: bool = not enemy.is_empty() and (game._fauna_is_visible_in_room(room) or (bool(enemy.alert) and game.unit_position.distance_to(enemy.position)<=31))
+	var enemy := chosen_enemy if not chosen_enemy.is_empty() else _nearest_live_enemy(game, 70 + 8 * int(state.weapon_tier), true)
+	var target_known := not enemy.is_empty() and _can_see_enemy(game, enemy)
 	if enemy.is_empty() or float(enemy.hp)<=0 or not target_known:
 		game._action_notice("CAP DEPREDADOR VISIBLE A L’ABAST")
 		return false
@@ -386,7 +559,10 @@ func fire(game) -> bool:
 	if float(state.get("weapon_integrity", 100.0)) <= 0.0:
 		game._action_notice("PROJECTOR AVARIAT · REPARA'L AL TALLER")
 		return false
-	state.energy=float(state.energy)-energy_cost
+	if float(state.energy) < energy_cost:
+		state.weapon_batteries = int(state.weapon_batteries) - 1
+		state.energy = weapon_capacity(int(state.weapon_tier))
+	state.energy = float(state.energy) - energy_cost
 	state.weapon_integrity=maxf(0.0,float(state.weapon_integrity)-0.35)
 	state.cooldown=0.55
 	game._cancel_bio_scan()
@@ -407,8 +583,17 @@ func fire(game) -> bool:
 	else:
 		dealt *= 1.22 if float(enemy.get("vulnerable_left", 0.0)) > 0.0 else 0.55
 	enemy.hp = maxf(0.0, float(enemy.hp) - dealt)
-	enemy.stun = 0.28 if was_armored else 0.42
-	enemy.windup = 0.0
+	enemy.alert = true
+	enemy.stun = 0.10 if was_armored else 0.22
+	if not was_armored or float(enemy.hp) <= 0.0:
+		enemy.windup = 0.0
+	if float(enemy.hp) > 0.0 and not enemy.has("travel_destination") and randf() < 0.45:
+		var side := Vector2(game.unit_position).direction_to(enemy.position).orthogonal()
+		if randf() < 0.5:
+			side = -side
+		var dodge := Vector2(enemy.position) + side * 16.0
+		if game._fauna_ground_is_clear(dodge, int(enemy.cave_id)) and game._segment_is_walkable(enemy.position, dodge, true):
+			enemy.dodge_target = dodge
 	if float(enemy.hp) <= 0.0:
 		enemy.death_anim = DEATH_ANIMATION_SECONDS
 		enemy.death_angle = float(enemy.facing.angle())
@@ -424,7 +609,7 @@ func fire(game) -> bool:
 	game.game_audio.play("weapon")
 	if float(enemy.hp) <= 0.0:
 		game._unlock_achievement("SM_PREDATOR_KILL")
-		game.status_label.text = "DEPREDADOR ABATUT · ES POT OBSERVAR I RECOLLIR UNA MOSTRA"
+		game.status_label.text = "DEPREDADOR ABATUT" if enemy.has("travel_destination") else "DEPREDADOR ABATUT · ES POT OBSERVAR I RECOLLIR UNA MOSTRA"
 	elif was_armored and int(enemy.armor) == 0:
 		game.status_label.text = "CUIRASSA TRENCADA · DEPREDADOR VULNERABLE DURANT 3 SEGONS"
 	elif was_armored:
@@ -556,14 +741,15 @@ func draw_fx(game, canvas: CanvasItem) -> void:
 	if game.surface_mode or game.taking_field_photo: return
 	draw_radar(game,canvas)
 	if combat_warning_left>0:
-		var enemy := predator(game,game._cave_at_position(game.unit_position))
+		var enemy := _nearest_live_enemy(game, 58.0, true)
 		if not enemy.is_empty() and float(enemy.hp)>0:
 			var view: Rect2=game._view_rect()
 			var width: float=minf(480.0,view.size.x-24.0)
 			var rect := Rect2(Vector2(view.get_center().x-width*0.5,210),Vector2(width,64))
 			canvas.draw_rect(rect,Color("2d1118"))
 			canvas.draw_rect(rect,Color(1.0,0.28,0.18,0.65+0.35*sin(game.fauna_time*9)),false,3.0)
-			canvas.draw_string(ThemeDB.fallback_font,rect.position+Vector2(6,27),"T’ESTAN ATACANT!",HORIZONTAL_ALIGNMENT_CENTER,width-12,22,Color("fff0d5"))
+			var heading := "ATAC FORT IMMINENT" if float(enemy.windup) > 0.0 and float(enemy.get("strike_power", 1.0)) > 1.0 else "T’ESTAN ATACANT!"
+			canvas.draw_string(ThemeDB.fallback_font,rect.position+Vector2(6,27),heading,HORIZONTAL_ALIGNMENT_CENTER,width-12,22,Color("fff0d5"))
 			canvas.draw_string(ThemeDB.fallback_font,rect.position+Vector2(6,49),"CLICA EL DEPREDADOR · ALLUNYA’T",HORIZONTAL_ALIGNMENT_CENTER,width-12,12,Color("ffbd8b"))
 			var player: Vector2=game._world_to_screen(game.unit_position)-Vector2(0,20)
 			var direction: Vector2=player.direction_to(game._world_to_screen(enemy.position)-Vector2(0,20))
@@ -616,31 +802,10 @@ func build_ui(game, weapon_upgrades: Control, shield_upgrades: Control, shield_r
 	game._add_workshop_offer(weapon_repairs,"Reparació del projector","Restaura la integritat física del projector al 100%. La càrrega és independent.",weapon_repair_button)
 	weapon_battery_button=game._button("COMPRA BATERIA · 1 FERRO",Vector2.ZERO,Vector2.ZERO)
 	weapon_battery_button.pressed.connect(func() -> void: buy_weapon_battery(game))
-	var supply := game._add_workshop_offer(weapon_supplies, "Bateria de polsos", "Canvia-la amb un recanvi al 10% o menys.", weapon_battery_button) as Label
-	weapon_reload_button = game._button("CANVIA BATERIA", Vector2.ZERO, Vector2.ZERO, true)
-	weapon_reload_button.add_theme_font_size_override("font_size", 11)
-	weapon_reload_button.pressed.connect(func() -> void: reload_weapon(game))
-	supply.get_parent().get_parent().add_child(weapon_reload_button)
+	game._add_workshop_offer(weapon_supplies, "Bateria de polsos", "El projector usa un recanvi automàticament quan li falta càrrega per disparar.", weapon_battery_button)
 	game._add_equipment_modifiers("arma", weapon_modifiers)
 	game._add_equipment_modifiers("escut", shield_modifiers)
 	refresh_ui(game)
-
-func reload_weapon(game) -> void:
-	var state: Dictionary = game.defence_state
-	var capacity: float = weapon_capacity(int(state.weapon_tier))
-	var percent: float = 100.0 * float(state.energy) / capacity
-	if percent > 10.0:
-		game._action_notice("BATERIA DE POLSOS ENCARA AMB CÀRREGA · CANVIA-LA AL 10% O MENYS")
-		return
-	if int(state.get("weapon_batteries", 0)) <= 0:
-		game._action_notice("SENSE BATERIES DE POLSOS · COMPRA'N AL TALLER")
-		return
-	state.weapon_batteries = int(state.weapon_batteries) - 1
-	state.energy = capacity
-	game._action_notice("BATERIA DE POLSOS SUBSTITUÏDA")
-	game.status_label.text = "BATERIA DE POLSOS · 100% · %d RECANVIS" % int(state.weapon_batteries)
-	game._update_research_panel()
-	game._save_active_profile()
 
 func buy_weapon_battery(game) -> void:
 	if not game._can_use_workshop() or game._mineral_available_for_base_action(0) < WEAPON_BATTERY_IRON_COST:
@@ -709,20 +874,10 @@ func refresh_ui(game) -> void:
 		if game.equipment_condition_meters.has(19):
 			game.equipment_condition_meters[19].value = float(state.get("weapon_integrity", 100.0))
 			game.equipment_condition_meters[19].tooltip_text = "Integritat del projector · %d%%" % roundi(float(state.get("weapon_integrity", 100.0)))
-		var pulse_card: Control = game.inventory_strip_values[19].get_parent()
-		if is_instance_valid(pulse_card):
-			for part in pulse_card.get_children():
-				if part is Button and part.has_meta("pulse_reload_card"):
-					part.disabled = int(state.get("weapon_batteries", 0)) <= 0 or pulse_percent > 10.0
-					part.tooltip_text = "Canvia la bateria de polsos quan estigui al 10% o menys · %d recanvis" % int(state.get("weapon_batteries", 0))
-					part.queue_redraw()
 	if game.has_method("_update_pulse_battery_supply"):
 		game._update_pulse_battery_supply()
 	if game.inventory_strip_meters.has(20):
 		game.inventory_strip_meters[20].value = 100.0 * float(state.shield) / (40.0 + 20.0 * float(state.shield_tier))
-	if is_instance_valid(weapon_reload_button):
-		weapon_reload_button.text = "CANVIA BATERIA"
-		weapon_reload_button.disabled=int(state.get("weapon_batteries", 0))<=0 or 100.0*float(state.energy)/weapon_capacity(int(state.weapon_tier))>10.0
 	if is_instance_valid(weapon_battery_button):
 		weapon_battery_button.disabled = not game._can_use_workshop() or game._mineral_available_for_base_action(0) < WEAPON_BATTERY_IRON_COST or (float(state.energy)>0.0 and int(state.get("weapon_batteries", 0)) >= WEAPON_MAX_SPARE_BATTERIES)
 	if is_instance_valid(weapon_repair_button):
@@ -753,59 +908,63 @@ func refresh_ui(game) -> void:
 func radar_hint(game) -> Dictionary:
 	if game.surface_mode or game.world.is_empty():
 		return {}
-	var room: int = game._cave_at_position(game.unit_position)
-	var enemy: Dictionary = predator(game, room)
-	if enemy.is_empty() or float(enemy.get("hp", 0.0)) <= 0.0:
+	var enemy := _nearest_live_enemy(game, RADAR_RANGE)
+	if enemy.is_empty():
 		return {}
 	var offset: Vector2 = Vector2(enemy.position) - game.unit_position
 	var distance: float = offset.length()
 	if distance > RADAR_RANGE:
 		return {}
 	# Senyal local aproximat: no revela espècies ni sales desconegudes.
-	var direction: int = roundi(offset.angle() / (TAU / 12.0))
+	var bearing: Vector2 = game._world_to_screen(enemy.position) - game._world_to_screen(game.unit_position)
+	var direction: int = posmod(roundi(bearing.angle() / (TAU / 8.0)), 8)
 	var band: int = 1 if distance < 35.0 else (2 if distance < 70.0 else (3 if distance < 110.0 else 4))
 	return {"direction":direction,"band":band,"distance":distance, "vulnerable":float(enemy.get("vulnerable_left", 0.0)) > 0.0}
 
 func draw_radar(game, canvas: CanvasItem) -> void:
 	var hint: Dictionary = radar_hint(game)
-	if hint.is_empty() or not is_instance_valid(game.navigation_panel) or not game.navigation_panel.visible:
+	if game.surface_mode or game.world.is_empty() or not is_instance_valid(game.navigation_panel) or not game.navigation_panel.visible:
 		return
 	# El radar comparteix posició amb la barra: sempre JUST A SOBRE, sense tapar-la.
 	var navigation_rect: Rect2 = game.navigation_panel.get_global_rect()
 	var view: Rect2 = game._view_rect()
-	var width: float = 178.0
-	var height: float = 152.0
-	var origin := Vector2(navigation_rect.position.x + 12.0, navigation_rect.position.y - height - 10.0)
+	var width: float = game.CORPSE_NOTICE_SIZE.x
+	var height: float = game.CORPSE_NOTICE_SIZE.y
+	var origin := Vector2(view.position.x + 8.0, navigation_rect.position.y - height - 10.0)
 	origin.x = clampf(origin.x, view.position.x + 5.0, maxf(view.position.x + 5.0, view.end.x - width - 5.0))
 	origin.y = maxf(view.position.y + 6.0, origin.y)
 	var panel := Rect2(origin, Vector2(width, height))
-	var center: Vector2 = origin + Vector2(57.0, 84.0)
+	var center: Vector2 = origin + Vector2(50.0, 71.0)
 	canvas.draw_rect(panel, Color("06191b", 0.96))
 	canvas.draw_rect(panel, Color("3e8390"), false, 2.0)
 	canvas.draw_rect(Rect2(origin + Vector2(5, 6), Vector2(width - 10, 22)), Color("112d30"))
 	canvas.draw_string(ThemeDB.fallback_font, origin + Vector2(13, 22), "SENSOR HOSTIL", HORIZONTAL_ALIGNMENT_LEFT, 150, 13, Color("8df3d3"))
 	# Radar de generació original, amb ecos i escombrat en comptes de cap imatge de pel·lícula.
-	for radius: float in [13.0, 26.0, 39.0]:
+	for radius: float in [12.0, 24.0, 36.0]:
 		canvas.draw_arc(center, radius, 0.0, TAU, 48, Color("245b5c"), 1.0, true)
 	canvas.draw_line(center + Vector2(-40, 0), center + Vector2(40, 0), Color("2d5d59", 0.75), 1.0)
 	canvas.draw_line(center + Vector2(0, -40), center + Vector2(0, 40), Color("2d5d59", 0.75), 1.0)
 	var sweep: float = game.fauna_time * 2.15
 	for i in range(4):
 		var angle: float = sweep - float(i) * 0.14
-		canvas.draw_line(center, center + Vector2.from_angle(angle) * 39.0, Color(0.34, 0.97, 0.74, 0.30 - 0.065 * float(i)), 1.0, true)
+		canvas.draw_line(center, center + Vector2.from_angle(angle) * 36.0, Color(0.34, 0.97, 0.74, 0.30 - 0.065 * float(i)), 1.0, true)
 	canvas.draw_rect(Rect2(center - Vector2.ONE * 2.0, Vector2.ONE * 4.0), Color("b1ffe9"))
-	var bearing: Vector2 = Vector2.from_angle(float(hint.direction) * TAU / 12.0)
-	var radius: float = (float(hint.band) * 8.0) + 3.0
+	if hint.is_empty():
+		canvas.draw_string(ThemeDB.fallback_font, origin + Vector2(99, 72), "SENSE ECO", HORIZONTAL_ALIGNMENT_LEFT, 68, 11, Color("94bcc0"))
+		return
+	var bearing: Vector2 = Vector2.from_angle(float(hint.direction) * TAU / 8.0)
+	var radius: float = clampf(float(hint.distance) / RADAR_RANGE * 36.0, 5.0, 36.0)
 	var echo: Vector2 = center + bearing * radius
 	var glow: float = 0.65 + 0.35 * sin(game.fauna_time * 9.0)
 	canvas.draw_circle(echo, 6.0, Color(1.0, 0.24, 0.18, glow * 0.30))
 	canvas.draw_rect(Rect2(echo - Vector2.ONE * 3.0, Vector2.ONE * 6.0), Color(1.0, 0.31, 0.23, glow))
 	var meter: float = 1.0 - float(hint.distance) / RADAR_RANGE
-	var meter_rect := Rect2(origin + Vector2(111, 52), Vector2(49, 7))
+	var meter_rect := Rect2(origin + Vector2(101, 43), Vector2(49, 7))
 	canvas.draw_rect(meter_rect, Color("163338"))
 	canvas.draw_rect(Rect2(meter_rect.position, Vector2(meter_rect.size.x * meter, 7)), Color("f58a54") if int(hint.band) < 3 else Color("5acaba"))
 	var threat_text: String = ["", "CRÍTIC", "A PROP", "DETECTAT", "LLUNY"][int(hint.band)]
-	canvas.draw_string(ThemeDB.fallback_font, origin + Vector2(109, 82), threat_text, HORIZONTAL_ALIGNMENT_LEFT, 65, 11, Color("ffa66f"))
+	canvas.draw_string(ThemeDB.fallback_font, origin + Vector2(98, 68), threat_text, HORIZONTAL_ALIGNMENT_LEFT, 65, 11, Color("ffa66f"))
 	var state_text: String = "VULNERABLE" if bool(hint.vulnerable) else "CUIRASSAT"
-	canvas.draw_string(ThemeDB.fallback_font, origin + Vector2(109, 102), state_text, HORIZONTAL_ALIGNMENT_LEFT, 65, 10, Color("bceee0"))
-	canvas.draw_string(ThemeDB.fallback_font, origin + Vector2(11, 139), "ECO · PROXIMITAT", HORIZONTAL_ALIGNMENT_LEFT, 156, 11, Color("6bcdbd"))
+	canvas.draw_string(ThemeDB.fallback_font, origin + Vector2(98, 86), state_text, HORIZONTAL_ALIGNMENT_LEFT, 65, 10, Color("bceee0"))
+	var bearing_label: String = ["est", "sud-est", "sud", "sud-oest", "oest", "nord-oest", "nord", "nord-est"][hint.direction]
+	canvas.draw_string(ThemeDB.fallback_font, origin + Vector2(98, 105), "%d u · %s" % [roundi(hint.distance), bearing_label], HORIZONTAL_ALIGNMENT_LEFT, 66, 10, Color("b1ffe9"))

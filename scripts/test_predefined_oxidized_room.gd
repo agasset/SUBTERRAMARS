@@ -14,6 +14,22 @@ const ART_START := Vector2(89.900, 37.660)
 const ART_END := Vector2(349.250, 364.840)
 const MAX_ART_ANGLE_ERROR: float = 6.0
 var mouth_open: bool = true
+var left_open: bool = true
+var layout_seed: int = 0
+var route_extra: int = 0
+var left_extra: int = 240
+var debug_sections: bool = true
+var drawing_left: bool = false
+var vertical_textures: Array[Texture2D] = []
+var left_branch: Node2D
+var left_terminal: Sprite2D
+var left_direct: bool = true
+var right_direct: bool = false
+var left_cap: Sprite2D
+var left_route := PackedVector2Array()
+var right_route := PackedVector2Array()
+const LEFT_MOUTH := Vector2(205, 796) - ANCHOR
+
 var mouth_front: Sprite2D
 var mouth_closed_front: Sprite2D
 var extension: Node2D
@@ -57,6 +73,7 @@ var route := PackedVector2Array()
 var travel: float = 0.0
 var walking: bool = false
 var status: Label
+const CONTROLS := "Ctrl + F8: test · Esc: sortir\nClic esquerre: moure · Botó central/dret: càmera · Roda: zoom\nB: boca dreta · L: boca esquerra · R: nova configuració\nT: recorregut automàtic · N: zona transitable · D: seccions\nA: mode angular · C: coberta"
 
 func _sprite(path: String, parent: Node2D, pos: Vector2, centered: bool, depth: int) -> Sprite2D:
 	var image := Image.new()
@@ -78,6 +95,14 @@ func _line(a: Vector2, b: Vector2, color: Color) -> void:
 	l.default_color = color
 	l.points = PackedVector2Array([a,b])
 	markers.add_child(l)
+	if not drawing_left:
+		l.visible = corridor.visible
+		if left_open and not left_direct:
+			var reflected := Line2D.new()
+			reflected.width = l.width
+			reflected.default_color = color
+			reflected.points = PackedVector2Array([_left_point(a), _left_point(b)])
+			markers.add_child(reflected)
 
 func _project_ground(v: Vector2) -> Vector2:
 	return Vector2(v.x, v.y * GROUND_Y_RATIO)
@@ -90,7 +115,57 @@ func _mouth_direction() -> Vector2:
 	var outward: Vector2 = Vector2(-tangent.y, tangent.x)
 	return _project_ground(outward.rotated(deg_to_rad(ROOM_HEADING_DEG))).normalized()
 
+func _left_point(p: Vector2) -> Vector2:
+	var q: Vector2 = p
+	if is_instance_valid(vertical_sprite):
+		var top: float = vertical_sprite.to_global(Vector2(1065,0)).y
+		var bottom: float = vertical_sprite.to_global(Vector2(1065,292+route_extra)).y
+		var fraction: float = clampf((p.y-top)/maxf(bottom-top,1.0),0.0,1.0)
+		q.y += fraction * float(left_extra-route_extra) * vertical_sprite.scale.y
+	return Vector2(-q.x,q.y) + LEFT_MOUTH - Vector2(-MOUTH.x,MOUTH.y)
+
+func _build_left_branch() -> void:
+	if is_instance_valid(left_branch):
+		remove_child(left_branch)
+		left_branch.queue_free()
+	left_branch = Node2D.new()
+	add_child(left_branch)
+	var old_texture: Texture2D = vertical_sprite.texture
+	var old_position: Vector2 = room_b_sprite.position
+	var old_scale: Vector2 = room_b_sprite.scale
+	vertical_sprite.texture = vertical_textures[int(left_extra / 120.0)]
+	_fit_section(room_b_sprite, ROOM_B_IN_A, ROOM_B_IN_B, vertical_sprite.to_global(VERT_OUT_A + Vector2(0,left_extra)), vertical_sprite.to_global(VERT_OUT_B + Vector2(0,left_extra)))
+	for source in [corridor, extension]:
+		var copy: Node2D = source.duplicate() as Node2D
+		left_branch.add_child(copy)
+		copy.visible = true
+	vertical_sprite.texture = old_texture
+	room_b_sprite.position = old_position
+	room_b_sprite.scale = old_scale
+	left_branch.scale = Vector2(-1,1)
+	left_branch.position = LEFT_MOUTH - Vector2(-MOUTH.x,MOUTH.y)
+	if left_direct:
+		var copied_extension: Node2D = left_branch.get_child(1) as Node2D
+		var copied_bend: Sprite2D = copied_extension.get_child(0) as Sprite2D
+		var copied_vertical: Sprite2D = copied_extension.get_child(1) as Sprite2D
+		left_terminal = copied_extension.get_child(2) as Sprite2D
+		copied_bend.visible = false
+		copied_vertical.visible = false
+		# Place terminal in unreflected branch-local coordinates; parent mirrors afterwards.
+		var a: Vector2 = corridor.to_global(DIAG_OUT_A - ART_START)
+		var b: Vector2 = corridor.to_global(DIAG_OUT_B - ART_START)
+		_fit_section(left_terminal, ROOM_B_IN_A, ROOM_B_IN_B, a, b)
+	else:
+		left_terminal = (left_branch.get_child(1) as Node2D).get_child(2) as Sprite2D
+	if left_cap == null:
+		left_cap = _sprite("v24/left_cap.png", self, Vector2.ZERO, true, 3)
+
 func _refresh_alignment() -> void:
+	bend_sprite.visible = true
+	vertical_sprite.visible = true
+	vertical_sprite.texture = vertical_textures[int(route_extra / 120.0)]
+	_fit_section(room_b_sprite, ROOM_B_IN_A, ROOM_B_IN_B, vertical_sprite.to_global(VERT_OUT_A + Vector2(0,route_extra)), vertical_sprite.to_global(VERT_OUT_B + Vector2(0,route_extra)))
+	_build_left_branch()
 	var screen_angle: float = fposmod(rad_to_deg(direction.angle()), 360.0)
 	var ground_angle: float = fposmod(rad_to_deg(_unproject_ground(direction).angle()), 360.0)
 	var correction: float = wrapf(screen_angle - MODULE_HEADING_DEG, -180.0, 180.0)
@@ -119,30 +194,83 @@ func _refresh_alignment() -> void:
 		_draw_section(bend_sprite, BEND_IN_A, BEND_IN_B, Color.CYAN)
 		_draw_section(bend_sprite, BEND_OUT_A, BEND_OUT_B, Color.YELLOW)
 		_draw_section(vertical_sprite, VERT_IN_A, VERT_IN_B, Color.CYAN)
-		_draw_section(vertical_sprite, VERT_OUT_A, VERT_OUT_B, Color.YELLOW)
+		_draw_section(vertical_sprite, VERT_OUT_A + Vector2(0,route_extra), VERT_OUT_B + Vector2(0,route_extra), Color.YELLOW)
 		_draw_section(room_b_sprite, ROOM_B_IN_A, ROOM_B_IN_B, Color.CYAN)
 		for pt in [Vector2(350,150), Vector2(430,240), Vector2(510,330), Vector2(610,400), Vector2(740,410), Vector2(850,420), Vector2(960,470), Vector2(1045,560), Vector2(1065,680), Vector2(1065,790)]:
 			route.append(bend_sprite.to_global(pt))
 		route.append(vertical_sprite.to_global(Vector2(1065,150)))
-		route.append(vertical_sprite.to_global((VERT_OUT_A+VERT_OUT_B)*0.5))
+		route.append(vertical_sprite.to_global((VERT_OUT_A+VERT_OUT_B)*0.5 + Vector2(0,route_extra)))
 		route.append(room_b_sprite.to_global(Vector2(105,90)))
 		route.append(room_b_sprite.to_global(Vector2(215,150)))
+	right_route = route.duplicate()
+	left_route.clear()
+	left_route.append(route[0])
+	if left_direct:
+		for i in range(1,5):
+			left_route.append(Vector2(-route[i].x,route[i].y) + LEFT_MOUTH - Vector2(-MOUTH.x,MOUTH.y))
+		left_route.append(left_terminal.to_global(Vector2(105,90)))
+		left_route.append(left_terminal.to_global(Vector2(215,150)))
+	else:
+		for i in range(1,route.size()):
+			left_route.append(_left_point(route[i]))
+	if left_branch != null:
+		left_branch.visible = left_open
+		if left_cap != null:
+			left_cap.visible = not left_open
+		if left_open:
+			drawing_left = true
+			if left_direct:
+				_draw_section(left_terminal, ROOM_B_IN_A, ROOM_B_IN_B, Color.CYAN)
+				_line(left_route[4], left_route[4] + (left_route[3]-left_route[4]).normalized()*25.0, Color.YELLOW)
+			_line(LEFT_MOUTH, LEFT_MOUTH + Vector2(-direction.x,direction.y)*100.0,Color.CYAN)
+			drawing_left = false
+	if right_direct:
+		bend_sprite.visible = false
+		vertical_sprite.visible = false
+		_fit_section(room_b_sprite, ROOM_B_IN_A, ROOM_B_IN_B, end_a, end_b)
+		right_route.resize(5)
+		right_route.append(room_b_sprite.to_global(Vector2(105,90)))
+		right_route.append(room_b_sprite.to_global(Vector2(215,150)))
+	# Rebuild diagnostic sections from active routes, including direct terminals.
+	for child in markers.get_children():
+		markers.remove_child(child)
+		child.queue_free()
+	drawing_left = true
+	if corridor.visible:
+		_line(JAMB_A - ANCHOR, JAMB_B - ANCHOR, Color.YELLOW)
+		_line(seam_a, seam_b, Color.CYAN)
+		_line(end_a, end_b, Color.YELLOW)
+		if not right_direct:
+			_draw_section(bend_sprite, BEND_IN_A, BEND_IN_B, Color.CYAN)
+			_draw_section(bend_sprite, BEND_OUT_A, BEND_OUT_B, Color.YELLOW)
+			_draw_section(vertical_sprite, VERT_IN_A, VERT_IN_B, Color.CYAN)
+		_draw_section(room_b_sprite, ROOM_B_IN_A, ROOM_B_IN_B, Color.CYAN)
+	if left_open:
+		_line(LEFT_MOUTH, LEFT_MOUTH + Vector2(-direction.x,direction.y)*100.0, Color.CYAN)
+		_draw_section(left_terminal, ROOM_B_IN_A, ROOM_B_IN_B, Color.CYAN)
+	drawing_left = false
 	walking = false
 	move_path.clear()
 	if explorer != null:
 		explorer.position = route[0]
-	status.text = "V23.1 | B: obre/tanca boca | Angle terra %.1f° | Angle pantalla %.1f° | Modul %.1f° | Diferencia %.1f°\nClic: moure · Botó central: càmera · N: zona transitable · D: seccions · T: recorregut · A: mode angular estricte/prova · C: coberta · Esc: sortir" % [ground_angle, screen_angle, MODULE_HEADING_DEG, correction]
+	status.text = "V29 | Angle terra %.1f° | Angle pantalla %.1f° | Modul %.1f° | Diferencia %.1f°" % [ground_angle, screen_angle, MODULE_HEADING_DEG, correction]
 	if not mouth_open:
 		status.text += "\nBOCA TANCADA: connexio i navegacio desactivades."
-		markers.visible = false
+		markers.visible = debug_sections
 	elif preview_rotation:
 		status.text += "\nPROVA HD: seccions estimades; groc sortida / cian entrada. Mesures en pixels de mon."
 	elif not corridor.visible:
 		status.text += "\nESTRICTE: falta un modul HD compatible amb aquest angle."
-	if extension != null and corridor.visible:
+	if right_direct and corridor.visible:
+		status.text += "\n" + _joint_report("Diagonal-sala dreta", end_a, end_b, room_b_sprite.to_global(ROOM_B_IN_A), room_b_sprite.to_global(ROOM_B_IN_B))
+	elif extension != null and corridor.visible:
 		status.text += "\n" + _joint_report("Diagonal-corba", end_a, end_b, bend_sprite.to_global(BEND_IN_A), bend_sprite.to_global(BEND_IN_B))
 		status.text += "\n" + _joint_report("Corba-vertical", bend_sprite.to_global(BEND_OUT_A), bend_sprite.to_global(BEND_OUT_B), vertical_sprite.to_global(VERT_IN_A), vertical_sprite.to_global(VERT_IN_B))
-		status.text += "\n" + _joint_report("Vertical-sala B", vertical_sprite.to_global(VERT_OUT_A), vertical_sprite.to_global(VERT_OUT_B), room_b_sprite.to_global(ROOM_B_IN_A), room_b_sprite.to_global(ROOM_B_IN_B))
+		status.text += "\n" + _joint_report("Vertical-sala B", vertical_sprite.to_global(VERT_OUT_A + Vector2(0,route_extra)), vertical_sprite.to_global(VERT_OUT_B + Vector2(0,route_extra)), room_b_sprite.to_global(ROOM_B_IN_A), room_b_sprite.to_global(ROOM_B_IN_B))
+
+	status.text += "\nDreta: " + ("diagonal directa" if right_direct else "corba + vertical")
+	status.text += "\nEsquerra: " + ("diagonal directa" if left_direct else "corba + vertical")
+	status.text += "\nLlavor %d | Dreta: %s | Esquerra: %s | Extensions D/E: %d / %d px" % [layout_seed, "oberta" if mouth_open else "tancada", "oberta" if left_open else "tancada", route_extra, left_extra]
 
 func _joint_report(label_text: String, a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> String:
 	var v: Vector2 = b - a
@@ -177,14 +305,32 @@ func _ready() -> void:
 	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var ui := CanvasLayer.new()
 	add_child(ui)
+	var panel := MarginContainer.new()
+	ui.add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	panel.offset_left = 12.0
+	panel.offset_right = -12.0
+	panel.offset_top = 8.0
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var stack := VBoxContainer.new()
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(stack)
+	var legend := Label.new()
+	legend.text = CONTROLS
+	legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	legend.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	legend.add_theme_font_size_override("font_size", 15)
+	stack.add_child(legend)
 	status = Label.new()
-	ui.add_child(status)
-	status.position = Vector2(16,16)
-	status.text = "V12 | Una boca + dos trams HD | Clic: moure · Botó central: càmera · N: zona transitable · D: seccions · T: recorregut · C: coberta · Esc: sortir"
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status.add_theme_font_size_override("font_size", 13)
+	stack.add_child(status)
+	status.text = "V29 | Inicialitzant test HD"
 	_sprite("terra.png", self, Vector2.ZERO, true, 0)
 	_sprite("parets.png", self, Vector2.ZERO, true, 1)
 	mouth_front = _sprite("v12/frontal_open.png", self, Vector2.ZERO, true, 3)
-	mouth_closed_front = _sprite("v23/frontal_closed.png", self, Vector2.ZERO, true, 3)
+	mouth_closed_front = _sprite("v25/frontal_closed.png", self, Vector2.ZERO, true, 3)
 	if mouth_closed_front != null:
 		mouth_closed_front.visible = false
 	cover = _sprite("coberta.png", self, Vector2.ZERO, true, 4)
@@ -217,10 +363,17 @@ func _ready() -> void:
 	var db: Vector2 = corridor.to_global(DIAG_OUT_B - ART_START)
 	_fit_section(bend_sprite, BEND_IN_A, BEND_IN_B, da, db)
 	_fit_section(vertical_sprite, VERT_IN_A, VERT_IN_B, bend_sprite.to_global(BEND_OUT_A), bend_sprite.to_global(BEND_OUT_B))
-	_fit_section(room_b_sprite, ROOM_B_IN_A, ROOM_B_IN_B, vertical_sprite.to_global(VERT_OUT_A), vertical_sprite.to_global(VERT_OUT_B))
+	_fit_section(room_b_sprite, ROOM_B_IN_A, ROOM_B_IN_B, vertical_sprite.to_global(VERT_OUT_A + Vector2(0,route_extra)), vertical_sprite.to_global(VERT_OUT_B + Vector2(0,route_extra)))
 	markers = Node2D.new()
 	markers.z_index = 20
 	add_child(markers)
+	vertical_textures.append(vertical_sprite.texture)
+	for index in [1,2]:
+		var img := Image.new()
+		if img.load(ROOT + "v25/vertical_%d.png" % index) != OK:
+			status.text = "ERROR: falta variant vertical"
+			return
+		vertical_textures.append(ImageTexture.create_from_image(img))
 	_refresh_alignment()
 	explorer = Sprite2D.new()
 	explorer.centered = false
@@ -249,14 +402,42 @@ func _ready() -> void:
 	camera.zoom = Vector2.ONE * minf(size.x/4200.0,size.y/3900.0)*0.94
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key: int = event.keycode
+		if key == KEY_B or key == KEY_L or key == KEY_R:
+			get_viewport().set_input_as_handled()
+			if corridor == null or explorer == null or walk_grid == null:
+				return
+			if key == KEY_B:
+				mouth_open = not mouth_open
+			elif key == KEY_L:
+				left_open = not left_open
+			else:
+				layout_seed += 1
+				left_direct = layout_seed % 2 == 0
+				right_direct = int(layout_seed / 2.0) % 2 == 1
+				var rng := RandomNumberGenerator.new()
+				rng.seed = layout_seed
+				route_extra = rng.randi_range(0,2) * 120
+				left_extra = (int(route_extra / 120.0) + rng.randi_range(1,2)) % 3 * 120
+				mouth_open = true
+				left_open = true
+			_refresh_alignment()
+			_build_navigation()
+			markers.visible = debug_sections
+			status.text += "\nTecla rebuda: " + OS.get_keycode_string(key)
+			return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T:
 		get_viewport().set_input_as_handled()
 		if corridor == null or explorer == null or walk_grid == null:
 			return
-		if not corridor.visible:
-			status.text += "\nObre la boca amb B abans de fer el recorregut."
+		var selected: PackedVector2Array = right_route if corridor.visible else left_route
+		if not corridor.visible and not left_open:
+			status.text += "\nObre una boca abans de fer el recorregut."
 			return
-		_go_to(route[route.size()-1] if explorer.position.distance_to(route[0]) < explorer.position.distance_to(route[route.size()-1]) else route[0])
+		if left_open and corridor.visible and explorer.position.distance_to(left_route[left_route.size()-1]) < explorer.position.distance_to(right_route[right_route.size()-1]):
+			selected = left_route
+		_go_to(selected[selected.size()-1] if explorer.position.distance_to(selected[0]) < explorer.position.distance_to(selected[selected.size()-1]) else selected[0])
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
@@ -271,13 +452,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 			camera.position -= event.relative / camera.zoom
 	elif event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_B:
-			mouth_open = not mouth_open
-			_refresh_alignment()
-			_build_navigation()
-			markers.visible = mouth_open
-		elif event.keycode == KEY_D:
-			markers.visible = not markers.visible
+		if event.keycode == KEY_D:
+			debug_sections = not debug_sections
+			markers.visible = debug_sections
 		elif event.keycode == KEY_A:
 			preview_rotation = not preview_rotation
 			_refresh_alignment()
@@ -292,20 +469,15 @@ func _unhandled_input(event: InputEvent) -> void:
 func _build_navigation() -> void:
 	walk_areas.clear()
 	walk_areas.append(PackedVector2Array([Vector2(244,605) - ANCHOR, Vector2(260,523) - ANCHOR, Vector2(328,474) - ANCHOR, Vector2(410,425) - ANCHOR, Vector2(506,397) - ANCHOR, Vector2(615,368) - ANCHOR, Vector2(715,346) - ANCHOR, Vector2(803,366) - ANCHOR, Vector2(852,418) - ANCHOR, Vector2(840,463) - ANCHOR, Vector2(907,500) - ANCHOR, Vector2(988,523) - ANCHOR, Vector2(1088,565) - ANCHOR, Vector2(1135,632) - ANCHOR, Vector2(1080,685) - ANCHOR, Vector2(985,706) - ANCHOR, Vector2(900,748) - ANCHOR, Vector2(810,806) - ANCHOR, Vector2(690,826) - ANCHOR, Vector2(570,814) - ANCHOR, Vector2(466,795) - ANCHOR, Vector2(366,760) - ANCHOR, Vector2(288,700) - ANCHOR]))
-	# Conservative walkable strip through doorway and corridor, calibrated to visible floor.
 	if corridor.visible:
-		for i in range(route.size()-1):
-			var a: Vector2 = route[i]
-			var b: Vector2 = route[i+1]
-			var t: Vector2 = (b-a).normalized()
-			var n: Vector2 = Vector2(-t.y,t.x)*22.0
-			if i >= 4:
-				n *= 1.15
-			walk_areas.append(PackedVector2Array([a-t*14.0+n,b+t*14.0+n,b+t*14.0-n,a-t*14.0-n]))
-		var room_poly := PackedVector2Array()
-		for p in [Vector2(62,115),Vector2(105,88),Vector2(190,85),Vector2(250,91),Vector2(315,120),Vector2(368,155),Vector2(338,195),Vector2(264,224),Vector2(185,226),Vector2(110,193),Vector2(65,160)]:
-			room_poly.append(room_b_sprite.to_global(p))
-		walk_areas.append(room_poly)
+		_append_branch_areas(right_route, room_b_sprite)
+	if left_open:
+		_append_branch_areas(left_route, left_terminal)
+		var a: Vector2 = LEFT_MOUTH
+		var b: Vector2 = Vector2(-430,190)
+		var t: Vector2 = (b-a).normalized()
+		var normal: Vector2 = Vector2(-t.y,t.x)*24.0
+		walk_areas.append(PackedVector2Array([a+normal,b+normal,b-normal,a-normal]))
 	var bounds := Rect2(walk_areas[0][0],Vector2.ZERO)
 	for area in walk_areas:
 		for p in area:
@@ -329,6 +501,20 @@ func _build_navigation() -> void:
 		overlay.polygon = area
 		overlay.color = Color(0.1,0.9,0.6,0.17)
 		nav_debug.add_child(overlay)
+
+func _append_branch_areas(branch_route: PackedVector2Array, terminal: Sprite2D) -> void:
+	for i in range(branch_route.size()-1):
+		var a: Vector2 = branch_route[i]
+		var b: Vector2 = branch_route[i+1]
+		var t: Vector2 = (b-a).normalized()
+		var n: Vector2 = Vector2(-t.y,t.x)*22.0
+		if i >= 4:
+			n *= 1.15
+		walk_areas.append(PackedVector2Array([a-t*14.0+n,b+t*14.0+n,b+t*14.0-n,a-t*14.0-n]))
+	var room_poly := PackedVector2Array()
+	for p in [Vector2(62,115),Vector2(105,88),Vector2(190,85),Vector2(250,91),Vector2(315,120),Vector2(368,155),Vector2(338,195),Vector2(264,224),Vector2(185,226),Vector2(110,193),Vector2(65,160)]:
+		room_poly.append(terminal.to_global(p))
+	walk_areas.append(room_poly)
 
 func _inside(p: Vector2) -> bool:
 	for area in walk_areas:
