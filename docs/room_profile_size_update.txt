@@ -1,0 +1,17 @@
+SUBTERRA: MARS — Actualització incremental de perfils de sala
+Data: 2026-12-01
+
+Instal·lació
+Extraieu el contingut del ZIP a l’arrel del projecte SUBTERRA: MARS i accepteu substituir els cinc scripts indicats. El paquet no inclou assets ni altres fitxers del projecte.
+
+Canvis
+- Perfils de sala deterministes amb pesos per mida: petita 30/15/10/10/10/25; mitjana 40/15/15/10/10/10; gran 50/15/15/10/8/2.
+- Els pesos corresponen, en ordre, a mixta, rocosa, cristal·lina, erosionada, mineralitzada i poc poblada.
+- La densitat existent continua depenent de la mida. El perfil poc poblat redueix la quantitat ambiental i rocosa.
+- Les formacions singulars prefereixen sales grans. Els barrancs són més probables en sales grans i es descarten si qualsevol tram de la seva petjada surt del contorn real o si trenquen la connectivitat.
+- Sales grans poden agrupar fins a tres conjunts ambientals, sempre subjectes als controls actuals d'espai, obstacles i navegació.
+
+Compatibilitat
+Les partides desades conserven els objectes ambientals que ja tenien. Inicieu un món nou per veure la distribució completa. No s'han alterat les regles de navegació, els accessos ni les galeries.
+
+Validació feta amb Godot 4.7.2: editor headless, inici headless, perfil deterministic i freqüències sobre 10.000 sales sintètiques per mida; connectivitat i barrancs en 20 llavors. No s'ha fet revisió visual ni una sessió de joc interactiva.

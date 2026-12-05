@@ -1,0 +1,401 @@
+--- a/scripts/main.gd
++++ b/scripts/main.gd
+@@ -1,4 +1,5 @@
+ extends Node2D
++const BIOME_ART = preload("res://scripts/biome_art.gd")
+ const GALLERY_ROOM_OCCLUSION = preload("res://scripts/gallery_room_occlusion.gd")
+ const SOCKET_GEOMETRY = preload("res://scripts/socket_geometry.gd")
+ const GENERATION_TASK = preload("res://scripts/generation_task.gd")
+@@ -164,6 +165,8 @@
+ 			_v34_environment_pending.erase(_v34_environment_active_path)
+ 
+ func _environment_verified_texture(path: String) -> Texture2D:
++	var unified_art := BIOME_ART.object_for_source(_biome_at_depth(current_level), path)
++	if unified_art != null: return unified_art
+ 	if _biome_at_depth(current_level)==4 and path.contains("/oxidized/") and not path.contains("_mirror_"):
+ 		var crystalline_source := path.replace("/crystalline/", "/oxidized/")
+ 		var crystalline_texture := _crystalline_mirror_texture(crystalline_source)
+@@ -223,6 +226,10 @@
+ var _hires_v2_images: Dictionary = {}
+ 
+ func _hires_v2_texture(category: String, variant: int) -> Texture2D:
++	var unified_profile := _biome_at_depth(current_level)
++	var unified_source := "res://assets/sprites/environment_hires_v2/oxidized/%s_%02d.png" % [category, posmod(variant,5)+1]
++	var unified_art := BIOME_ART.object_for_source(unified_profile, unified_source)
++	if unified_art != null: return unified_art
+ 	var biome: String = _hd_environment_biome()
+ 	var source_biome := "oxidized" if biome in ["crystalline", "glacial"] else biome
+ 	var key: String = "%s/%s_%02d" % [source_biome, category, posmod(variant, 5) + 1]
+@@ -254,6 +261,11 @@
+ ]
+ 
+ func _hd_environment_sprite(category: String, variant: int) -> Texture2D:
++	var unified_profile := _biome_at_depth(current_level)
++	var unified_source: String = preload("res://scripts/crystalline_mirror_art.gd").catalogue_source_for_category(category, variant)
++	var unified_art := BIOME_ART.object_for_source(unified_profile, unified_source)
++	if unified_art == null: unified_art = BIOME_ART.family_texture(unified_profile, category, variant)
++	if unified_art != null: return unified_art
+ 	var biome := _hd_environment_biome()
+ 	if biome == "gardens" and category == "spike":
+ 		return GARDENS_AMBIENT_SPIKE_TEXTURES[posmod(variant, 10)]
+@@ -651,6 +663,8 @@
+ 	return _v29_wall_texture_cache
+ 
+ func _biome_cave_wall_texture() -> Texture2D:
++	var unified_wall := BIOME_ART.material_texture(_biome_at_depth(current_level), "paret", 1 + posmod(hash([world.get("seed",0),current_level,"wall"]),3))
++	if unified_wall != null: return unified_wall
+ 	var profile := _biome_at_depth(current_level)
+ 	if profile == 1:
+ 		return OXIDIZED_WALLS[posmod(hash([world.get("seed",0),current_level,"wall"]),3)]
+@@ -4219,6 +4233,10 @@
+ var f64_textures: Dictionary = {}
+ 
+ func _f64_wall_texture(path: String) -> Texture2D:
++	var filename := path.get_file().get_basename()
++	if filename.begins_with("paret_"):
++		var unified_wall := BIOME_ART.material_texture(_biome_at_depth(current_level), "paret", int(filename.get_slice("_",1)))
++		if unified_wall != null: return unified_wall
+ 	if f64_textures.has(path):
+ 		return f64_textures[path]
+ 	var texture: Texture2D = load(path) as Texture2D
+@@ -5335,6 +5353,15 @@
+ 
+ 
+ func _mineral_texture_for_cave(cave_id: int) -> Texture2D:
++	var unified_profile := _biome_at_depth(current_level)
++	var unified_mineral: String = _mineral_type(cave_id)
++	if unified_mineral not in ["ferro", "quars", "magnetita"]: unified_mineral = "ferro"
++	var unified_state := "esgotat" if collected_materials.has(cave_id) else "intacte"
++	var unified_source := "res://assets/sprites/environment_final/oxidized/ore_%s_%s.png" % [unified_mineral,unified_state]
++	if unified_profile == 1:
++		unified_source = "res://assets/sprites/mineral_rocks/%s/ore_%02d.png" % [unified_mineral, posmod(cave_id*7+current_level*3,10)+1]
++	var unified_art := BIOME_ART.object_for_source(unified_profile,unified_source)
++	if unified_art != null: return unified_art
+ 	if _biome_at_depth(current_level) == 10:
+ 		var mineral: String = _mineral_type(cave_id)
+ 		if mineral not in ["ferro", "quars", "magnetita"]:
+@@ -5438,6 +5465,8 @@
+ 			_draw_biome_base_module(cave)
+ 
+ func _biome_module_texture(profile: int) -> Texture2D:
++	var unified_base := BIOME_ART.object_texture(profile, 205)
++	if unified_base != null: return unified_base
+ 	if profile == 1: return OXIDIZED_BASE_TEXTURE
+ 	if profile == 4: return CRYSTALLINE_BASE_TEXTURE
+ 	if profile == 7: return GLACIAL_BASE_TEXTURE
+@@ -5465,11 +5494,11 @@
+ 		anchor /= float(footprint.size())
+ 		var footprint_scale := footprint[0].distance_to(footprint[1]) / 52.0
+ 		var sprite_size := Vector2(base_texture.get_size()) * zoom_level * (float(OXIDIZED_BASE_TEXTURE.get_width()) / float(base_texture.get_width())) * 0.034 * footprint_scale
+-		if profile in OTHER_BIOME_PROFILES:
++		if base_texture is AtlasTexture:
+ 			# Atlas cells have tighter padding than the original standalone module.
+ 			sprite_size *= 0.62
+ 		# The contact point is the bottom of the front support, not the image margin.
+-		var contact := 0.96 if profile in OTHER_BIOME_PROFILES else 0.88
++		var contact := 0.96 if base_texture is AtlasTexture else 0.88
+ 		var sprite_rect := Rect2(_world_to_screen(anchor) - sprite_size * Vector2(0.5, contact), sprite_size)
+ 		draw_texture_rect(base_texture, sprite_rect, false)
+ 		return
+@@ -5559,7 +5588,7 @@
+ 	var size := Vector2(OXIDIZED_BASE_TEXTURE.get_size()) * 0.034 * footprint[0].distance_to(footprint[1]) / 52.0
+ 	if texture != null:
+ 		size = Vector2(texture.get_size()) * float(OXIDIZED_BASE_TEXTURE.get_width()) / float(texture.get_width()) * 0.034 * footprint[0].distance_to(footprint[1]) / 52.0
+-	var atlas := profile in OTHER_BIOME_PROFILES
++	var atlas := texture is AtlasTexture
+ 	if atlas: size *= 0.62
+ 	var visual := Rect2(_render_project_delta(anchor) - size * Vector2(0.5, 0.96 if atlas else 0.88), size).grow(4.0)
+ 	for corridor in world.corridors:
+@@ -6334,7 +6363,7 @@
+ 	if aperture_screen < 6.0 and not _procedural_gallery_test:
+ 		return
+ 	var midpoint: Vector2 = (foot_a + foot_b) * 0.5
+-	if _procedural_gallery_test or _biome_at_depth(current_level) in [1, 7]:
++	if _procedural_gallery_test or _biome_at_depth(current_level) in [1, 7] or BIOME_ART.has_natural_mouths(_biome_at_depth(current_level)):
+ 		_v220_draw_natural_gallery_mouth(cave_id, exit_info, corridor, socket, aperture_screen, midpoint, push_back, register_only, register_state)
+ 		return
+ 
+@@ -6392,8 +6421,11 @@
+ 	var sprite_name: String = variant.sprite
+ 	var mirrored: bool = variant.mirrored
+ 	var is_back := sprite_name.begins_with("natural_back_")
+-	var sprite: Texture2D
+-	if _biome_at_depth(current_level) == 10:
++	var unified_mouth_path := "res://assets/sprites/gallery_entrances/oxidized/variants/%s.png" % sprite_name
++	var sprite: Texture2D = BIOME_ART.object_for_source(_biome_at_depth(current_level), unified_mouth_path)
++	if sprite != null:
++		pass # Exact source ID; geometry/rotation below is unchanged.
++	elif _biome_at_depth(current_level) == 10:
+ 		sprite = load("res://assets/sprites/gardens_mirror_v1/gallery_entrances/oxidized/variants/%s.png" % sprite_name) as Texture2D
+ 	elif _biome_at_depth(current_level) in [4, 7]:
+ 		var crystalline_mouth_path := "res://assets/sprites/gallery_entrances/oxidized/variants/%s.png" % sprite_name
+@@ -6906,7 +6938,11 @@
+ 					art = _glacial_mirror_texture(ravine_path)
+ 			else:
+ 				var biome_ravines: Array = RAVINE_BIOME_TEXTURES.get(style_id, RAVINE_BIOME_TEXTURES.special)
+-				art = biome_ravines[posmod(ravine_index + int(abs(world.seed % biome_ravines.size())), biome_ravines.size())]
++				var ravine_slot := posmod(ravine_index + int(abs(world.seed % 10)), 10) + 1
++				var unified_source := "res://assets/sprites/environment_final/oxidized/ravine_01.png" if ravine_slot == 1 else "res://assets/sprites/environment_hd/oxidized/ravine_%02d.png" % ravine_slot
++				art = BIOME_ART.object_for_source(biome_id, unified_source)
++				if art == null and not biome_ravines.is_empty():
++					art = biome_ravines[posmod(ravine_index + int(abs(world.seed % biome_ravines.size())), biome_ravines.size())]
+ 			if art == null:
+ 				continue
+ 			# Escala segons la fissura generada; centrada sobre el seu polígon físic.
+@@ -7786,6 +7822,8 @@
+ 
+ var _crystal_preview_floor: Texture2D
+ func _crystal_floor_preview_texture() -> Texture2D:
++	var unified_floor := BIOME_ART.material_texture(4,"terra",1+posmod(hash([world.get("seed",0),current_level,"floor"]),3))
++	if unified_floor != null: return unified_floor
+ 	if _crystal_preview_floor!=null: return _crystal_preview_floor
+ 	# Same approved cracks/grain and tile scale, recolored once in memory.
+ 	var image := _v151_oxidized_gallery_texture().get_image()
+@@ -7799,9 +7837,13 @@
+ 
+ var _glacial_floor: Texture2D
+ func _glacial_floor_texture() -> Texture2D:
++	var unified_floor := BIOME_ART.material_texture(7,"terra",1+posmod(hash([world.get("seed",0),current_level,"floor"]),3))
++	if unified_floor != null: return unified_floor
+ 	return GLACIAL_FLOORS[posmod(hash([world.get("seed",0),current_level,"floor"]),3)]
+ 
+ func _get_cave_room_floor_texture(cave_id: int) -> Texture2D:
++	var unified_floor := BIOME_ART.material_texture(_biome_at_depth(current_level), "terra", 1 + posmod(hash([world.get("seed",0),current_level,cave_id,"floor"]),3))
++	if unified_floor != null: return unified_floor
+ 	if _biome_at_depth(current_level) == 1:
+ 		return OXIDIZED_FLOORS[posmod(hash([world.get("seed",0), current_level, cave_id, "floor"]), 3)]
+ 	if _biome_at_depth(current_level) == 4:
+@@ -7823,7 +7865,7 @@
+ 
+ func _floor_material_uv(point: Vector2, texture: Texture2D) -> Vector2:
+ 	# UVs are normalized: one complete material tile covers a fixed world area.
+-	var period := OXIDIZED_FLOOR_WORLD_PERIOD if texture in [OXIDIZED_FLOOR_TEXTURE, CRYSTALLINE_FLOOR_TEXTURE, _v151_oxidized_gallery_floor, _crystal_preview_floor, _glacial_floor] or texture in biome_material_textures.values() or texture in _gardens_floor_cache.values() or texture in OXIDIZED_FLOORS or texture in CRYSTALLINE_FLOORS or texture in GLACIAL_FLOORS else 256.0
++	var period := OXIDIZED_FLOOR_WORLD_PERIOD if texture in [OXIDIZED_FLOOR_TEXTURE, CRYSTALLINE_FLOOR_TEXTURE, _v151_oxidized_gallery_floor, _crystal_preview_floor, _glacial_floor] or texture in biome_material_textures.values() or texture in _gardens_floor_cache.values() or texture in OXIDIZED_FLOORS or texture in CRYSTALLINE_FLOORS or texture in GLACIAL_FLOORS or BIOME_ART.is_material(texture) else 256.0
+ 	return point / period
+ 
+ func _get_cave_floor_texture(cave_id: int) -> Texture2D:
+@@ -8290,15 +8332,20 @@
+ 	elif profile in [4, 7]:
+ 		var source_path: String = preload("res://scripts/crystalline_mirror_art.gd").catalogue_source_for_category(category,variant)
+ 		texture = _crystalline_mirror_texture(source_path) if profile == 4 else _glacial_mirror_texture(source_path)
++		if BIOME_ART.object_id_for_source(source_path) == 0:
++			var family_art := BIOME_ART.family_texture(profile, category, variant)
++			if family_art != null: texture = family_art
+ 	else:
+ 		if category == "vein":
+ 			# Use the authored ground-vein pack for every non-oxidized biome.
+ 			# The catalogue exposed these sprites, but gameplay was still drawing
+ 			# the generic environment-HD vein family instead.
+ 			var vein_variants: Array = BIOME_GROUND_VEIN_TEXTURES.get(key, [])
+-			if vein_variants.is_empty():
+-				return
+-			texture = vein_variants[posmod(hash([world.seed,current_level,position,variant]),vein_variants.size())]
++			var vein_choice := hash([world.seed,current_level,position,variant])
++			texture = BIOME_ART.object_texture(profile,125+posmod(vein_choice,8))
++			if texture == null:
++				if vein_variants.is_empty(): return
++				texture = vein_variants[posmod(vein_choice,vein_variants.size())]
+ 		else:
+ 			texture = _hd_environment_sprite(category, variant)
+ 	if texture == null:
+@@ -8715,7 +8762,8 @@
+ 		# for each biome. Use them in gameplay instead of the generic environment
+ 		# placeholder rocks, while keeping deterministic variety per room.
+ 		var biome_rocks: Array = BIOME_ROCK_TEXTURES.get(rock_key, BIOME_ROCK_TEXTURES.oxidized)
+-		texture = biome_rocks[posmod(chosen, biome_rocks.size())]
++		texture = BIOME_ART.object_for_source(depth_biome,"res://assets/sprites/rocks/oxidized/rock_%02d.png" % (chosen+1))
++		if texture == null and not biome_rocks.is_empty(): texture = biome_rocks[posmod(chosen, biome_rocks.size())]
+ 	if texture == null:
+ 		return
+ 	var source_size: Vector2 = texture.get_size()
+@@ -9168,7 +9216,10 @@
+ 			var data := preload("res://scripts/covered_gallery.gd").geometry(left, right, thickness, hash([int(world.seed), int(corridor.id)]), partial, portal_widths, sockets)
+ 			data.base["oxide_polish"]=_biome_at_depth(current_level)==1
+ 			data.base["biome_profile"]=_biome_at_depth(current_level)
+-			if data.base.biome_profile == 1:
++			var unified_cover := BIOME_ART.material_texture(int(data.base.biome_profile),"coberta",1+posmod(hash([world.seed,current_level,int(corridor.id),"roof"]),3))
++			if unified_cover != null:
++				data.base["rock_material_texture"] = unified_cover
++			elif data.base.biome_profile == 1:
+ 				data.base["rock_material_texture"] = OXIDIZED_COVERS[posmod(hash([world.seed,current_level,int(corridor.id),"roof"]),3)]
+ 			elif data.base.biome_profile == 4:
+ 				data.base["rock_material_texture"] = CRYSTALLINE_COVERS[posmod(hash([world.seed,current_level,int(corridor.id),"roof"]),3)]
+@@ -9226,7 +9277,7 @@
+ 	# Oxidized and Glacial galleries share the same ground-derived shell.
+ 	# The corridor floor defines its path, width and mouth joins for both.
+ 	var biome_profile := _biome_at_depth(current_level)
+-	if biome_profile not in [1, 4, 7]: return
++	if biome_profile not in [1, 4, 7] and not BIOME_ART.has_material_set(biome_profile,"coberta"): return
+ 	if OS.get_cmdline_user_args().has("--no-gallery-covers"): return
+ 	var cover_signatures := PackedInt64Array()
+ 	var visible_views: Array[Vector2i] = []
+@@ -9317,7 +9368,10 @@
+ 				var data := preload("res://scripts/covered_gallery.gd").geometry(left,right,5.0,hash([world.seed,corridor.id]),partial,widths,sockets)
+ 				data.base["oxide_polish"]=biome_profile==1
+ 				data.base["biome_profile"]=biome_profile
+-				if biome_profile == 1:
++				var unified_cover := BIOME_ART.material_texture(biome_profile,"coberta",1+posmod(hash([world.seed,current_level,int(corridor.id),"roof"]),3))
++				if unified_cover != null:
++					data.base["rock_material_texture"] = unified_cover
++				elif biome_profile == 1:
+ 					data.base["rock_material_texture"] = OXIDIZED_COVERS[posmod(hash([world.seed,current_level,int(corridor.id),"roof"]),3)]
+ 				elif biome_profile == 4:
+ 					data.base["rock_material_texture"] = CRYSTALLINE_COVERS[posmod(hash([world.seed,current_level,int(corridor.id),"roof"]),3)]
+@@ -9497,7 +9551,10 @@
+ 			data=preload("res://scripts/room_presentation_clearance.gd").fit(data,cave.position,world.caves)
+ 		data["roof"] = preload("res://scripts/portal_wall_pilot.gd").room_overhang(data,0.32)
+ 		data["biome_profile"] = _biome_at_depth(current_level)
+-		if data.biome_profile == 1:
++		var unified_wall := BIOME_ART.material_texture(int(data.biome_profile),"paret",1+posmod(hash([world.seed,current_level,int(cave.id),"wall"]),3))
++		if unified_wall != null:
++			data["rock_material_texture"] = unified_wall
++		elif data.biome_profile == 1:
+ 			data["rock_material_texture"] = OXIDIZED_WALLS[posmod(hash([world.seed,current_level,int(cave.id),"wall"]),3)]
+ 		data["ceiling_teeth_pilot"] = true
+ 		data["ceiling_seed"] = hash([int(world.seed),int(cave.id),"ceiling_groups_v2"])
+@@ -9620,7 +9677,9 @@
+ 
+ func _build_wall_ground_contact(data: Dictionary, origin: Vector2, painter) -> void:
+ 	var floor_biome := int(data.get("biome_profile", _biome_at_depth(current_level)))
+-	var texture: Texture2D = _crystal_floor_preview_texture() if floor_biome==4 else _glacial_floor_texture() if floor_biome==7 else preload("res://assets/arches/cave_rock_detail_v1.png")
++	var texture: Texture2D = BIOME_ART.material_texture(floor_biome,"terra",1+posmod(hash([world.get("seed",0),current_level,"floor"]),3))
++	if texture == null:
++		texture = _crystal_floor_preview_texture() if floor_biome==4 else _glacial_floor_texture() if floor_biome==7 else preload("res://assets/arches/cave_rock_detail_v1.png")
+ 	var roof: Array = data.get("roof", [])
+ 	var deepest := -1
+ 	for i in range(roof.size()):
+@@ -17153,8 +17212,9 @@
+ 	for point in footprint: anchor += point
+ 	anchor /= 4.0
+ 	var texture := _biome_module_texture(_biome_at_depth(current_level))
++	if texture == null: return false
+ 	var size := Vector2(texture.get_size()) * zoom_level * float(OXIDIZED_BASE_TEXTURE.get_width()) / float(texture.get_width()) * 0.034 * footprint[0].distance_to(footprint[1]) / 52.0
+-	var atlas := _biome_at_depth(current_level) in OTHER_BIOME_PROFILES
++	var atlas := texture is AtlasTexture
+ 	if atlas: size *= 0.62
+ 	var area := Rect2(_world_to_screen(anchor) - size * Vector2(0.5, 0.96 if atlas else 0.88), size)
+ 	if not area.has_point(screen_point): return false
+@@ -22427,7 +22487,7 @@
+ 	var view_biome := _biome_at_depth(current_level)
+ 	draw_rect(Rect2(Vector2(0.0, horizon), Vector2(w, h - horizon)), Color("243746") if view_biome in [4,7] else Color(0.16, 0.105, 0.086), true)
+ 	# Franges de terra en perspectiva; textura del bioma reutilitzada.
+-	var floor_texture: Texture2D = _get_cave_room_floor_texture(current_cave_id) if view_biome in [1,4,7] else CAVE_WALL_TEXTURE
++	var floor_texture: Texture2D = _get_cave_room_floor_texture(current_cave_id) if view_biome in [1,4,7] or BIOME_ART.has_material_set(view_biome,"terra") else CAVE_WALL_TEXTURE
+ 	var floor_size: Vector2 = floor_texture.get_size()
+ 	var screen_y: float = horizon + 1.0
+ 	while screen_y < h:
+@@ -22442,7 +22502,7 @@
+ 		screen_y += step_y
+ 	# Vista frontal: textura de paret opaca en lloc de mostres de sprites
+ 	# transparents pensats per a la perspectiva isometrica.
+-	var texture: Texture2D = CAVE_WALL_TEXTURE
++	var texture: Texture2D = _biome_cave_wall_texture()
+ 	var src_tile: Vector2 = texture.get_size() if texture != null else Vector2.ZERO
+ 	var rays: int = maxi(100, mini(420, int(w / 3.5)))
+ 	var column: float = w / float(rays)
+--- a/scripts/crystalline_mirror_art.gd
++++ b/scripts/crystalline_mirror_art.gd
+@@ -678,6 +678,8 @@
+ 	return ""
+ 
+ static func texture_for_source(source_path: String) -> Texture2D:
++	var unified_art := preload("res://scripts/biome_art.gd").object_for_source(4,source_path)
++	if unified_art != null: return unified_art
+ 	var target: String = CATALOGUE.get(source_path, counterpart_path(source_path))
+ 	if target.is_empty():
+ 		return null
+--- a/scripts/glacial_mirror_art.gd
++++ b/scripts/glacial_mirror_art.gd
+@@ -213,6 +213,8 @@
+ 
+ 
+ static func texture_for_source(source_path: String) -> Texture2D:
++	var unified_art := preload("res://scripts/biome_art.gd").object_for_source(7,source_path)
++	if unified_art != null: return unified_art
+ 	const SOURCE_PREFIX := "res://assets/sprites/"
+ 	if not source_path.begins_with(SOURCE_PREFIX):
+ 		return null
+--- a/scripts/cave_ambience.gd
++++ b/scripts/cave_ambience.gd
+@@ -166,6 +166,10 @@
+ 	return pale >= 3
+ 
+ static func _illustrated_texture(biome: String, kind: String, variant: int) -> Texture2D:
++	var unified_profile: int = {"oxidized":1,"crystalline":4,"glacial":7,"gardens":10,"geothermal":13,"biological":16,"threshold":19,"core":20}.get(biome,1)
++	var unified_source: String = preload("res://scripts/crystalline_mirror_art.gd").catalogue_source_for_category(kind,variant-1)
++	var unified_art := preload("res://scripts/biome_art.gd").object_for_source(unified_profile,unified_source)
++	if unified_art != null: return unified_art
+ 	var cache_key := "%s/%s_%02d" % [biome, kind, variant]
+ 	if illustrated_cache.has(cache_key):
+ 		return illustrated_cache[cache_key]
+--- a/scripts/biome_landmarks.gd
++++ b/scripts/biome_landmarks.gd
+@@ -23,6 +23,17 @@
+ 	game.world["unique_landmark_v1"]={}
+ 
+ static func draw(game,item: Dictionary) -> void:
++	var unified_profile: int = game._biome_at_depth(game.current_level)
++	var choices: Array[String] = preload("res://scripts/room_prop_art.gd").choices("landmark")
++	var fallback_source: String = choices[posmod(hash([game.world.seed,game.current_level,item.get("cave_id",-1),item.position]),choices.size())]
++	var collection := "solid_room_rocks_v1" if game.world.get("solid_room_rocks_v1",[]).has(item) else "ambience_v1"
++	var unified_source: String = game._unique_room_prop_path(item,collection,fallback_source)
++	var art := preload("res://scripts/biome_art.gd").object_for_source(unified_profile,unified_source)
++	if art != null:
++		var dimensions := art.get_size()
++		var extent: Vector2 = Vector2(38.0,38.0*dimensions.y/maxf(1.0,dimensions.x))*float(game.zoom_level)
++		game.draw_texture_rect(art,Rect2((game._world_to_screen(item.position)-extent*Vector2(0.5,0.90)).round(),extent),false)
++		return
+ 	if atlas==null: atlas=load("res://assets/sprites/singularitats_biomes.png")
+ 	var profile := [1,4,7,10,13,16,19,20].find(game._biome_at_depth(game.current_level))
+ 	var cell := Vector2(atlas.get_size())/Vector2(4,2)
+--- a/scripts/organism_catalogue.gd
++++ b/scripts/organism_catalogue.gd
+@@ -71,7 +71,7 @@
+ 	queue_redraw()
+ 
+ func _refresh_objects() -> void:
+-	object_entries=Objects.entries(biome)
++	object_entries=preload("res://scripts/biome_art.gd").catalogue_entries(biome)
+ 	page=0
+ 	_selected=-1
+ 	if is_inside_tree(): _prepare_page()
+@@ -91,6 +91,7 @@
+ 		_next.disabled=section!=0 or (page+1)*PAGE_SIZE>=object_entries.size()
+ 	if section!=0: return
+ 	for index in range(page*PAGE_SIZE,mini((page+1)*PAGE_SIZE,object_entries.size())):
++		if not bool(object_entries[index].get("present",false)): continue
+ 		var texture:=load(object_entries[index].path) as Texture2D
+ 		if texture==null: continue
+ 		var image:=texture.get_image()
+--- a/scripts/portal_wall_pilot.gd
++++ b/scripts/portal_wall_pilot.gd
+@@ -1052,6 +1052,7 @@
+ 		material.uv1_scale = Vector3.ONE * 0.025
+ 		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+ 	var rock_material: Material = material
++	var authored_biome_material: bool = preload("res://scripts/biome_art.gd").is_material(material.albedo_texture) and int(data.get("biome_profile",1)) != 1
+ 	if textured and bool(data.get("clean", false)):
+ 		var oxidized := ShaderMaterial.new()
+ 		var rock_shader: Shader = preload("res://shaders/cave_oxidized_rock.gdshader")
+@@ -1075,6 +1076,10 @@
+ 		oxidized.set_shader_parameter("crystal_preview",biome==4 and bool(data.get("oxide_polish",false)))
+ 		if biome==4 and bool(data.get("oxide_polish",false)):
+ 			oxidized.set_shader_parameter("oxide_tint",Vector3(0.62,0.77,0.82))
++		if authored_biome_material:
++			oxidized.set_shader_parameter("neutral_rock",false)
++			oxidized.set_shader_parameter("oxide_tint",Vector3.ONE)
++			oxidized.set_shader_parameter("saturation",1.0)
+ 		oxidized.set_shader_parameter("portal_floor_feather",bool(data.get("portal_floor_feather",false)))
+ 		if data.get("ceiling_teeth_pilot",false):
+ 			oxidized.set_shader_parameter("ceiling_bounce",0.8)
+@@ -1118,6 +1123,10 @@
+ 			if int(data.get("biome_profile",1))==7:
+ 				readable_stone.set_shader_parameter("saturation",0.58)
+ 			readable_stone.set_shader_parameter("strata_focus",1.0 if data.get("oxide_polish",false) else 0.0)
++			if authored_biome_material:
++				readable_stone.set_shader_parameter("neutral_rock",false)
++				readable_stone.set_shader_parameter("oxide_tint",Vector3.ONE)
++				readable_stone.set_shader_parameter("saturation",1.0)
+ 			teeth_mesh.material_override = readable_stone
+ 		view.add_child(teeth_mesh)
+ 	# Square render, orthographic projection identical to the 2D ground map.

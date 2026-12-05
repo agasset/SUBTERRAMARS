@@ -12,7 +12,6 @@ static func choices(family: String) -> Array[String]:
 		"pit":
 			result.append("res://assets/sprites/environment_final/oxidized/pit_01.png")
 			for i in range(2,11): result.append("res://assets/sprites/environment_hd/oxidized/pit_%02d.png" % i)
-			for i in range(1,11): result.append("res://assets/sprites/ambient_variants/oxidized/pit_%02d.png" % i)
 		"spike":
 			result.append("res://assets/sprites/environment_final/oxidized/spike_01.png")
 			for i in range(2,11): result.append("res://assets/sprites/environment_hd/oxidized/spike_%02d.png" % i)
@@ -26,7 +25,6 @@ static func choices(family: String) -> Array[String]:
 		"ravine":
 			result.append("res://assets/sprites/environment_final/oxidized/ravine_01.png")
 			for i in range(2,11): result.append("res://assets/sprites/environment_hd/oxidized/ravine_%02d.png" % i)
-			for i in range(1,11): result.append("res://assets/sprites/ravines/oxidized/ravine_%02d.png" % i)
 	return result
 
 static func assign(world: Dictionary) -> Dictionary:
@@ -35,6 +33,7 @@ static func assign(world: Dictionary) -> Dictionary:
 	var family_cursor := {}
 	for collection in ["solid_room_rocks_v1","ambience_v1"]:
 		for item in world.get(collection,[]):
+			if item.has("oxide_atlas_variant_v5"): continue
 			if collection == "ambience_v1" and int(item.get("kind",3)) == 3: continue
 			var family: String = "rock" if collection == "solid_room_rocks_v1" else ["gem","spike","pit"][int(item.kind)]
 			if item.get("landmark",false): family = "landmark"

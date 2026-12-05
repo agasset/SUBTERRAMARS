@@ -62,30 +62,56 @@ static func draw_floor_relief(game, cave: Dictionary, tint: Color) -> void:
 
 # Persistent deterministic placements; rendering never changes navigation.
 static func ensure(game) -> void:
+	var room_profiles = preload("res://scripts/room_profile_distribution.gd")
+	room_profiles.ensure(game.world, game.current_level)
 	if game.world.has("ambience_v1"):
 		preload("res://scripts/cave_wet_features.gd").migrate_drips(game)
 		preload("res://scripts/biome_landmarks.gd").ensure(game)
 		preload("res://scripts/ancient_ruins.gd").ensure(game)
 		return
 	var details: Array = []
+	var missing_oxide_kinds: Array[int] = []
+	if game._biome_at_depth(game.current_level) == 1:
+		missing_oxide_kinds.assign([0, 1, 2, 3])
 	var mask: PackedByteArray = game.world.walkable_mask.duplicate()
 	var grid: Vector2i = game.world.grid_size
 	var step: float = game.world.cell_size
 	for cave in game.world.caves:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash([game.world.seed, cave.id, "biome_ambience_v1"])
+		var profile_name: String = room_profiles.profile(game.world, game.current_level, cave)
 		var bounds := Rect2(cave.position + cave.contour[0], Vector2.ZERO)
 		for corner in cave.contour: bounds = bounds.expand(cave.position + corner)
 		var placed: Array = []
+		var cluster_centers: Array[Vector2] = []
+		if int(cave.get("size_class", 1)) == 2:
+			for cluster_attempt in range(24):
+				if cluster_centers.size() >= 3: break
+				var cluster_point := Vector2(rng.randf_range(bounds.position.x, bounds.end.x), rng.randf_range(bounds.position.y, bounds.end.y))
+				if not game._point_inside_cave_id(cluster_point, cave.id) or game._distance_to_cave_boundary(cluster_point, cave) < 70.0: continue
+				var separated := true
+				for center in cluster_centers:
+					if center.distance_to(cluster_point) < 100.0: separated = false
+				if separated: cluster_centers.append(cluster_point)
 		var target := clampi(int(cave.radius / 12.0), 4, 10)
+		target = maxi(2, roundi(float(target) * room_profiles.sparse_density(profile_name)))
 		for attempt in range(384):
 			if placed.size() >= target: break
-			var cell := Vector2i(Vector2(rng.randf_range(bounds.position.x,bounds.end.x),rng.randf_range(bounds.position.y,bounds.end.y)) / step)
+			var raw_point: Vector2
+			if not cluster_centers.is_empty() and rng.randf() < 0.78:
+				var center_index := mini(int(placed.size() / 3), cluster_centers.size() - 1)
+				raw_point = cluster_centers[center_index] + Vector2.from_angle(rng.randf_range(0.0, TAU)) * rng.randf_range(30.0, 62.0)
+			else:
+				raw_point = Vector2(rng.randf_range(bounds.position.x, bounds.end.x), rng.randf_range(bounds.position.y, bounds.end.y))
+			var cell := Vector2i((raw_point / step).floor())
 			var point := (Vector2(cell) + Vector2.ONE * 0.5) * step
-			var kind := attempt % 4
+			var kind: int = room_profiles.object_kind(rng, profile_name)
+			if not missing_oxide_kinds.is_empty() and int(cave.id) != int(game.world.entry):
+				kind = missing_oxide_kinds[attempt % missing_oxide_kinds.size()]
 			var radius := 2 if kind == 1 else 1
 			if not game._point_inside_cave_id(point,cave.id) or game._distance_to_cave_boundary(point,cave) < 22: continue
 			if point.distance_to(game.unit_position) < 30 or game._decoration_near_fixture(point,cave): continue
+			if kind == 3 and missing_oxide_kinds.has(3) and preload("res://scripts/cave_wet_features.gd").wall_anchor(game, cave, point).is_empty(): continue
 			if (cave.id == game.descent_access or cave.id == game.world.entry) and point.distance_to(game._level_access_position(cave.id)) < 42: continue
 			var clear := true
 			# A complete open ring around the blocked footprint guarantees a detour.
@@ -109,6 +135,7 @@ static func ensure(game) -> void:
 			var item := {"position":point,"kind":kind,"cave_id":cave.id,"variant":rng.randi_range(0,2),"blocked_cells":blocked}
 			placed.append(item)
 			details.append(item)
+			missing_oxide_kinds.erase(kind)
 	game.world.walkable_mask = mask
 	game.world["ambience_v1"] = details
 	game.fauna_safe_paths.clear()
@@ -146,6 +173,10 @@ static func _has_opaque_light_corners(image: Image) -> bool:
 	return pale >= 3
 
 static func _illustrated_texture(biome: String, kind: String, variant: int) -> Texture2D:
+	var unified_profile: int = {"oxidized":1,"crystalline":4,"glacial":7,"gardens":10,"geothermal":13,"biological":16,"threshold":19,"core":20}.get(biome,1)
+	var unified_source: String = preload("res://scripts/crystalline_mirror_art.gd").catalogue_source_for_category(kind,variant-1)
+	var unified_art := preload("res://scripts/biome_art.gd").object_for_source(unified_profile,unified_source)
+	if unified_art != null: return unified_art
 	var cache_key := "%s/%s_%02d" % [biome, kind, variant]
 	if illustrated_cache.has(cache_key):
 		return illustrated_cache[cache_key]
@@ -192,13 +223,15 @@ static func draw(game, detail: Dictionary, force_hole: bool = false) -> void:
 	var px: Vector2 = detail.position
 	var choice: int = posmod(hash([game.world.seed, game.current_level, detail.get("cave_id", -1), px, kind, detail.get("variant", 0)]), 10) + 1
 	var sprite: Texture2D = null
+	var diagnostic_path: String = ""
 	if biome == "crystalline":
 		sprite = game._crystalline_object_texture(kind_name,choice-1)
 	elif biome == "oxidized":
 		var original_path := "res://assets/sprites/environment_hd/oxidized/gem_%02d.png" % choice
 		if kind == 1: original_path = "res://assets/sprites/environment_final/oxidized/spike_01.png"
 		if kind == 2: original_path = "res://assets/sprites/environment_final/oxidized/pit_01.png"
-		var unique_path: String = game._unique_room_prop_path(detail,"ambience_v1",original_path)
+		var unique_path: String = str(detail.get("oxide_art_v4",game._unique_room_prop_path(detail,"ambience_v1",original_path)))
+		diagnostic_path = unique_path
 		sprite = game._environment_verified_texture(unique_path)
 		if sprite == null: return
 		kind = 2 if "/pit_" in unique_path else (0 if "/gem_" in unique_path else 1)
@@ -206,6 +239,12 @@ static func draw(game, detail: Dictionary, force_hole: bool = false) -> void:
 		# Glacial uses the complete approved Oxidized-derived mirror set.
 		# Do not fall back to the older parallel Glacial/Crystalline art.
 		sprite = game._glacial_ambient_texture(kind_name, choice - 1)
+	elif biome == "gardens" and kind == 1:
+		sprite = game._hd_environment_sprite("spike", choice - 1)
+	elif biome == "gardens" and kind == 0:
+		sprite = game._hd_environment_sprite("gem", choice - 1)
+	elif biome == "gardens" and kind == 2:
+		sprite = game._hd_environment_sprite("pit", choice - 1)
 	elif kind == 0:
 		sprite = game._hires_v2_texture("gem", choice - 1)
 	else:
@@ -218,6 +257,12 @@ static func draw(game, detail: Dictionary, force_hole: bool = false) -> void:
 	var base_widths: Array[float] = [17.0, 23.0, 23.0]
 	# La variant escull un sprite diferent, no un factor d'escala addicional.
 	var width: float = base_widths[kind] * game.zoom_level
+	# Only small rocky formations, not gems, pits, or landmark sprites.
+	if biome == "oxidized" and kind in [0,1]:
+		var visible_width: float = float(detail.get("rock_visible_width_v3", 0.0))
+		var actual_width: float = visible_width if visible_width > 0.0 else base_widths[kind] * float(detail.get("rock_visual_scale_v1", 1.0))
+		game._draw_oxidized_rock_visible(sprite, px, actual_width, 0.93, diagnostic_path, "ambient" if visible_width > 0.0 else "ambient fallback")
+		return
 	var image_size: Vector2 = Vector2(width, width * dimensions.y / dimensions.x)
 	var ground_anchor: Vector2 = game._world_to_screen(px)
 	# Put the bottom of upright formations at ground contact; center shallow pits.

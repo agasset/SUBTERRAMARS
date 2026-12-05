@@ -32,6 +32,8 @@ var footsteps_distance := 0.0
 
 var cave_ambience_player: AudioStreamPlayer
 var water_ambience_player: AudioStreamPlayer
+var elevator_player: AudioStreamPlayer
+var elevator_fade: Tween
 var ambience_room := -2
 var ambience_water_present := false
 
@@ -53,6 +55,7 @@ func _ready() -> void:
 		)
 
 	music_player = AudioStreamPlayer.new()
+	music_player.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(music_player)
 	music_player.finished.connect(_next_music_track)
 
@@ -223,6 +226,7 @@ func set_enabled(value: bool) -> void:
 	if not enabled:
 		for voice in voices:
 			voice.stop()
+		stop_elevator()
 
 	_save_settings()
 
@@ -356,6 +360,51 @@ func play(kind: String) -> void:
 
 			voice.play()
 			break
+
+func start_elevator() -> void:
+	if not enabled:
+		return
+	if not is_instance_valid(elevator_player):
+		elevator_player = AudioStreamPlayer.new()
+		elevator_player.stream = _elevator_motor_loop()
+		add_child(elevator_player)
+	stop_elevator()
+	elevator_player.volume_db = -48.0
+	elevator_player.play()
+	elevator_fade = create_tween().bind_node(elevator_player)
+	elevator_fade.tween_property(elevator_player, "volume_db", -20.0, 0.28)
+
+func brake_elevator() -> void:
+	if not is_instance_valid(elevator_player) or not elevator_player.playing:
+		return
+	if elevator_fade and elevator_fade.is_valid():
+		elevator_fade.kill()
+	elevator_fade = create_tween().bind_node(elevator_player)
+	elevator_fade.tween_property(elevator_player, "volume_db", -48.0, 0.65)
+
+func stop_elevator() -> void:
+	if elevator_fade and elevator_fade.is_valid():
+		elevator_fade.kill()
+	if is_instance_valid(elevator_player):
+		elevator_player.stop()
+
+func _elevator_motor_loop() -> AudioStreamWAV:
+	const RATE := 22050
+	var samples := PackedByteArray()
+	samples.resize(RATE * 2)
+	for frame in range(RATE):
+		var phase := TAU * float(frame) / RATE
+		var vibration := 0.78 + 0.22 * sin(phase * 7.0)
+		var motor := 0.58 * sin(phase * 54.0) + 0.23 * sin(phase * 108.0 + 0.35 * sin(phase * 7.0))
+		var guides := 0.12 * sin(phase * 329.0) * pow(0.5 + 0.5 * cos(phase * 9.0), 4.0)
+		samples.encode_s16(frame * 2, int((motor * vibration + guides) * 25000.0))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = RATE
+	stream.data = samples
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_end = RATE
+	return stream
 
 
 # ============================================================

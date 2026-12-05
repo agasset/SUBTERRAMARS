@@ -2,9 +2,9 @@ extends RefCounted
 ## Existing crack artwork projected onto the room-wall authoring mesh.
 ## The finished resource remains a cached 2D room image.
 const TEXTURES = [
-	preload("res://assets/sprites/environment_final/oxidized/crack_01.png"),
-	preload("res://assets/sprites/environment_final/oxidized/crack_02.png"),
-	preload("res://assets/sprites/environment_final/oxidized/crack_03.png")]
+	preload("res://assets/sprites/environment_hd/oxidized/crack_01.png"),
+	preload("res://assets/sprites/environment_hd/oxidized/crack_02.png"),
+	preload("res://assets/sprites/environment_hd/oxidized/crack_03.png")]
 const LIMIT := 8
 
 static func layout(data: Dictionary, seed_value: int) -> Array[Dictionary]:

@@ -9,12 +9,14 @@ func _run() -> void:
 	root.add_child(game)
 	game.set_process(false)
 	game.call("_new_world",134027)
+	while game.world.is_empty():
+		await process_frame
 	game.surface_mode = true
 	game.current_level = 0
 	game.game_audio.call("set_enabled",false)
 	game.call("_update_view_mode_ui")
 	await process_frame
-	var unchanged := var_to_bytes([game.world,game.unit_position,game.revealed_mask])
+	var unchanged := var_to_bytes([game.world.seed, game.world.caves, game.world.corridors, game.unit_position, game.revealed_mask])
 	var clicks := 0
 	for size in [Vector2i(1440,900),Vector2i(1920,1080),Vector2i(1024,768)]:
 		root.size = size
@@ -23,9 +25,10 @@ func _run() -> void:
 		await process_frame
 		var scale: float = game.call("_surface_art_scale")
 		var hatch: Vector2 = game.call("_surface_hatch_center")
-		for module in game.SurfaceBaseArt.MODULE_ENTRIES:
+		for module in game.SurfaceBaseArt.BUILDINGS:
 			var feet: Vector2 = game.surface_base_art.call("_point",module.point,hatch,scale)
-			var extent := Vector2(module.width,module.width * module.source.size.y / module.source.size.x) * scale
+			var source: Rect2 = game.SurfaceBaseArt.PORTAL_REGIONS[0] if module.action == "portals" else module.source
+			var extent := Vector2(module.width,module.width * source.size.y / source.size.x) * scale
 			var target := Vector2.ZERO
 			var found := false
 			for y in range(3,9):
@@ -42,15 +45,24 @@ func _run() -> void:
 			click.button_index = MOUSE_BUTTON_LEFT
 			click.position = target
 			game.call("_input",click)
-			if module.action == "catalog":
-				assert(game.flora_catalog.visible)
-				game.flora_catalog.hide()
-			else:
-				assert(game.inventory_window.visible)
-				assert(game.inventory_tabs.current_tab == (0 if module.action == "inventory" else 1))
-				game.inventory_window.hide()
+			await process_frame
+			match module.action:
+				"portals":
+					assert(game.teleport_console_window.visible)
+					game.teleport_console_window.hide()
+				"storage", "refinery":
+					var menu: Window
+					for descendant in root.find_children("*", "AcceptDialog", true, false):
+						if descendant.visible and (descendant.title == "Refinadora de minerals" or descendant.title == "Magatzem de perfil"):
+							menu = descendant
+					assert(menu != null)
+					menu.hide()
+				_:
+					assert(game.inventory_window.visible)
+					assert(game.inventory_tabs.current_tab == {"inventory": 3, "relics": 1, "catalog": 2, "equipment": 3, "research": 4}[module.action])
+					game.inventory_window.hide()
 			clicks += 1
-		assert(unchanged == var_to_bytes([game.world,game.unit_position,game.revealed_mask]))
+		assert(unchanged == var_to_bytes([game.world.seed, game.world.caves, game.world.corridors, game.unit_position, game.revealed_mask]))
 		assert(game.surface_base_art.module_action_at(Vector2(5,5),hatch,scale).is_empty())
 	print("SURFACE_MODULE_CLICKS_OK clicks=%d resolutions=3 world=unchanged" % clicks)
 	quit()

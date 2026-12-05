@@ -29,9 +29,9 @@ Utilitza geometria i recursos provisionals propis. Les imatges de referència de
 - Ruta cap al fons i millores obligatòries assolibles sense bloquejos circulars. No exigir una espècie raríssima per progressar.
 - Intent de generació acotat i reserva segura si falla.
 - Recompenses idempotents. Guardar separadament perfil i partida de manera coherent.
-- Revisió explícita d’Albert del 21/11/2026: morir acaba l’expedició i la següent sortida comença en un món nou. Els materials a sobre es perden sense recuperació. Conservar catàleg i descobertes del perfil; la nova expedició reinicia tot l’equip a nivell 1, sense modificadors anteriors (aclariment d’Albert del 21/11/2026).
+- Revisió explícita d’Albert del 21/11/2026: morir acaba l’expedició i la següent sortida comença en un món nou; el catàleg i les descobertes del perfil es conserven i l’equip es reinicia a nivell 1. Aclariment posterior d’Albert del 04/12/2026: la motxilla, els minerals, els punts de recerca sense gastar i l’equip queden al cadàver per recuperar-los en una expedició posterior; l’equip només es recupera si millora el que ja portes.
 - No afegir ecologia completa, cadenes alimentàries, indústria, logística detallada ni necessitats quotidianes.
-- Excepció de disseny autoritzada explícitament per Albert el 20/11/2026: fauna depredadora que pot atacar, projector de polsos com a equip i escut personal, amb perill creixent segons la profunditat. La defensa no substitueix l’exploració científica com a objectiu principal. La revisió de fracàs del 21/11/2026 preval sobre la recuperació anterior.
+- Excepció de disseny autoritzada explícitament per Albert el 20/11/2026: fauna depredadora que pot atacar, projector de polsos com a equip i escut personal, amb perill creixent segons la profunditat. La defensa no substitueix l’exploració científica com a objectiu principal. El disseny de mort s’actualitza amb l’aclariment de recuperació del 04/12/2026.
 
 ## Verificació i continuïtat
 

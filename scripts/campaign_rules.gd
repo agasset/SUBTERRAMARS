@@ -4,6 +4,16 @@ const CLASSIC_ORDER := [1,4,7,10,13,16,19,20]
 const STARTS := [1,4,7,10,13,16,19,20]
 const EQUIPMENT_LEVEL_CAPS := [3, 6, 9, 12, 15, 18, 19, 20]
 const MAX_EQUIPMENT_LEVEL := 20
+const BIOME_PROTECTION := {
+	1: ["helmet_oxide", "suit_oxide", "boots_oxide"],
+	4: ["helmet_crystal", "suit_crystal", "boots_crystal"],
+	7: ["helmet_cold", "suit_cold", "boots_ice"],
+	10: ["helmet_water", "suit_water", "boots_water"],
+	13: ["helmet_hot", "suit_hot", "boots_magma"],
+	16: ["helmet_abyss", "suit_abyss", "boots_abyss"],
+	19: ["helmet_threshold", "suit_threshold", "boots_threshold"],
+	20: ["helmet_core", "suit_core", "boots_core"],
+}
 
 static func zone_index_at_depth(depth: int) -> int:
 	return STARTS.find(block_start(depth))
@@ -43,20 +53,20 @@ static func requirement(biome: int) -> String:
 	match biome:
 		1: return "Escàner biològic Nv. 2 operatiu"
 		4: return "Capçal de precisió actiu · eina de mineria operativa"
-		7: return "Grampons actius · botes operatives"
-		10: return "Sola de drenatge activa · botes operatives"
-		13: return "Sola tèrmica activa amb botes operatives, o aïllament tèrmic actiu amb vestit operatiu"
 		16: return "Filtre de bioluminescència actiu · escàner operatiu"
 		19: return "Escàner biològic Nv. 3 operatiu"
 	return ""
 
 static func requirement_met(game, biome: int) -> bool:
+	var modifiers: Array = BIOME_PROTECTION.get(biome, [])
+	if not modifiers.is_empty():
+		if game.helmet_integrity <= 0.0 or game.suit_integrity <= 0.0 or game.boots_integrity <= 0.0:
+			return false
+		if game.equipped_modifiers.get("casc") != modifiers[0] or game.equipped_modifiers.get("vestit") != modifiers[1] or game.equipped_modifiers.get("botes") != modifiers[2]:
+			return false
 	match biome:
 		1: return game.bio_scanner_tier>=1 and game.bio_scanner_integrity>0
 		4: return game._modifier_protects("mineria","quars") and game.mining_tool_integrity>0
-		7: return game._modifier_protects("botes","gel") and game.boots_integrity>0
-		10: return game._modifier_protects("botes","aigua") and game.boots_integrity>0
-		13: return (game._modifier_protects("botes","calent") and game.boots_integrity>0) or (game._modifier_protects("vestit","calent") and game.suit_integrity>0)
 		16: return game._modifier_protects("escaner","abyss") and game.bio_scanner_integrity>0
 		19: return game.bio_scanner_tier>=2 and game.bio_scanner_integrity>0
 	return true

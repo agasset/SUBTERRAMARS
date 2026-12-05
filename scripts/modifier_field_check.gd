@@ -38,7 +38,8 @@ func _run() -> void:
 	game.selected_flora = -1
 	game._interact_with_flora()
 	assert(game.bio_scan_room == other)
-	assert(game.inventory_details[1].text.contains("ACTIU"))
+	game._refresh_equipment_sidebar()
+	assert(game.equipment_overview_meters["escaner"].modifier_icon.visible)
 	game._apply_equipment_modifier("scanner_ferric")
 	game._update_bio_scan(0.1)
 	assert(game.bio_scan_room == -1)

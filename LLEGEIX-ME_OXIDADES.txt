@@ -1,0 +1,12 @@
+SUBTERRA: MARS - Oxidades - prova integral
+
+1. Tanca Godot. Fes una copia de seguretat de la carpeta actual del projecte.
+2. Extreu aquest ZIP a la carpeta PARE de SubterraMars, acceptant substituir fitxers.
+3. Dins SubterraMars executa APLICAR_NETEJA_OXIDADES.cmd: esborra els 165 PNG descartats i els seus .import. Un ZIP sobreescrit NO elimina fitxers per si sol.
+4. Obre el projecte amb Godot, deixa importar els PNG i executa F2 per a la prova procedural.
+
+Base del paquet: SubterraMars_CODI(2).zip + Jardins 15F. No conté desaments ni modifica world_generator.gd.
+Comprovacio estatica: cap preload literal absent en la combinacio original + paquet - descartats.
+No s'ha pogut executar Godot en aquest entorn. Cobertes, juntes de textures, escala i aspecte final pendents de prova visual.
+La prova antiga de dues sales es redirigeix a la procedural. La nova mecanica de construccio de bases no esta implementada.
+No s'esborren variants de Cristallines, Glacials o Jardins encara pendents de revisio propia.

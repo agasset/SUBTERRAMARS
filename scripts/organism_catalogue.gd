@@ -91,6 +91,7 @@ func _prepare_page() -> void:
 		_next.disabled=section!=0 or (page+1)*PAGE_SIZE>=object_entries.size()
 	if section!=0: return
 	for index in range(page*PAGE_SIZE,mini((page+1)*PAGE_SIZE,object_entries.size())):
+		if not bool(object_entries[index].get("present",false)): continue
 		var texture:=load(object_entries[index].path) as Texture2D
 		if texture==null: continue
 		var image:=texture.get_image()

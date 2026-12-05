@@ -7,7 +7,7 @@ static var _textures: Dictionary = {}
 static func _ensure_sources() -> void:
 	if not SOURCES.is_empty():
 		return
-	for entry: Dictionary in Objects.entries(4):
+	for entry: Dictionary in Objects.legacy_entries(4):
 		var path: String = str(entry.path)
 		if not path.begins_with("res://assets/sprites/crystalline_new_v1/") and not path.begins_with("res://assets/sprites/crystalline_mirror_v2/"):
 			continue

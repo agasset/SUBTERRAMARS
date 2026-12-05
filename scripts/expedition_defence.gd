@@ -2,6 +2,7 @@ extends RefCounted
 
 const FAMILIES := {1:"depredador_oxidat",4:"depredador_cristalli",7:"depredador_glacial",10:"depredador_jardi",13:"depredador_termic",16:"depredador_abissal",19:"depredador_llindar",20:"depredador_nucli"}
 const ROWS := {1:0,4:1,7:2,10:3,13:0,16:3,19:1,20:3}
+const OxideOrganisms := preload("res://scripts/oxide_organism_sprites.gd")
 var atlas: Texture2D
 var nav_signature := 0
 var grids: Dictionary = {}
@@ -9,8 +10,13 @@ var paths: Dictionary = {}
 var path_clocks: Dictionary = {}
 var safe_edges: Dictionary = {}
 var beam_left := 0.0
+var beam_delay_left := 0.0
 var beam_from := Vector2.ZERO
 var beam_to := Vector2.ZERO
+var shot_left := 0.0
+var shot_room := -1
+var shot_to := Vector2.ZERO
+const SHOT_ANIMATION_SECONDS := 0.42
 var hit_left := 0.0
 var attack_left := 0.0
 var attack_room := -1
@@ -26,8 +32,6 @@ const ARMOR_START: int = 2
 const VULNERABILITY_SECONDS: float = 3.2
 const COMBAT_VERSION: int = 2
 var warned_room := ""
-var weapon_label: Label
-var shield_label: Label
 var weapon_offer: Label
 var shield_offer: Label
 var weapon_upgrade: Button
@@ -40,8 +44,6 @@ const WEAPON_BATTERY_IRON_COST: int = 1
 const WEAPON_MAX_SPARE_BATTERIES: int = 5
 const WEAPON_START_SPARE_BATTERIES: int = 2
 const MAX_DEFENCE_TIER: int = 19
-var shield_inventory_toggle: Button
-var inventory_bars: Array[ProgressBar] = []
 const DEATH_ANIMATION_SECONDS := 0.55
 
 func reset() -> void:
@@ -49,6 +51,9 @@ func reset() -> void:
 	nav_signature=0
 	grids.clear(); paths.clear(); path_clocks.clear(); safe_edges.clear()
 	beam_left=0.0
+	beam_delay_left=0.0
+	shot_left=0.0
+	shot_room=-1
 	hit_left=0.0
 	attack_left=0.0
 	attack_room=-1
@@ -99,25 +104,35 @@ func _ensure_combat_profile(game, enemy: Dictionary) -> void:
 	enemy["combat_version"] = COMBAT_VERSION
 
 func ensure(game) -> void:
-	if game.world.has("predators_v1"): return
-	var predators := {}
-	var fallback := {}
+	if game.world.has("predator_patrol_layout_v1"): return
+	var existing_layout: bool = game.world.has("predators_v1")
+	var predators: Dictionary = game.world.get("predators_v1", {})
+	var candidates: Array[Dictionary] = []
 	var biome: int = game._biome_at_depth(game.current_level)
 	for room in game.fauna_sites:
-		if room in [game.world.entry,game.descent_access,game.current_cave_id] or game.seen_fauna.has(room) or game.analyzed_fauna.has(room): continue
+		if predators.has(room) or room in [game.world.entry,game.descent_access,game.current_cave_id] or game.seen_fauna.has(room) or game.analyzed_fauna.has(room): continue
 		var route: PackedVector2Array = game._fauna_safe_patrol(room)
 		if route.size()<2 or route[0].distance_to(route[-1])<30: continue
 		var point := route[0]
 		if not game._fauna_ground_is_clear(point,room): continue
 		var entry := {"position":point,"home":point,"cave_id":room,"hp":stats(game.current_level).hp,"facing":Vector2(1,1),"cooldown":1.0,"windup":0.0,"stun":0.0,"alert":false,"biome":biome,
 			"armor":ARMOR_START,"vulnerable_left":0.0,"max_hp":stats(game.current_level).hp,"combat_version":COMBAT_VERSION}
-		if fallback.is_empty(): fallback=entry
-		if posmod(hash([game.world.seed,room,"predators_v1"]),2 if game.current_level>=13 else 4)!=0: continue
+		if biome in [1, 4]:
+			var species_pool: Array = OxideOrganisms.PREDATORS if biome == 1 else OxideOrganisms.CRYSTAL_PREDATORS
+			var species_seed: String = "oxide_predator_species" if biome == 1 else "crystal_predator_species"
+			entry["species"] = species_pool[posmod(hash([game.world.seed, room, species_seed]), species_pool.size())]
+		else:
+			entry["species"] = FAMILIES[biome]
+		candidates.append(entry)
+		if existing_layout or posmod(hash([game.world.seed,room,"predators_v1"]),2 if game.current_level>=13 else 4)!=0: continue
 		predators[room]=entry
-	if predators.is_empty() and not fallback.is_empty(): predators[fallback.cave_id]=fallback
+	for candidate in candidates:
+		if predators.size() >= 2: break
+		predators[candidate.cave_id] = candidate
 	for room in predators:
-		game.fauna_species_by_room[room]=FAMILIES[biome]
+		game.fauna_species_by_room[room] = predators[room].get("species", FAMILIES[biome])
 	game.world["predators_v1"]=predators
+	game.world["predator_patrol_layout_v1"] = true
 	game.fauna_safe_paths.clear()
 
 func predator(game, room: int) -> Dictionary:
@@ -205,6 +220,7 @@ func _move(game, enemy: Dictionary, delta: float, speed: float) -> void:
 	for ratio in [0.25,0.5,0.75,1.0]:
 		if not game._fauna_ground_is_clear(Vector2(enemy.position).lerp(next,ratio),room): return
 	enemy.facing=Vector2(enemy.position).direction_to(next)
+	enemy.striding = not Vector2(enemy.position).is_equal_approx(next)
 	enemy.position=next
 
 func tick(game, delta: float) -> void:
@@ -219,7 +235,15 @@ func tick(game, delta: float) -> void:
 		var death_left: float = float(enemy_state.get("death_anim", 0.0))
 		if death_left > 0.0:
 			enemy_state.death_anim = maxf(0.0, death_left - delta)
-	beam_left=maxf(0,beam_left-delta)
+	if beam_delay_left > 0.0:
+		beam_delay_left=maxf(0.0,beam_delay_left-delta)
+		if beam_delay_left <= 0.0:
+			beam_left=0.15
+	else:
+		beam_left=maxf(0.0,beam_left-delta)
+	shot_left=maxf(0,shot_left-delta)
+	if shot_left <= 0.0:
+		shot_room = -1
 	hit_left=maxf(0,hit_left-delta)
 	attack_left=maxf(0,attack_left-delta)
 	combat_warning_left=maxf(0,combat_warning_left-delta)
@@ -234,6 +258,38 @@ func tick(game, delta: float) -> void:
 		refresh_ui(game)
 		return
 	var room: int = game._cave_at_position(game.unit_position)
+	for patrol_room in predators:
+		var patrol_enemy: Dictionary = predators[patrol_room]
+		patrol_enemy.striding = false
+		if patrol_room != room and int(patrol_enemy.biome) in [1, 4]:
+			patrol_enemy.alert = false
+			patrol_enemy.windup = 0.0
+		if float(patrol_enemy.hp) <= 0.0 or (patrol_room == room and bool(patrol_enemy.alert)):
+			continue
+		var patrol_route: PackedVector2Array = game._fauna_safe_patrol(patrol_room)
+		if patrol_route.size() < 2:
+			continue
+		var waypoint := clampi(int(patrol_enemy.get("patrol_waypoint", 1)), 0, patrol_route.size() - 1)
+		var direction := int(patrol_enemy.get("patrol_direction", 1))
+		if int(patrol_enemy.biome) in [1, 4]:
+			var pause_left := maxf(0.0, float(patrol_enemy.get("patrol_pause", 0.0)) - delta)
+			patrol_enemy.patrol_pause = pause_left
+			if pause_left > 0.0:
+				continue
+		var point := Vector2(patrol_enemy.position).move_toward(patrol_route[waypoint], 12.0 * delta)
+		if game._fauna_ground_is_clear(point, patrol_room):
+			var facing := Vector2(patrol_enemy.position).direction_to(point)
+			if not facing.is_zero_approx():
+				patrol_enemy.facing = facing
+				patrol_enemy.striding = true
+			patrol_enemy.position = point
+			if point.is_equal_approx(patrol_route[waypoint]):
+				if waypoint == 0: direction = 1
+				elif waypoint == patrol_route.size() - 1: direction = -1
+				if int(patrol_enemy.biome) in [1, 4] and (waypoint == 0 or waypoint == patrol_route.size() - 1 or posmod(hash([game.world.seed, patrol_room, waypoint, direction]), 7) == 0):
+					patrol_enemy.patrol_pause = 0.7 + float(posmod(hash([patrol_room, waypoint, direction]), 15)) * 0.1
+				patrol_enemy.patrol_waypoint = waypoint + direction
+				patrol_enemy.patrol_direction = direction
 	var enemy := predator(game,room)
 	if not enemy.is_empty():
 		_ensure_combat_profile(game, enemy)
@@ -258,7 +314,7 @@ func tick(game, delta: float) -> void:
 			enemy["vulnerable_left"] = maxf(0.0, vulnerable - delta)
 			if float(enemy.vulnerable_left) <= 0.0 and float(enemy.hp) > 0.0:
 				enemy["armor"] = 1 # Recupera només una capa de cuirassa.
-		threat=distance<float(config.awareness)
+		threat = int(enemy.biome) in [1, 4] or distance < float(config.awareness)
 		if threat and not enemy.alert:
 			game.status_label.text="DEPREDADOR A PROP · CLICA EL DEPREDADOR PER DISPARAR · ESCUT AUTOMÀTIC"
 			game.game_audio.play("predator")
@@ -356,10 +412,15 @@ func fire(game) -> bool:
 	if float(enemy.hp) <= 0.0:
 		enemy.death_anim = DEATH_ANIMATION_SECONDS
 		enemy.death_angle = float(enemy.facing.angle())
-	beam_from=game.unit_position
-	beam_to=enemy.position
-	beam_left=0.15
 	game.explorer_facing=game.unit_position.direction_to(enemy.position)
+	beam_from=game.unit_position+game.explorer_facing*6.0
+	beam_to=enemy.position
+	beam_left=0.0
+	beam_delay_left=0.10
+	shot_left=SHOT_ANIMATION_SECONDS
+	shot_room=room
+	shot_to=enemy.position
+	game.queue_redraw()
 	game.game_audio.play("weapon")
 	if float(enemy.hp) <= 0.0:
 		game._unlock_achievement("SM_PREDATOR_KILL")
@@ -373,6 +434,13 @@ func fire(game) -> bool:
 	refresh_ui(game)
 	game._save_active_profile()
 	return true
+
+func shot_pose_frame() -> int:
+	if shot_left <= 0.0:
+		return 0
+	var elapsed := SHOT_ANIMATION_SECONDS - shot_left
+	# Frame 0 aixeca el projector; frame 1 estén el braç durant el pols.
+	return 1 if elapsed >= 0.10 and elapsed < 0.25 else 0
 
 func toggle_shield(game) -> void:
 	game.defence_state.enabled=true
@@ -447,7 +515,16 @@ func draw_creature(game, enemy: Dictionary) -> void:
 				var spark_pos: Vector2 = game._world_to_screen(enemy.position) + spark_dir * (3.0 + 5.0 * progress) * game.zoom_level - Vector2(0.0, 7.0 * progress)
 				game.draw_rect(Rect2(spark_pos.round(), Vector2.ONE * maxf(1.0, game.zoom_level * 0.35)), Color("ffc18c"))
 	var rect_position: Vector2 = game._world_to_screen(visual) - rect_size * Vector2(0.5, 0.95)
-	game.draw_texture_rect_region(atlas, Rect2(rect_position.round(), rect_size), source, tint)
+	var species := str(enemy.get("species", FAMILIES[int(enemy.biome)]))
+	var attacking: bool = not dead and not game.taking_field_photo and (float(enemy.windup) > 0.0 or (attack_left > 0.0 and int(enemy.cave_id) == attack_room))
+	var clock: float = -1.0 if dead or game.taking_field_photo else game.fauna_time
+	var using_pilot := OxideOrganisms.draw(game,
+		game._world_to_screen(visual), species, rect_size.x,
+		attacking, tint.lerp(Color("ffb580"), 0.22 if attacking else 0.0), false,
+		rect_size.y / size.y, clock, 1.0 if enemy.get("striding", false) else 0.0,
+		Vector2(enemy.facing).x > 0.0, not game.taking_field_photo)
+	if not using_pilot:
+		game.draw_texture_rect_region(atlas, Rect2(rect_position.round(), rect_size), source, tint)
 	if float(enemy.hp) <= 0 and not game.taking_field_photo and not game.fauna_samples.has(enemy.cave_id):
 		var anchor: Vector2 = game._world_to_screen(enemy.position) - Vector2(0, 18) * game.zoom_level
 		var caption := "RECULL RESTES"
@@ -467,8 +544,10 @@ func draw_creature(game, enemy: Dictionary) -> void:
 		game.draw_string(ThemeDB.fallback_font, anchor - Vector2(10, 4) * game.zoom_level, "ATACA!", HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(12, int(3 * game.zoom_level)), Color("ff8f65"))
 
 func draw_badge(canvas: CanvasItem, center: Vector2, species: String, scale: float) -> void:
+	if OxideOrganisms.draw(canvas, center, species, 24.0 * scale, false, Color.WHITE, true):
+		return
 	if atlas==null: atlas=load("res://assets/sprites/depredadors_isometrics.png")
-	var biome: int = FAMILIES.find_key(species)
+	var biome: int = 4 if species in OxideOrganisms.CRYSTAL_PREDATORS else (1 if species in OxideOrganisms.PREDATORS else int(FAMILIES.find_key(species)))
 	var cell := Vector2(atlas.get_size())/Vector2(4,4)
 	var size := Vector2(24,16)*scale
 	canvas.draw_texture_rect_region(atlas,Rect2(center-size*Vector2(0.5,0.7),size),Rect2(Vector2(0,ROWS.get(biome,0))*cell,cell))
@@ -522,30 +601,7 @@ func attach_footer(_game, _parent: Control, _slot: int) -> void:
 	# Ja no hi ha cap botó per disparar: es dispara clicant el depredador.
 	pass
 
-func build_ui(game, inventory: Control, weapon_upgrades: Control, shield_upgrades: Control, shield_repairs: Control, weapon_repairs: Control, weapon_modifiers: Control, shield_modifiers: Control, weapon_supplies: Control) -> void:
-	weapon_label=game._add_inventory_slot(inventory,"Projector de polsos")
-	weapon_label.tooltip_text="Clica el depredador per disparar. El projector gasta càrrega i es desgasta; canvia la bateria de polsos quan s’esgoti i repara el desgast al taller."
-	shield_label=game._add_inventory_slot(inventory,"Escut personal")
-	for label in [weapon_label,shield_label]:
-		label.get_parent().get_parent().custom_minimum_size.y=166 if label == weapon_label else 150
-		var maxima: Array[float] = [20.0, 100.0, 100.0]
-		if label != weapon_label:
-			maxima.resize(2)
-		for i in range(maxima.size()):
-			var bar: ProgressBar=game._new_resource_meter(maxima[i],Color("72deee") if i == 0 else (Color("e8aa70") if i == 2 else Color("b7d787")))
-			bar.custom_minimum_size=Vector2(0,12)
-			label.get_parent().add_child(bar)
-			inventory_bars.append(bar)
-	# Com el casc: una bateria de recanvi substitueix la càrrega instal·lada.
-	weapon_reload_button=game._button("CANVIA BATERIA",Vector2.ZERO,Vector2.ZERO,true)
-	weapon_reload_button.pressed.connect(func() -> void: reload_weapon(game))
-	weapon_label.get_parent().add_child(weapon_reload_button)
-	shield_label.tooltip_text="Escut automàtic: absorbeix dany, però només es recupera reparant-lo al taller."
-	shield_inventory_toggle=game._button("",Vector2.ZERO,Vector2.ZERO,true)
-	shield_inventory_toggle.add_theme_font_size_override("font_size",11)
-	shield_inventory_toggle.pressed.connect(func() -> void: toggle_shield(game))
-	shield_label.get_parent().add_child(shield_inventory_toggle)
-	shield_inventory_toggle.hide()
+func build_ui(game, weapon_upgrades: Control, shield_upgrades: Control, shield_repairs: Control, weapon_repairs: Control, weapon_modifiers: Control, shield_modifiers: Control, weapon_supplies: Control) -> void:
 	weapon_upgrade=game._button("",Vector2.ZERO,Vector2.ZERO)
 	weapon_upgrade.pressed.connect(func() -> void: upgrade(game,false))
 	weapon_offer=game._add_workshop_offer(weapon_upgrades,"Projector de polsos","",weapon_upgrade)
@@ -560,11 +616,13 @@ func build_ui(game, inventory: Control, weapon_upgrades: Control, shield_upgrade
 	game._add_workshop_offer(weapon_repairs,"Reparació del projector","Restaura la integritat física del projector al 100%. La càrrega és independent.",weapon_repair_button)
 	weapon_battery_button=game._button("COMPRA BATERIA · 1 FERRO",Vector2.ZERO,Vector2.ZERO)
 	weapon_battery_button.pressed.connect(func() -> void: buy_weapon_battery(game))
-	game._add_workshop_offer(weapon_supplies,"Bateria de polsos","Compra una bateria completa per 1 ferro, com la bateria del casc. La integritat física es repara per separat.",weapon_battery_button)
-	game._add_equipment_modifiers(weapon_offer,"arma",weapon_modifiers)
-	game._add_equipment_modifiers(shield_offer,"escut",shield_modifiers)
-	game._add_modifier_menu(weapon_label.get_parent(),"arma")
-	game._add_modifier_menu(shield_label.get_parent(),"escut")
+	var supply := game._add_workshop_offer(weapon_supplies, "Bateria de polsos", "Canvia-la amb un recanvi al 10% o menys.", weapon_battery_button) as Label
+	weapon_reload_button = game._button("CANVIA BATERIA", Vector2.ZERO, Vector2.ZERO, true)
+	weapon_reload_button.add_theme_font_size_override("font_size", 11)
+	weapon_reload_button.pressed.connect(func() -> void: reload_weapon(game))
+	supply.get_parent().get_parent().add_child(weapon_reload_button)
+	game._add_equipment_modifiers("arma", weapon_modifiers)
+	game._add_equipment_modifiers("escut", shield_modifiers)
 	refresh_ui(game)
 
 func reload_weapon(game) -> void:
@@ -585,12 +643,12 @@ func reload_weapon(game) -> void:
 	game._save_active_profile()
 
 func buy_weapon_battery(game) -> void:
-	if not game._can_use_workshop() or game.materials_in_pack < WEAPON_BATTERY_IRON_COST:
+	if not game._can_use_workshop() or game._mineral_available_for_base_action(0) < WEAPON_BATTERY_IRON_COST:
 		return
 	var state: Dictionary = game.defence_state
 	if float(state.energy) > 0.0 and int(state.get("weapon_batteries", 0)) >= WEAPON_MAX_SPARE_BATTERIES:
 		return
-	game.materials_in_pack -= WEAPON_BATTERY_IRON_COST
+	game._spend_mineral_for_base_action(0, WEAPON_BATTERY_IRON_COST)
 	if float(state.energy) <= 0.0:
 		state.energy = weapon_capacity(int(state.weapon_tier))
 	else:
@@ -602,9 +660,9 @@ func buy_weapon_battery(game) -> void:
 func repair_weapon(game) -> void:
 	var state: Dictionary = game.defence_state
 	const COST := 2
-	if not game._can_use_workshop() or game.materials_in_pack < COST or float(state.weapon_integrity) >= 100.0:
+	if not game._can_use_workshop() or game._mineral_available_for_base_action(0) < COST or float(state.weapon_integrity) >= 100.0:
 		return
-	game.materials_in_pack -= COST
+	game._spend_mineral_for_base_action(0, COST)
 	state.weapon_integrity = 100.0
 	game.status_label.text = "PROJECTOR REPARAT"
 	game._update_research_panel()
@@ -613,9 +671,9 @@ func repair_weapon(game) -> void:
 func repair_shield(game) -> void:
 	var capacity := 40.0 + 20.0 * int(game.defence_state.shield_tier)
 	var cost := 1 if game.equipped_modifiers.get("escut", "") == "shield_recovery" else 2
-	if not game._can_use_workshop() or game.materials_in_pack < cost or float(game.defence_state.shield) >= capacity:
+	if not game._can_use_workshop() or game._mineral_available_for_base_action(0) < cost or float(game.defence_state.shield) >= capacity:
 		return
-	game.materials_in_pack -= cost
+	game._spend_mineral_for_base_action(0, cost)
 	game.defence_state.shield = capacity
 	game.status_label.text = "ESCUT REPARAT"
 	game._update_research_panel()
@@ -626,7 +684,7 @@ func upgrade(game, shield: bool) -> bool:
 	var tier: int = game.defence_state[key]
 	var iron := (3 if shield else 4)+tier*2
 	if tier>=MAX_DEFENCE_TIER or not game._technology_unlocked("shield" if shield else "weapon", tier+2) or not game._can_upgrade_equipment(iron,0): return false
-	game.materials_in_pack-=iron
+	game._spend_mineral_for_base_action(0, iron)
 	game.defence_state[key]=tier+1
 	# Millorar l'escut augmenta la capacitat, però no repara els danys.
 	if not shield: game.defence_state.energy=minf(float(game.defence_state.energy), weapon_capacity(tier+1))
@@ -641,7 +699,9 @@ func refresh_ui(game) -> void:
 	if game.inventory_strip_values.size()>20 and is_instance_valid(game.inventory_strip_values[19]):
 		var pulse_percent: float = 100.0 * float(state.energy) / weapon_capacity(int(state.weapon_tier))
 		game.inventory_strip_values[19].text = "Nv. %d · %d%%" % [int(state.weapon_tier) + 1, roundi(pulse_percent)]
-		game.inventory_strip_values[20].text = "%s · %d%%" % ["ACTIU" if state.enabled else "INACTIU", roundi(100.0 * float(state.shield) / (40.0 + 20.0 * float(state.shield_tier)))]
+		var protection := roundi(100.0 * float(state.shield) / (40.0 + 20.0 * float(state.shield_tier)))
+		game.inventory_strip_values[20].text = "Nv. %d · %d%%\n%s" % [
+			int(state.shield_tier) + 1, protection, "ACTIU" if state.enabled else "INACTIU"]
 		game.inventory_strip_meters[19].max_value = 100.0
 		game.inventory_strip_meters[19].value = pulse_percent
 		if game.equipment_consumption_labels.has(19):
@@ -660,28 +720,19 @@ func refresh_ui(game) -> void:
 		game._update_pulse_battery_supply()
 	if game.inventory_strip_meters.has(20):
 		game.inventory_strip_meters[20].value = 100.0 * float(state.shield) / (40.0 + 20.0 * float(state.shield_tier))
-	if not is_instance_valid(weapon_label): return
-	if inventory_bars.size()==5:
-		inventory_bars[0].value=int(state.weapon_tier)+1
-		inventory_bars[1].max_value=weapon_capacity(int(state.weapon_tier))
-		inventory_bars[1].value=state.energy
-		inventory_bars[2].value=float(state.get("weapon_integrity", 100.0))
-		inventory_bars[3].value=int(state.shield_tier)+1
-		inventory_bars[4].value=100*float(state.shield)/(40+20*int(state.shield_tier))
-	weapon_label.text="Nv. %d/20 · bateria %d%% · %d recanvis · desgast %d%%" % [int(state.weapon_tier)+1,roundi(100.0*float(state.energy)/weapon_capacity(int(state.weapon_tier))),int(state.get("weapon_batteries", 0)),roundi(100.0-float(state.get("weapon_integrity", 100.0)))]
 	if is_instance_valid(weapon_reload_button):
-		weapon_reload_button.text="CANVIA BATERIA · %d RECANVIS" % int(state.get("weapon_batteries", 0))
+		weapon_reload_button.text = "CANVIA BATERIA"
 		weapon_reload_button.disabled=int(state.get("weapon_batteries", 0))<=0 or 100.0*float(state.energy)/weapon_capacity(int(state.weapon_tier))>10.0
 	if is_instance_valid(weapon_battery_button):
-		weapon_battery_button.disabled = not game._can_use_workshop() or game.materials_in_pack < WEAPON_BATTERY_IRON_COST or (float(state.energy)>0.0 and int(state.get("weapon_batteries", 0)) >= WEAPON_MAX_SPARE_BATTERIES)
-	shield_label.text="Nv. %d · %s\n%d%%" % [int(state.shield_tier)+1,"ACTIU" if state.enabled else "INACTIU",roundi(100*float(state.shield)/(40+20*int(state.shield_tier)))]
-	shield_inventory_toggle.text="DESACTIVA" if state.enabled else "ACTIVA"
+		weapon_battery_button.disabled = not game._can_use_workshop() or game._mineral_available_for_base_action(0) < WEAPON_BATTERY_IRON_COST or (float(state.energy)>0.0 and int(state.get("weapon_batteries", 0)) >= WEAPON_MAX_SPARE_BATTERIES)
 	if is_instance_valid(weapon_repair_button):
-		weapon_repair_button.disabled = not game._can_use_workshop() or game.materials_in_pack < 2 or float(state.weapon_integrity) >= 100.0
+		weapon_repair_button.disabled = not game._can_use_workshop() or game._mineral_available_for_base_action(0) < 2 or float(state.weapon_integrity) >= 100.0
 	if is_instance_valid(shield_repair_button):
 		var repair_cost := 1 if game.equipped_modifiers.get("escut", "") == "shield_recovery" else 2
 		shield_repair_button.text = "REPARA ESCUT · %d FERRO" % repair_cost
-		shield_repair_button.disabled = not game._can_use_workshop() or game.materials_in_pack < repair_cost or float(state.shield) >= 40.0 + 20.0 * int(state.shield_tier)
+		shield_repair_button.disabled = not game._can_use_workshop() or game._mineral_available_for_base_action(0) < repair_cost or float(state.shield) >= 40.0 + 20.0 * int(state.shield_tier)
+	if not is_instance_valid(weapon_upgrade):
+		return
 	for shield in [false,true]:
 		var tier: int = state.shield_tier if shield else state.weapon_tier
 		var iron := (3 if shield else 4)+tier*2

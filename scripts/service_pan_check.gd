@@ -106,9 +106,9 @@ func _run() -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	assert(game.inventory_window.size.x==game._inventory_tab_size(1).x)
-	assert(game.inventory_level_meters.size()==game.inventory_condition_meters.size())
-	assert(game.inventory_level_meters[0].value==game.equipped_boots+1)
-	assert(game.inventory_condition_meters[2].value==100)
+	assert(game.inventory_tabs.is_tab_hidden(0))
+	assert(game.equipment_overview_meters["botes"].level.text.begins_with("Nivell %d /" % (game.equipped_boots + 1)))
+	assert(game.equipment_overview_meters["vestit"].wear.value == game.suit_integrity)
 	root.get_texture().get_image().save_png("res://reports/inventari_barres_gran.png")
 	game.surface_mode=true
 	game.materials_in_pack=50

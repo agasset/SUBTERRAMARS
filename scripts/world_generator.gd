@@ -114,7 +114,9 @@ static func generate(seed_value: int, final_level: bool = false, biome: int = 1,
 	# V170: no PNG selection / mouth binding. Functional cave contours are final.
 	var obstacles := _build_obstacles(seed_value, caves, corridors)
 	var masks := _build_masks(caves, corridors, obstacles)
-	var ravines: Array[Dictionary] = _add_occasional_ravines(seed_value, int(generated.entry), caves, corridors, obstacles, masks)
+	var ravines: Array[Dictionary] = _add_occasional_ravines(seed_value, int(generated.entry), caves, corridors, obstacles, masks, biome == 1)
+	if biome == 1 and ravines.is_empty():
+		ravines = _add_occasional_ravines(seed_value, int(generated.entry), caves, corridors, obstacles, masks, true, true)
 	if not _mask_is_connected(masks.walkable):
 		push_warning("WorldGenerator: walkable mask requires verification for this layout")
 	return {"seed": seed_value, "version": GENERATOR_VERSION if larger_rooms else PREVIEW_GENERATOR_VERSION, "caves": caves, "corridors": corridors, "obstacles": obstacles,
@@ -681,7 +683,7 @@ static func _build_masks(caves: Array[Dictionary], corridors: Array[Dictionary],
 			obstacle_index += 1
 	return {"terrain": terrain_mask, "walkable": mask}
 
-static func _add_occasional_ravines(seed_value: int, entry_id: int, caves: Array[Dictionary], corridors: Array[Dictionary], obstacles: Array[Dictionary], masks: Dictionary) -> Array[Dictionary]:
+static func _add_occasional_ravines(seed_value: int, entry_id: int, caves: Array[Dictionary], corridors: Array[Dictionary], obstacles: Array[Dictionary], masks: Dictionary, oxidized: bool, ensure_one: bool = false) -> Array[Dictionary]:
 	# Petites esquerdes profundes dins de sales amples; mai no trenquen la xarxa.
 	var result: Array[Dictionary] = []
 	var mask: PackedByteArray = masks.walkable.duplicate()
@@ -689,13 +691,16 @@ static func _add_occasional_ravines(seed_value: int, entry_id: int, caves: Array
 		# La sala de la base sempre queda lliure per al taller i l'ascensor.
 		if int(cave.id) == entry_id:
 			continue
-		if int(cave.size_class) == 0:
+		if int(cave.size_class) == 0 and not ensure_one:
 			continue
 		var rng := RandomNumberGenerator.new()
 		rng.seed = _seed_for(seed_value, "barranc_v1", int(cave.id))
-		if rng.randf() > 0.32:
+		var room_chance: float = 0.42 if int(cave.size_class) == 2 else 0.18
+		if oxidized:
+			room_chance = 0.75 if int(cave.size_class) == 2 else 0.45
+		if rng.randf() > room_chance and not ensure_one:
 			continue
-		for attempt in range(20):
+		for attempt in range(40 if oxidized else 20):
 			var angle: float = rng.randf_range(0.0, TAU)
 			var tangent: Vector2 = Vector2.from_angle(angle)
 			var normal: Vector2 = Vector2(-tangent.y, tangent.x)
@@ -703,6 +708,10 @@ static func _add_occasional_ravines(seed_value: int, entry_id: int, caves: Array
 			var center: Vector2 = cave.position + offset
 			var half_length: float = rng.randf_range(13.0, 23.0)
 			var half_width: float = rng.randf_range(3.5, 6.0)
+			if oxidized and int(cave.size_class) == 1:
+				half_length *= 0.78
+			if ensure_one:
+				half_length = minf(half_length, 12.0)
 			var polygon := PackedVector2Array([
 				center - tangent * half_length - normal * half_width,
 				center - tangent * half_length * 0.42 - normal * half_width * 1.15,
@@ -712,11 +721,7 @@ static func _add_occasional_ravines(seed_value: int, entry_id: int, caves: Array
 				center + tangent * half_length * 0.28 + normal * half_width * 1.25,
 				center - tangent * half_length * 0.40 + normal * half_width,
 				center - tangent * half_length - normal * half_width * 0.65])
-			var safe: bool = true
-			for vertex in polygon:
-				if not Geometry2D.is_point_in_polygon(vertex - cave.position, cave.contour) or vertex.distance_to(cave.position) < 22.0:
-					safe = false
-					break
+			var safe: bool = _room_feature_footprint_fits(cave, polygon, 12.0 if ensure_one else 22.0)
 			if not safe:
 				continue
 			for obstacle in obstacles:
@@ -728,7 +733,7 @@ static func _add_occasional_ravines(seed_value: int, entry_id: int, caves: Array
 			for corridor in corridors:
 				var route: PackedVector2Array = corridor.points
 				for i in range(route.size() - 1):
-					if Geometry2D.get_closest_point_to_segment(center, route[i], route[i + 1]).distance_to(center) < half_length + 22.0:
+					if Geometry2D.get_closest_point_to_segment(center, route[i], route[i + 1]).distance_to(center) < half_length + (10.0 if ensure_one else 22.0):
 						safe = false
 						break
 				if not safe:
@@ -752,8 +757,25 @@ static func _add_occasional_ravines(seed_value: int, entry_id: int, caves: Array
 				continue
 			result.append({"cave_id": cave.id, "position": center, "polygon": polygon})
 			break
+		if ensure_one and not result.is_empty():
+			break
 	masks["walkable"] = mask
 	return result
+
+static func _room_feature_footprint_fits(cave: Dictionary, footprint: PackedVector2Array, center_margin: float) -> bool:
+	# Check the full visible polygon, including intermediate edge samples; vertices
+	# alone can falsely fit across the concave bite of an irregular room.
+	for index in range(footprint.size()):
+		var a: Vector2 = footprint[index]
+		var b: Vector2 = footprint[(index + 1) % footprint.size()]
+		var samples: int = maxi(1, ceili(a.distance_to(b) / 5.0))
+		for sample in range(samples + 1):
+			var point: Vector2 = a.lerp(b, float(sample) / float(samples))
+			if not Geometry2D.is_point_in_polygon(point - cave.position, cave.contour):
+				return false
+			if point.distance_to(cave.position) < center_margin:
+				return false
+	return true
 
 static func _prune_isolated_cells(mask: PackedByteArray) -> void:
 	var isolated: Array[int] = []

@@ -1,0 +1,320 @@
+extends RefCounted
+
+const PILOT_PATH := "res://assets/sprites/organismes_oxidades_v1.png"
+const WALK_PATH := "res://assets/sprites/fauna_oxidades_marxa_v1.png"
+const WALK_ROWS := {"escarabat_bola": 0, "llangardaix_fissures": 1, "depredador_oxidat": 2}
+const PILOT_COLUMNS := {"ventall_coure": 0, "bulbs_polsants": 1, "escarabat_bola": 2, "llangardaix_fissures": 3, "depredador_oxidat": 4}
+const FLORA_A := ["ventall_coure","bulbs_polsants","zarcells_rovellats","roseta_violeta","gerra_esberlada","liquen_ramat","cinta_coure","bolet_estriat","falguera_espiral","esbarzer_vidriat"]
+const FLORA_B := ["flors_fanal","molsa_escarlata","corall_ratllat","jonc_blau","ventall_argentat","enfiladissa_reticulada","llavor_ambre","noduls_turquesa","cactus_rovell","falguera_estel"]
+const FAUNA_A := ["escarabat_bola","llangardaix_fissures","eri_sorra","sauri_cec","cranc_cian","milpeus_coure","saltador_taronja","arna_vellut","cargol_fossil","escarabat_banya"]
+const FAUNA_B := ["amfibi_pallit","excavador_escut","geco_tacat","isopode_cupula","grill_ratllat","salamandra_dues_cues","cargol_argentat","tortuga_carbo","escorpi_cua_curta","ratoli_cuirassat"]
+const PREDATORS := ["depredador_oxidat","depredador_centpeus_fosc","depredador_sauri_ferre","depredador_escorpi_plat","depredador_aranya_pissarra","depredador_gola_roja","depredador_banya_bronze","depredador_urpa_negra","depredador_cranc_serra","depredador_bracos_llargs"]
+const ATLAS_GROUPS := {"flora_a": FLORA_A, "flora_b": FLORA_B, "fauna_a": FAUNA_A, "fauna_b": FAUNA_B, "predators": PREDATORS}
+const WALK_GROUPS := {"fauna_a": FAUNA_A, "fauna_b": FAUNA_B, "predators": PREDATORS}
+const CRYSTAL_FLORA_A := ["ventall_quars","perles_geoda","coral_prismatic","campanes_ametista","liquen_plata","cinta_seleni","roseta_iridescent","bolet_opal","jonc_prismatic","gerres_quars"]
+const CRYSTAL_FLORA_B := ["espiral_mica","ram_fluorita","llavor_llunar","estel_calcita","arrels_lluminoses","camp_geodes","molsa_safir","lotus_cristall","dents_vidre","filaments_violeta"]
+const CRYSTAL_FAUNA_A := ["isopode_cristalli","geco_cua_vidre","saltador_quars","arna_opal","cargol_quars","musaranya_mica","cranc_pinces_rodones","tortuga_pissarra","llimac_espurnes","salamandra_turquesa"]
+const CRYSTAL_FAUNA_B := ["escarabat_calcedonia","granota_taques_violeta","milpeus_vidre","grill_agulla","llangardaix_cua_ventall","excavador_plata","erico_calcita","ermita_geoda","eruga_quars","escarabat_alat_violeta"]
+const CRYSTAL_PREDATORS := ["depredador_cristalli","depredador_centpeus_fluorita","depredador_aranya_cobalt","depredador_caiman_quars","depredador_urpa_ametista","depredador_ullals_prisma","depredador_mandibula_serra","depredador_cranc_bessons","depredador_assetjador_quars","depredador_mantis_prisma"]
+const CRYSTAL_ATLAS_GROUPS := {"flora_a": CRYSTAL_FLORA_A, "flora_b": CRYSTAL_FLORA_B, "fauna_a": CRYSTAL_FAUNA_A, "fauna_b": CRYSTAL_FAUNA_B, "predators": CRYSTAL_PREDATORS}
+const CRYSTAL_WALK_GROUPS := {"fauna_a": CRYSTAL_FAUNA_A, "fauna_b": CRYSTAL_FAUNA_B, "predators": CRYSTAL_PREDATORS}
+
+static var _sheets: Dictionary = {}
+static var _entries: Dictionary = {}
+static var _walk_cycles: Dictionary = {}
+
+static func is_redesigned(id: String) -> bool:
+	var family := id.get_slice("~", 0)
+	return _contains_family(family, ATLAS_GROUPS) or _contains_family(family, CRYSTAL_ATLAS_GROUPS)
+
+static func _contains_family(family: String, groups: Dictionary) -> bool:
+	for group in groups.values():
+		if family in group:
+			return true
+	return false
+
+static func _load_atlas(path: String, columns: int = 5, rows: int = 2, trim_walk_debris: bool = false) -> Array:
+	if _sheets.has(path):
+		return _sheets[path]
+	var texture: Texture2D
+	if ResourceLoader.exists(path):
+		texture = load(path) as Texture2D
+	elif FileAccess.file_exists(path):
+		var raw := Image.load_from_file(path)
+		if raw != null and not raw.is_empty():
+			texture = ImageTexture.create_from_image(raw)
+	if texture == null:
+		return []
+	var atlas := texture.get_image()
+	atlas.convert(Image.FORMAT_RGBA8)
+	var pixels := atlas.get_data()
+	var width := atlas.get_width()
+	var vertical_ink := PackedInt32Array()
+	vertical_ink.resize(atlas.get_height())
+	var horizontal_ink := PackedInt32Array()
+	horizontal_ink.resize(width)
+	for y in range(atlas.get_height()):
+		for x in range(width):
+			if pixels[(y * width + x) * 4 + 3] < 100:
+				continue
+			vertical_ink[y] += 1
+			horizontal_ink[x] += 1
+	var x_edges := _atlas_edges(horizontal_ink, columns)
+	var y_edges := _atlas_edges(vertical_ink, rows)
+	var regions: Array[Rect2] = []
+	for row in range(rows):
+		for column in range(columns):
+			var start := Vector2i(x_edges[column], y_edges[row])
+			var end := Vector2i(x_edges[column + 1], y_edges[row + 1])
+			if trim_walk_debris:
+				var body := _walk_body_rows(pixels, width, start, end)
+				start.y = body.x
+				end.y = body.y
+			var low := end
+			var high := start - Vector2i.ONE
+			for y in range(start.y, end.y):
+				for x in range(start.x, end.x):
+					if pixels[(y * width + x) * 4 + 3] < 100:
+						continue
+					low = low.min(Vector2i(x, y))
+					high = high.max(Vector2i(x, y))
+			regions.append(Rect2(low, high - low + Vector2i.ONE) if high.x >= low.x else Rect2())
+	var sheet := [texture, regions]
+	_sheets[path] = sheet
+	return sheet
+
+# Adjacent atlas poses can leave isolated flecks inside a cell. Find the
+# vertical band carrying the body before using its bottom as a foot anchor.
+static func _walk_body_rows(pixels: PackedByteArray, width: int, start: Vector2i, end: Vector2i) -> Vector2i:
+	var best := Vector2i(start.y, end.y)
+	var best_ink := 0
+	var band_start := start.y
+	var band_ink := 0
+	for y in range(start.y, end.y + 1):
+		var row_ink := 0
+		if y < end.y:
+			for x in range(start.x, end.x):
+				if pixels[(y * width + x) * 4 + 3] >= 100:
+					row_ink += 1
+		if row_ink > 0:
+			band_ink += row_ink
+			continue
+		if band_ink > best_ink:
+			best_ink = band_ink
+			best = Vector2i(band_start, y)
+		band_start = y + 1
+		band_ink = 0
+	return best
+
+static func _atlas_edges(ink: PackedInt32Array, cells: int) -> PackedInt32Array:
+	var edges := PackedInt32Array([0])
+	var pitch := float(ink.size()) / cells
+	var search := int(pitch * 0.14)
+	for index in range(1, cells):
+		var ideal := roundi(pitch * index)
+		var best := ideal
+		for candidate in range(ideal - search, ideal + search + 1):
+			if Vector2i(ink[candidate], absi(candidate - ideal)) < Vector2i(ink[best], absi(best - ideal)):
+				best = candidate
+		edges.append(best)
+	edges.append(ink.size())
+	return edges
+
+static func _entry(family: String) -> Dictionary:
+	if _entries.has(family):
+		return _entries[family]
+	# Five organisms already have separate drawn poses.
+	if PILOT_COLUMNS.has(family):
+		var pilot := _load_atlas(PILOT_PATH)
+		if not pilot.is_empty():
+			var column := int(PILOT_COLUMNS[family])
+			_entries[family] = {"texture": pilot[0], "rest": pilot[1][column], "active": pilot[1][column + 5]}
+			return _entries[family]
+	var crystalline := _contains_family(family, CRYSTAL_ATLAS_GROUPS)
+	var groups := CRYSTAL_ATLAS_GROUPS if crystalline else ATLAS_GROUPS
+	var atlas_name := "cristallines" if crystalline else "oxidades"
+	for group in groups:
+		var index: int = groups[group].find(family)
+		if index >= 0:
+			var sheet := _load_atlas("res://assets/sprites/organismes_%s_%s.png" % [atlas_name, group])
+			if not sheet.is_empty():
+				_entries[family] = {"texture": sheet[0], "rest": sheet[1][index], "active": sheet[1][index]}
+				return _entries[family]
+			break
+	return {}
+
+static func _walk_cycle(family: String) -> Dictionary:
+	if _walk_cycles.has(family):
+		return _walk_cycles[family]
+	var sheet: Array = []
+	var row := -1
+	var columns := 6
+	if WALK_ROWS.has(family):
+		sheet = _load_atlas(WALK_PATH, columns, 3, true)
+		row = int(WALK_ROWS[family])
+	else:
+		var crystalline := _contains_family(family, CRYSTAL_WALK_GROUPS)
+		var groups := CRYSTAL_WALK_GROUPS if crystalline else WALK_GROUPS
+		var biome_name := "cristallines" if crystalline else "oxidades"
+		for group in groups:
+			row = groups[group].find(family)
+			if row < 0:
+				continue
+			columns = 4
+			sheet = _load_atlas("res://assets/sprites/fauna_%s_marxa_%s.png" % [biome_name, group], columns, 10, true)
+			break
+	var cycle := {}
+	if not sheet.is_empty() and row >= 0:
+		var frames: Array[Rect2] = []
+		var longest := 1.0
+		for index in range(row * columns, (row + 1) * columns):
+			var bounds: Rect2 = sheet[1][index]
+			if not bounds.has_area():
+				break
+			frames.append(bounds)
+			longest = maxf(longest, maxf(bounds.size.x, bounds.size.y))
+		if frames.size() == columns:
+			cycle = {"texture": sheet[0], "frames": frames, "extent": longest}
+	_walk_cycles[family] = cycle
+	return cycle
+
+static func plant_photo_bounds(anchor: Vector2, id: String, extent: float) -> Rect2:
+	if not is_redesigned(id):
+		return Rect2()
+	var entry := _entry(id.get_slice("~", 0))
+	if entry.is_empty():
+		return Rect2()
+	var source: Rect2 = entry.rest
+	var other: Rect2 = entry.active
+	if not source.has_area():
+		return Rect2()
+	var frame_extent := maxf(maxf(source.size.x, source.size.y), maxf(other.size.x, other.size.y))
+	var size := source.size * extent / frame_extent * _species_scale(id)
+	return Rect2((anchor - size * Vector2(0.5, 0.95)).round(), size)
+
+static func _species_scale(id: String) -> float:
+	return [0.92, 1.0, 1.08][posmod(hash(id), 3)] if id.contains("~") else 1.0
+
+static func draw(canvas: CanvasItem, anchor: Vector2, id: String, extent: float,
+		active: bool = false, tint: Color = Color.WHITE, centered: bool = false,
+		vertical_scale: float = 1.0, clock: float = -1.0, motion: float = 1.0,
+		facing_right: bool = false, ground_shadow: bool = false) -> bool:
+	var family := id.get_slice("~", 0)
+	if not is_redesigned(family):
+		return false
+	var entry := _entry(family)
+	if entry.is_empty():
+		return false
+	var texture: Texture2D = entry.texture
+	var source: Rect2 = entry.active if active else entry.rest
+	if not source.has_area():
+		return false
+	var other: Rect2 = entry.rest if active else entry.active
+	var frame_extent := maxf(maxf(source.size.x, source.size.y), maxf(other.size.x, other.size.y))
+	var plant := family in FLORA_A or family in FLORA_B or family in CRYSTAL_FLORA_A or family in CRYSTAL_FLORA_B
+	var moving := not plant and not centered and clock >= 0.0 and motion > 0.0
+	var cadence := 5.0 if family.begins_with("cargol_") else 8.0
+	var frame := floori(clock * cadence + posmod(hash(id), 6))
+	var drawn_walk := false
+	if not plant and not centered and clock >= 0.0 and not active:
+		var cycle := _walk_cycle(family)
+		if not cycle.is_empty():
+			texture = cycle.texture
+			source = cycle.frames[posmod(frame, cycle.frames.size()) if moving else 0]
+			frame_extent = cycle.extent
+			drawn_walk = true
+	var size := source.size * extent / frame_extent
+	size.y *= vertical_scale
+	var variant := posmod(hash(id), 3)
+	size *= _species_scale(id)
+	if id.contains("~"):
+		tint *= [Color("f7ddc5"), Color.WHITE, Color("dce9ef")][variant]
+	var footing := Vector2(0.5, 0.5 if centered else (0.95 if plant else 1.0))
+	var ground := anchor
+	if not plant and not centered:
+		ground.y += extent * 0.17
+	var area := Rect2((ground - size * footing).round(), size)
+	if ground_shadow and not plant and not centered:
+		_draw_contact_shadow(canvas, ground, size, facing_right)
+	if not plant:
+		if moving and not active and not drawn_walk:
+			_draw_animal_stride(canvas, texture, source, area, tint, facing_right, posmod(frame, 6), motion)
+		elif facing_right:
+			_draw_patch(canvas, texture, source, area, PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]), tint, true)
+		else:
+			canvas.draw_texture_rect_region(texture, area, source, tint)
+		return true
+	if clock < 0.0 or centered or motion <= 0.0:
+		canvas.draw_texture_rect_region(texture, area, source, tint)
+		return true
+	var phase := clock * (0.95 + variant * 0.18) + float(posmod(hash(id), 31))
+	var color_pulse := Color(0.94, 1.0, 1.04) if family == "bulbs_polsants" else Color(0.95, 0.97, 1.0)
+	tint = tint.lerp(tint * color_pulse, 0.5 + 0.5 * sin(phase))
+	var tex_size := texture.get_size()
+	# Adjacent strips share their displaced edges, so the outline bends without gaps.
+	for strip in range(4):
+		var a := float(strip) / 4.0
+		var b := float(strip + 1) / 4.0
+		var top := _plant_edge(area, a, phase, motion)
+		var bottom := _plant_edge(area, b, phase, motion)
+		var points := PackedVector2Array([top, top + Vector2(size.x, 0), bottom + Vector2(size.x, 0), bottom])
+		var uv_a := (source.position + Vector2(0, source.size.y * a)) / tex_size
+		var uv_b := (source.position + Vector2(0, source.size.y * b)) / tex_size
+		var uv_right := Vector2(source.size.x / tex_size.x, 0)
+		var uvs := PackedVector2Array([uv_a, uv_a + uv_right, uv_b + uv_right, uv_b])
+		canvas.draw_polygon(points, PackedColorArray([tint]), uvs, texture)
+	return true
+
+static func _plant_edge(area: Rect2, level: float, phase: float, motion: float) -> Vector2:
+	var point := area.position + Vector2(0, area.size.y * level)
+	point.x += sin(phase - level * 1.5) * area.size.x * 0.017 * (1.0 - level) * motion
+	return point
+
+static func _draw_contact_shadow(canvas: CanvasItem, anchor: Vector2, size: Vector2, facing_right: bool) -> void:
+	# The front and rear feet land at different depths in the isometric view.
+	var facing := 1.0 if facing_right else -1.0
+	var angle := 0.23 * facing
+	var belly := anchor - Vector2(0.0, size.y * 0.13)
+	_draw_shadow_ellipse(canvas, belly, Vector2(size.x * 0.43, size.y * 0.14), angle, 0.26)
+	_draw_shadow_ellipse(canvas, anchor + Vector2(size.x * 0.13 * facing, -size.y * 0.018),
+		Vector2(size.x * 0.15, size.y * 0.061), angle, 0.29)
+	_draw_shadow_ellipse(canvas, anchor + Vector2(-size.x * 0.26 * facing, -size.y * 0.20),
+		Vector2(size.x * 0.135, size.y * 0.064), angle, 0.25)
+
+static func _draw_shadow_ellipse(canvas: CanvasItem, center: Vector2, radius: Vector2, angle: float, opacity: float) -> void:
+	for factor in [1.0, 0.76, 0.48]:
+		var outline := PackedVector2Array()
+		for index in range(16):
+			var edge := (Vector2.from_angle(TAU * index / 16.0) * radius * float(factor)).rotated(angle)
+			outline.append(center + edge)
+		canvas.draw_colored_polygon(outline, Color(0.045, 0.02, 0.014, opacity))
+
+static func _draw_animal_stride(canvas: CanvasItem, texture: Texture2D, source: Rect2,
+		area: Rect2, tint: Color, mirrored: bool, frame: int, motion: float) -> void:
+	# Keep the torso fixed. The two sets of feet swing in opposite phases.
+	var split := 0.68
+	_draw_patch(canvas, texture, source, area, PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2(1, split), Vector2(0, split)]), tint, mirrored)
+	var phase := TAU * float(frame) / 6.0
+	for column in range(6):
+		var a := float(column) / 6.0
+		var b := float(column + 1) / 6.0
+		var points := PackedVector2Array([Vector2(a, split), Vector2(b, split), Vector2(b, 1), Vector2(a, 1)])
+		var offsets := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, _foot_stride(column + 1, phase, motion), _foot_stride(column, phase, motion)])
+		_draw_patch(canvas, texture, source, area, points, tint, mirrored, offsets)
+
+static func _foot_stride(column: int, phase: float, motion: float) -> Vector2:
+	var swing := phase + float(column / 2) * PI
+	return Vector2(cos(swing) * 0.04, -maxf(0.0, sin(swing)) * 0.10) * motion
+
+static func _draw_patch(canvas: CanvasItem, texture: Texture2D, source: Rect2, area: Rect2,
+		corners: PackedVector2Array, tint: Color, mirrored: bool,
+		offsets: PackedVector2Array = PackedVector2Array()) -> void:
+	var vertices := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	for index in range(corners.size()):
+		var corner := corners[index]
+		var offset := offsets[index] if not offsets.is_empty() else Vector2.ZERO
+		vertices.append(area.position + (corner + offset) * area.size)
+		var tex_corner := Vector2(1.0 - corner.x, corner.y) if mirrored else corner
+		uvs.append((source.position + tex_corner * source.size) / texture.get_size())
+	canvas.draw_polygon(vertices, PackedColorArray([tint]), uvs, texture)

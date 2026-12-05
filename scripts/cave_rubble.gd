@@ -1,6 +1,6 @@
 extends RefCounted
 ## Decorative 2D wall-foot rubble. It has no collision or gameplay state.
-const ATLAS = preload("res://assets/sprites/cave_rubble/oxidized_rubble_v1.png")
+const ATLAS = preload("res://assets/sprites/cave_rubble/oxidized_approved_rocks.png")
 const LIMIT := 160
 static var _regions: Array[Rect2] = []
 static var _glacial_atlas: Texture2D
@@ -171,7 +171,7 @@ static func draw(canvas: Node2D, stone: Dictionary, anchor: Vector2, zoom: float
 		shadow_ink = Color(0.018, 0.035, 0.05, 0.28)
 		art = _glacial_rubble_atlas()
 		tint = Color.WHITE
-	elif canvas.get("_procedural_gallery_test") == true and canvas.get("_test_visual_biome") == 4:
+	elif biome == 4:
 		tint = Color(0.43, 0.78, 1.22)
 	canvas.draw_colored_polygon(shadow, shadow_ink)
 	var shade: float = stone.tint

@@ -3,8 +3,10 @@ render_mode unshaded;
 uniform int mask_count=0;
 uniform vec4 mask_bounds[32];
 uniform float mask_opacity[32];
-uniform int room_vertex_count=0;
-uniform vec2 room_vertices[128];
+// Shared projected room exclusion mask. Disabled for room-wall painters.
+uniform bool room_exclusion_enabled = false;
+uniform sampler2D room_exclusion_mask : filter_nearest, repeat_disable;
+uniform vec2 room_exclusion_uv_scale = vec2(1.0);
 varying vec2 image_position;
 void vertex() { image_position=VERTEX; }
 void fragment() {
@@ -12,17 +14,11 @@ void fragment() {
 	// Sampling again squares the rock RGB (and alpha), making roofs black.
 	vec4 color=COLOR;
 	float alpha=1.0;
- bool inside=false;
- for(int i=0;i<128;i++) {
-  if(i>=room_vertex_count) break;
-  int j=(i+1)%max(room_vertex_count,1);
-  vec2 a=room_vertices[i]; vec2 b=room_vertices[j];
-  if((a.y>image_position.y)!=(b.y>image_position.y)) {
-   float crossing=(b.x-a.x)*(image_position.y-a.y)/(b.y-a.y)+a.x;
-   if(image_position.x<crossing) inside=!inside;
-  }
- }
- if(inside) alpha=0.0;
+	if (room_exclusion_enabled) {
+		if (texture(room_exclusion_mask, UV * room_exclusion_uv_scale).a > 0.5) {
+			alpha = 0.0;
+		}
+	}
 	for (int i=0;i<32;i++) {
 		if (i>=mask_count) break;
 		vec2 d=(image_position-mask_bounds[i].xy)/max(mask_bounds[i].zw,vec2(0.001));

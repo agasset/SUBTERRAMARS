@@ -3,30 +3,74 @@ var mask: ImageTexture
 var signature := 0
 var reveal_elapsed := 2.0
 var reveal_origin := Vector2.ZERO
+var reveal_forward := Vector2.ZERO
 var reveal_radius := 1.0
+var reveal_bounds := Rect2()
 var reveal_level := -1
 var reveal_seed := 0
+var reveal_cave_id := -1
 var previous_mask: ImageTexture
+var reveal_preserves_known := false
+const ROOM_REVEAL_SECONDS := 3.0
 const MASK_PADDING := 32
 var _room_mask_cells: Dictionary = {}
 var _room_mask_world := 0
 var _cover_group_cells := {}
-func begin_room_reveal(cave: Dictionary) -> void:
-	if mask==null: return
+func begin_room_reveal(cave: Dictionary, physical_entry: bool = true) -> void:
 	var game=get_parent()
-	previous_mask=ImageTexture.create_from_image(mask.get_image())
+	if game == null or game.world.is_empty(): return
+	var cave_id := int(cave.get("id", -1))
+	if reveal_elapsed < ROOM_REVEAL_SECONDS and reveal_level == game.current_level and reveal_seed == int(game.world.seed) and reveal_cave_id == cave_id:
+		var player_inside: bool = game._cave_at_position(game.unit_position) == cave_id
+		var origin_inside := Geometry2D.is_point_in_polygon(reveal_origin - cave.position, cave.contour)
+		if physical_entry:
+			if reveal_preserves_known or not player_inside or origin_inside:
+				return
+		elif reveal_preserves_known:
+			return
+	reveal_preserves_known = not physical_entry
+	previous_mask = _capture_current_mask(game, reveal_preserves_known)
 	reveal_origin=game.unit_position
+	reveal_forward = reveal_origin.direction_to(Vector2(cave.position))
 	reveal_radius=1.0
-	for point in cave.contour: reveal_radius=maxf(reveal_radius,reveal_origin.distance_to(cave.position+point)+80.0)
+	reveal_bounds = Rect2(Vector2(cave.position), Vector2.ZERO)
+	for point in cave.contour:
+		var corner: Vector2 = cave.position + point
+		reveal_radius = maxf(reveal_radius, reveal_origin.distance_to(corner) + 80.0)
+		reveal_bounds = reveal_bounds.expand(corner)
+	reveal_bounds = reveal_bounds.grow(64.0)
 	reveal_elapsed=0.0
 	reveal_level=game.current_level
 	reveal_seed=game.world.seed
-# V226: al 80% la sala es revela de cop. No conservem la imatge antiga
-# ni retardem dos segons l'aparicio visual dels objectes ja generats.
+	reveal_cave_id=cave_id
+	queue_redraw()
+
+func _capture_current_mask(game, include_latest_discovery: bool = false) -> ImageTexture:
+	var grid_size: Vector2i = game.world.grid_size
+	var padded := grid_size + Vector2i.ONE * MASK_PADDING * 2
+	var image: Image = mask.get_image() if mask != null else null
+	var use_rendered := image != null and image.get_size() == padded
+	if use_rendered and not include_latest_discovery:
+		return ImageTexture.create_from_image(image)
+	var bytes := PackedByteArray()
+	if use_rendered:
+		bytes = image.get_data()
+	else:
+		bytes.resize(padded.x * padded.y)
+	for y in range(grid_size.y):
+		var source := y * grid_size.x
+		var target := (y + MASK_PADDING) * padded.x + MASK_PADDING
+		for x in range(grid_size.x):
+			if game.revealed_mask[source + x] != 0:
+				bytes[target + x] = 255
+	return ImageTexture.create_from_image(Image.create_from_data(padded.x, padded.y, false, Image.FORMAT_R8, bytes))
+
 func finish_room_reveal() -> void:
-	reveal_elapsed = 2.0
+	reveal_elapsed = ROOM_REVEAL_SECONDS
 	previous_mask = null
+	reveal_preserves_known = false
 	reveal_level = -1
+	reveal_cave_id = -1
 	signature = -1
 	queue_redraw()
 
@@ -39,11 +83,28 @@ var _v31_draw_elapsed: float = 0.0
 var _v31_last_warning_msec: int = -10000
 const V31_LIGHTING_UPDATE_SECONDS: float = 1.0 / 30.0
 func _process(_delta: float) -> void:
-	reveal_elapsed = minf(2.0, reveal_elapsed + _delta)
+	var was_revealing := is_revealing_room()
+	reveal_elapsed = minf(ROOM_REVEAL_SECONDS, reveal_elapsed + _delta)
+	if was_revealing:
+		get_parent().queue_redraw()
 	_v31_draw_elapsed += _delta
 	if _v31_draw_elapsed >= V31_LIGHTING_UPDATE_SECONDS:
 		_v31_draw_elapsed = fmod(_v31_draw_elapsed, V31_LIGHTING_UPDATE_SECONDS)
 		queue_redraw()
+
+func is_revealing_room() -> bool:
+	var game = get_parent()
+	return reveal_cave_id >= 0 and reveal_elapsed < ROOM_REVEAL_SECONDS and game != null and not game.world.is_empty() and reveal_level == game.current_level and reveal_seed == int(game.world.seed)
+
+func room_reveal_progress(cave_id: int) -> float:
+	if cave_id != reveal_cave_id or not is_revealing_room():
+		return 1.0
+	return clampf(reveal_elapsed / ROOM_REVEAL_SECONDS, 0.0, 1.0)
+
+func room_reveal_front_progress(cave_id: int) -> float:
+	var progress := room_reveal_progress(cave_id)
+	# Same curve as the reveal front in cave_lighting.gdshader.
+	return progress * progress * (2.0 - progress)
 func _draw() -> void:
 	var game = get_parent()
 	if game.surface_mode or not game.analysis_mode or game.world.is_empty(): return
@@ -147,11 +208,25 @@ func _draw() -> void:
 	var shader := material as ShaderMaterial
 	var visual: Dictionary = preload("res://scripts/cave_visual_style.gd").profile(game._biome_at_depth(game.current_level))
 	shader.set_shader_parameter("shadow_ink",Vector3(visual.shadow.r,visual.shadow.g,visual.shadow.b))
-	var active: bool = reveal_elapsed<2.0 and reveal_level==game.current_level and reveal_seed==int(game.world.seed)
-	shader.set_shader_parameter("reveal_progress",reveal_elapsed/2.0 if active else 1.0)
+	var active: bool = reveal_elapsed<ROOM_REVEAL_SECONDS and reveal_level==game.current_level and reveal_seed==int(game.world.seed)
+	# Progress lineal: el shader ja suavitza la vora. Aplicar smoothstep aquí
+	# també feia accelerar massa el tram final i la paret semblava aparèixer
+	# tota de cop.
+	var reveal_progress := clampf(reveal_elapsed / ROOM_REVEAL_SECONDS, 0.0, 1.0) if active else 1.0
+	shader.set_shader_parameter("reveal_progress", reveal_progress)
+	shader.set_shader_parameter("preserve_known", reveal_preserves_known and reveal_level == game.current_level and reveal_seed == int(game.world.seed))
 	shader.set_shader_parameter("previous_revealed",previous_mask if previous_mask!=null else mask)
 	shader.set_shader_parameter("reveal_origin",reveal_origin)
+	shader.set_shader_parameter("reveal_forward", reveal_forward)
 	shader.set_shader_parameter("reveal_radius",reveal_radius)
+	shader.set_shader_parameter("reveal_bounds", Vector4(reveal_bounds.position.x, reveal_bounds.position.y, reveal_bounds.end.x, reveal_bounds.end.y))
+	var room_dim := 0.0
+	if reveal_cave_id >= 0 and reveal_level == game.current_level and reveal_seed == int(game.world.seed):
+		if game._room_has_active_drones(reveal_cave_id):
+			room_dim = 1.0 - float(game._room_drone_light_ramp(reveal_cave_id))
+		elif not game._room_is_fully_lit(reveal_cave_id):
+			room_dim = 1.0
+	shader.set_shader_parameter("room_dim", room_dim)
 	shader.set_shader_parameter("revealed", mask)
 	shader.set_shader_parameter("screen_origin", game.call("_world_to_screen", Vector2.ZERO))
 	shader.set_shader_parameter("iso_vertical_ratio", game.call("_v29_lighting_iso_ratio"))
@@ -161,8 +236,12 @@ func _draw() -> void:
 	shader.set_shader_parameter("mask_offset",Vector2.ONE*MASK_PADDING*float(game.world.cell_size))
 	shader.set_shader_parameter("cell_size", game.world.cell_size)
 	shader.set_shader_parameter("helmet", game.call("_world_to_screen", game.unit_position) - Vector2(0, 12.0 * game.zoom_level))
-	shader.set_shader_parameter("facing", Vector2(game.explorer_facing.x, game.explorer_facing.y * float(game.call("_v29_lighting_iso_ratio"))))
-	shader.set_shader_parameter("beam_on", game.flashlight_on and game.flashlight_charge > 0.0)
+	var beam_on: bool = game.flashlight_on and game.flashlight_charge > 0.0
+	if beam_on:
+		var beam_pose: Dictionary = game.call("_helmet_beam_pose")
+		shader.set_shader_parameter("beam_origin", beam_pose.origin)
+		shader.set_shader_parameter("facing", beam_pose.facing)
+	shader.set_shader_parameter("beam_on", beam_on)
 	shader.set_shader_parameter("beam_radius", game.call("_flashlight_radius") * game.zoom_level)
 	var enemy: Dictionary=game.defence_system.predator(game,game._cave_at_position(game.unit_position))
 	var hostile_visible: bool=not enemy.is_empty() and float(enemy.hp)>0 and bool(enemy.alert)
@@ -206,13 +285,21 @@ func _draw() -> void:
 		radii.append(14.0*game.zoom_level)
 		colors.append(crystal_colors[maxi(0,profile)])
 	for cave in game.world.caves:
-		if not game.call("_room_is_fully_lit", cave.id): continue
+		if not game._room_lamps_displayed(cave.id): continue
+		var room_light_intensity := 1.0 if game.call("_room_is_fully_lit", cave.id) or game._room_has_active_drones(cave.id) or game.world.get("drone_lit_rooms", {}).has(cave.id) else 0.0
+		if int(cave.id) == int(game.bio_scan_room):
+			var scan_progress: float = clampf(float(game.bio_scan_elapsed) / maxf(0.001, float(game.call("_bio_scan_duration", game.bio_scanner_tier))), 0.0, 1.0)
+			room_light_intensity = maxf(room_light_intensity, 0.08 + 0.92 * scan_progress)
+		if room_light_intensity <= 0.0: continue
 		for location in game.call("_room_lamp_locations", cave):
+			if not game._room_lamp_delivered(cave.id, location): continue
+			var lamp_intensity: float = room_light_intensity * float(game._room_drone_light_ramp(cave.id, location))
+			if lamp_intensity <= 0.0: continue
 			var point: Vector2 = game.call("_world_to_screen", location) - Vector2(0.0, 12.0 * game.zoom_level)
 			if view.has_point(point) and positions.size() < 32:
 				positions.append(point)
-				radii.append((36.0 if profile==0 else (40.0 if game._procedural_gallery_test else 32.0)) * game.zoom_level)
-				colors.append(Color(Color("b4dce6") if game._procedural_gallery_test and profile==1 else Color("ffba70"),0.68 if profile==0 else 0.58))
+				radii.append((36.0 if profile==0 else (40.0 if game._procedural_gallery_test else 32.0)) * game.zoom_level * lamp_intensity)
+				colors.append(Color(Color("b4dce6") if game._procedural_gallery_test and profile==1 else Color("ffba70"),(0.68 if profile==0 else 0.58) * lamp_intensity))
 		if game.V169_PROCEDURAL_ROOMS_TEST:
 			var wall: Dictionary = game._joined_room_wall_data.get(cave.id,{})
 			for socket in wall.get("sockets",[]):

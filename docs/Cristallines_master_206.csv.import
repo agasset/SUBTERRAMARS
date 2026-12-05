@@ -1,0 +1,16 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://ddd2x3lmrgsh4"
+
+[deps]
+
+source_file="res://docs/Cristallines_master_206.csv"
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

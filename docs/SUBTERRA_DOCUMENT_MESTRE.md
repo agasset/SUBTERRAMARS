@@ -264,6 +264,10 @@ Aquesta regla evita perdre l’escàner imprescindible i quedar sense possibilit
 
 Començar un món nou no trasllada les piles de material de l’anterior. Abans d’abandonar una partida activa, la interfície informa que el material pendent d’aquell món no es podrà recuperar des del nou. Un fracàs d’expedició no inicia automàticament un món nou.
 
+### Aclariment d’Albert — 04/12/2026: cadàver recuperable entre expedicions
+
+La mort acaba l’expedició i la següent comença en un món nou, però no destrueix el botí. Queden al cadàver la motxilla amb minerals, els punts de recerca sense gastar i l’equip de l’explorador. El cadàver apareix en una sala aleatòria d’un dels tres estrats del bioma de la mort; es conserva un cadàver pendent per bioma. Una mort nova en un bioma substitueix el seu cadàver anterior, mentre els d’altres biomes persisteixen. En entrar al bioma, un avís continua visible sense revelar l’estrat ni la sala. En recuperar-lo s’obtenen tots els minerals i la recerca; cada peça d’equip només substitueix l’actual si té un nivell superior, i no s’aplica cap degradació. Les millores de nivell que també reparen la peça durant una millora de taller la reparen completament en ser recuperades, inclòs el dipòsit d’oxigen. L’astronauta jeu amb la motxilla al costat i la seva aparença porta l’acabat ambiental del bioma.
+
 ## 15 Objectiu final i següent partida
 
 Una partida s’acaba amb dues condicions: arribar al fons i completar una investigació. El nivell màxim és el 20. Les investigacions dels nivells 19 i 20 es generen proceduralment dins de les regles de cada zona especial; els tipus concrets d’objectiu continuen pendents de desenvolupament.

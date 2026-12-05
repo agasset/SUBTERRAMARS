@@ -1,0 +1,51 @@
+{
+  "source": "SubterraMars_CODI(4).zip + SubterraMars_CANVIS_ACUMULATS_20261203_V3.zip",
+  "counts": {
+    "oxidized": {
+      "objects": 205,
+      "textures": 9
+    },
+    "crystalline": {
+      "objects": 205,
+      "textures": 9
+    },
+    "glacial": {
+      "objects": 205,
+      "textures": 9
+    },
+    "gardens": {
+      "objects": 0,
+      "textures": 0
+    },
+    "geothermal": {
+      "objects": 0,
+      "textures": 0
+    },
+    "biological": {
+      "objects": 0,
+      "textures": 0
+    },
+    "threshold": {
+      "objects": 0,
+      "textures": 0
+    },
+    "core": {
+      "objects": 0,
+      "textures": 0
+    }
+  },
+  "script_base_sha256": {
+    "scripts/main.gd": "4d13711d268d8b1b8d8afb090058b1f472f9b5b868efc38caf0384a36751a8a9",
+    "scripts/crystalline_mirror_art.gd": "2f14bc5c770f73315180a0e1e94c58b88b3ea922a7086e4c8ae89d2d2dc3fd2a",
+    "scripts/glacial_mirror_art.gd": "7234d87c678c042f0bff9ec165b5ec6ba9e060cdecf45b41169173d41b4cb3ce",
+    "scripts/cave_ambience.gd": "9571e64f087dd536d6ba5b562b15b7a633236606d4bde3ea42c94307a46451dc",
+    "scripts/biome_landmarks.gd": "0aa15be964981c9970c4bb29ce933454eca891694a0a35555933cc157bce6202",
+    "scripts/organism_catalogue.gd": "36d3c4aa22c089e1abb1d4d90568a60fde386b5f0546f99837f665771fb6200b",
+    "scripts/portal_wall_pilot.gd": "79decf02fe26ee61a9bb866c3eaa1ae9db1297664cd7d6378e26874d7b09745b"
+  },
+  "alpha_warnings": [],
+  "texture_size_warnings": [],
+  "old_assets_deleted": 0,
+  "runtime_test": "not run (Godot unavailable)",
+  "literal_resource_refs_missing": []
+}

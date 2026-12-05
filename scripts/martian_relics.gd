@@ -3,6 +3,8 @@ extends RefCounted
 ## Twenty unique artifacts from a vanished Martian civilization.
 ## One on each depth 1..18, two on depth 19. Depth 20 holds the final chamber.
 const ATLAS: Texture2D = preload("res://assets/sprites/reliquies_marcianes_atlas.png")
+const ROOM_ATLAS_PATH := "res://assets/sprites/reliquies_marcianes_isometric.png"
+static var _room_textures: Array[Texture2D] = []
 const ICON: Texture2D = preload("res://assets/sprites/icona_reliquia_marciana.png")
 const RELIC_TEXTURES: Array[Texture2D] = [
 	preload("res://assets/sprites/reliquia_01.png"), preload("res://assets/sprites/reliquia_02.png"), preload("res://assets/sprites/reliquia_03.png"), preload("res://assets/sprites/reliquia_04.png"), preload("res://assets/sprites/reliquia_05.png"),
@@ -188,7 +190,38 @@ static func sprite_source(id: int) -> Rect2:
 	return Rect2(Vector2((id % 5) * 128, (id / 5) * 128), Vector2(128, 128))
 
 static func _texture(id: int) -> Texture2D:
-	return RELIC_TEXTURES[clampi(id, 0, RELIC_TEXTURES.size() - 1)]
+	var index := clampi(id, 0, RELIC_TEXTURES.size() - 1)
+	if _room_textures.is_empty():
+		_load_room_textures()
+	return _room_textures[index]
+
+static func _load_room_textures() -> void:
+	_room_textures.assign(RELIC_TEXTURES)
+	var atlas: Texture2D
+	if ResourceLoader.exists(ROOM_ATLAS_PATH):
+		atlas = load(ROOM_ATLAS_PATH) as Texture2D
+	elif FileAccess.file_exists(ROOM_ATLAS_PATH):
+		var source := Image.load_from_file(ROOM_ATLAS_PATH)
+		if source != null and not source.is_empty():
+			atlas = ImageTexture.create_from_image(source)
+	if atlas == null:
+		return
+	var atlas_image := atlas.get_image()
+	var cell_size := Vector2(atlas_image.get_size()) / Vector2(5, 4)
+	for id in range(RELIC_TEXTURES.size()):
+		var column := id % 5
+		var row := floori(float(id) / 5.0)
+		var start := Vector2i((Vector2(column, row) * cell_size).round())
+		var end := Vector2i((Vector2(column + 1, row + 1) * cell_size).round())
+		var cell := Rect2i(start, end - start)
+		var visible := atlas_image.get_region(cell).get_used_rect()
+		if not visible.has_area():
+			continue
+		var texture := AtlasTexture.new()
+		texture.atlas = atlas
+		texture.region = Rect2(start + visible.position, visible.size)
+		texture.filter_clip = true
+		_room_textures[id] = texture
 
 static func relic_texture(id: int) -> Texture2D:
 	return _texture(id)
@@ -198,12 +231,12 @@ static func draw_world(game, item: Dictionary) -> void:
 	# Pixel-art pedestal is INCLUDED in each transparent relic sprite; no flat box underneath.
 	var scale: float = minf(game.zoom_level, 5.0)
 	var anchor: Vector2 = game._world_to_screen(item.position)
-	var size: Vector2 = Vector2(18, 18) * scale
-	var shimmer: float = 0.20 + 0.10 * sin(game.fauna_time * 2.0 + float(id))
-	var glow_center: Vector2 = anchor - Vector2(0, 6) * scale
-	game.draw_circle(glow_center, 9.0 * scale, Color(0.20, 0.92, 0.85, shimmer * 0.28))
-	game.draw_arc(glow_center, 8.5 * scale, 0.0, TAU, 32, Color(0.29, 0.88, 0.82, shimmer), maxf(1.0, scale * 0.17), true)
-	game.draw_texture_rect(_texture(id), Rect2((anchor - size * Vector2(0.5, 0.92)).round(), size), false)
+	var texture := _texture(id)
+	var native_size := texture.get_size()
+	var size := native_size * (18.0 * scale / maxf(native_size.x, native_size.y))
+	var brightness: float = 1.16 + 0.15 * sin(game.fauna_time * 1.8 + float(id))
+	var tint := Color(brightness, brightness, brightness, 1.0)
+	game.draw_texture_rect(texture, Rect2((anchor - size * Vector2(0.5, 0.94)).round(), size), false, tint)
 
 static func draw_marker(game, item: Dictionary, scale: float, found: bool) -> void:
 	var center: Vector2 = game._world_to_screen(item.position)
@@ -234,7 +267,10 @@ static func draw_gate(game, collected: Dictionary) -> void:
 		game.draw_arc(slot, maxf(2.0, 4.2 * scale), 0.0, TAU, 16, Color("c39b65"), 1.0, true)
 		if found:
 			var gem_size: Vector2 = Vector2.ONE * maxf(3.0, 7.0 * scale)
-			game.draw_texture_rect_region(ATLAS, Rect2((slot - gem_size * 0.5).round(), gem_size), sprite_source(id), Color.WHITE, false, true)
+			var relic := _texture(id)
+			var native_size := relic.get_size()
+			var fitted_size := native_size * minf(gem_size.x / native_size.x, gem_size.y / native_size.y)
+			game.draw_texture_rect(relic, Rect2((slot - fitted_size * 0.5).round(), fitted_size), false)
 	var count: int = collected_total(collected)
 	var caption := "PORTAL OBERT" if complete else "RELÍQUIES %d/20" % count
 	game.draw_string(ThemeDB.fallback_font, center - Vector2(72.0, (radius + 7.0)), caption, HORIZONTAL_ALIGNMENT_CENTER, 144.0, maxi(10, mini(17, roundi(12.0 * scale))), Color("7af3dc") if complete else Color("f2ce89"))

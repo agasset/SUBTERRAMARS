@@ -1047,11 +1047,12 @@ static func create(data: Dictionary, wall_pass: int = -1, supplied_mesh: ArrayMe
 	material.roughness = 1.0
 	if not opacity.is_empty(): material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if textured:
-		material.albedo_texture = load("res://assets/arches/cave_rock_detail_v1.png")
+		material.albedo_texture = data.get("rock_material_texture", load("res://assets/arches/cave_rock_detail_v1.png"))
 		material.uv1_triplanar = true
 		material.uv1_scale = Vector3.ONE * 0.025
 		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	var rock_material: Material = material
+	var authored_biome_material: bool = preload("res://scripts/biome_art.gd").is_material(material.albedo_texture) and int(data.get("biome_profile",1)) != 1
 	if textured and bool(data.get("clean", false)):
 		var oxidized := ShaderMaterial.new()
 		var rock_shader: Shader = preload("res://shaders/cave_oxidized_rock.gdshader")
@@ -1075,6 +1076,10 @@ static func create(data: Dictionary, wall_pass: int = -1, supplied_mesh: ArrayMe
 		oxidized.set_shader_parameter("crystal_preview",biome==4 and bool(data.get("oxide_polish",false)))
 		if biome==4 and bool(data.get("oxide_polish",false)):
 			oxidized.set_shader_parameter("oxide_tint",Vector3(0.62,0.77,0.82))
+		if authored_biome_material:
+			oxidized.set_shader_parameter("neutral_rock",false)
+			oxidized.set_shader_parameter("oxide_tint",Vector3.ONE)
+			oxidized.set_shader_parameter("saturation",1.0)
 		oxidized.set_shader_parameter("portal_floor_feather",bool(data.get("portal_floor_feather",false)))
 		if data.get("ceiling_teeth_pilot",false):
 			oxidized.set_shader_parameter("ceiling_bounce",0.8)
@@ -1118,6 +1123,10 @@ static func create(data: Dictionary, wall_pass: int = -1, supplied_mesh: ArrayMe
 			if int(data.get("biome_profile",1))==7:
 				readable_stone.set_shader_parameter("saturation",0.58)
 			readable_stone.set_shader_parameter("strata_focus",1.0 if data.get("oxide_polish",false) else 0.0)
+			if authored_biome_material:
+				readable_stone.set_shader_parameter("neutral_rock",false)
+				readable_stone.set_shader_parameter("oxide_tint",Vector3.ONE)
+				readable_stone.set_shader_parameter("saturation",1.0)
 			teeth_mesh.material_override = readable_stone
 		view.add_child(teeth_mesh)
 	# Square render, orthographic projection identical to the 2D ground map.
