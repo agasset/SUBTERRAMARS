@@ -1,0 +1,1 @@
+V35.79: laboratori galeries. G02 pur 85-95 / 265-275, transicions 70-85 i 95-115. Seccio transversal horitzontal en banda vertical; angle i pendent mantenen els extrems. G02 encara es escala longitudinalment. Sense canvis als recursos originals. F6: scenes/test_gallery_dynamic_v3579.tscn. Godot no disponible per validar.

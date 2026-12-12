@@ -1,0 +1,1 @@
+V35.44: calibratge P06 aportat per usuari, quatre contorns de 27 punts. F6 scenes/test_p06_mouth_v3544.tscn. JSON original inclos. Shader i PNG intactes. Restaurar recupera el calibratge aportat. Desament independent user://p06_calibration_v3544.json. Requereix projecte existent i textura terra_01.png. Sense validacio Godot.

@@ -1,0 +1,1 @@
+Desplegar sobre V35.6. Set sprites originals HD 1448x1086 abans de retallar marges. Mascara i separacio frontal manuals provisionals. Visera integrada, C no altera aquests models. Sense canvis a galeries ni geometria. No executat en Godot.

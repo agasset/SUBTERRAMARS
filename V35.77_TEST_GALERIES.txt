@@ -1,0 +1,3 @@
+Escena: scenes/test_gallery_dynamic_v3577.tscn
+F6. Fletxes: angle i pendent; roda: zoom; boto central: moure.
+Prototip 2.5D amb textures existents, no grafics definitius. Sales i portals intactes.

@@ -1,0 +1,1 @@
+V35.72: laboratori P06. F6 scenes/test_p06_lab_v3572.tscn. Eliminada excepcio frontal direction.y > 0.95 del shader; mateix volum calibrat per tots els angles frontals. Presets 85, 90, 95, 115. Es conserva el JSON de V35.71. Pendent validacio Godot.

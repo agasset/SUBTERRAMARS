@@ -1,0 +1,1 @@
+V35.9 sobre V35.8. 8 models HD originals, capes i mascares provisionals. Geometria i galeries intactes. Ajust visual limitat de boques i tint Oxidades. O objectes, T terra, D eixos, R regenerar; llegenda completa a dalt. No validat en Godot.

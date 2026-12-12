@@ -1,0 +1,1 @@
+Laboratori independent. F6: scenes/test_g02_gallery_only.tscn. G02/G03 retalls provisionals de grafics existents; G02 terra P06. G01 original. Sense rotacio ni deformacio de parets. Cap canvi a sales o portals. Compilacio Godot pendent.

@@ -1,0 +1,3 @@
+V35.47 - Interior projectat
+Executar res://scenes/test_p06_mouth_v3547.tscn amb F6.
+Retall i calibratge V35.46 conservats. Shader de farciment lateral amb projeccio de terra i paret interior, amb aproximacio ortografica. Recursos originals intactes. Requereix el projecte i terra_01.png existents. No validat en Godot.

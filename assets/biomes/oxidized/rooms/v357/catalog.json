@@ -1,0 +1,121 @@
+[
+  {
+    "id": "P04",
+    "anchor": [
+      658.0,
+      534.5
+    ],
+    "floor_size": [
+      1164,
+      417
+    ],
+    "size": [
+      1346,
+      861
+    ],
+    "source": "a_high_detail_sharp_isometric_game_asset_style_sc_1.png",
+    "status": "native HD; provisional hand-traced masks; integrated rear visor"
+  },
+  {
+    "id": "P03",
+    "anchor": [
+      566.5,
+      615.0
+    ],
+    "floor_size": [
+      997,
+      408
+    ],
+    "size": [
+      1146,
+      929
+    ],
+    "source": "a_crisp_highly_detailed_isometric_game_asset_on_a_2_batch_1.png",
+    "status": "native HD; provisional hand-traced masks; integrated rear visor"
+  },
+  {
+    "id": "P07",
+    "anchor": [
+      669.5,
+      589.0
+    ],
+    "floor_size": [
+      1191,
+      458
+    ],
+    "size": [
+      1396,
+      920
+    ],
+    "source": "a_high_detail_isometric_game_ready_environment_ass_5_batch_4.png",
+    "status": "native HD; provisional hand-traced masks; integrated rear visor"
+  },
+  {
+    "id": "P06",
+    "anchor": [
+      579.5,
+      564.0
+    ],
+    "floor_size": [
+      1005,
+      458
+    ],
+    "size": [
+      1171,
+      911
+    ],
+    "source": "a_highly_detailed_isometric_3d_game_room_asset_in_4_batch_3.png",
+    "status": "native HD; provisional hand-traced masks; integrated rear visor"
+  },
+  {
+    "id": "P02",
+    "anchor": [
+      648.5,
+      586.5
+    ],
+    "floor_size": [
+      1051,
+      535
+    ],
+    "size": [
+      1365,
+      964
+    ],
+    "source": "a_highly_detailed_isometric_game_environment_asset_7_batch_6.png",
+    "status": "native HD; provisional hand-traced masks; integrated rear visor"
+  },
+  {
+    "id": "P01",
+    "anchor": [
+      686.5,
+      537.0
+    ],
+    "floor_size": [
+      1209,
+      476
+    ],
+    "size": [
+      1409,
+      884
+    ],
+    "source": "a_single_high_detail_isometric_game_room_asset_a_3_batch_2.png",
+    "status": "native HD; provisional hand-traced masks; integrated rear visor"
+  },
+  {
+    "id": "P05",
+    "anchor": [
+      692.0,
+      467.0
+    ],
+    "floor_size": [
+      1272,
+      422
+    ],
+    "size": [
+      1407,
+      746
+    ],
+    "source": "a_single_isometric_game_environment_room_asset_on_6_batch_5.png",
+    "status": "native HD; provisional hand-traced masks; integrated rear visor"
+  }
+]

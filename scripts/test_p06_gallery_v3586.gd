@@ -1,0 +1,570 @@
+extends Node2D
+# Laboratory: same P06 renderer, no changes to approved assets or calibration.
+const GALLERY = preload("res://scripts/gallery_connection_v3582.gd")
+const PORTAL = preload("res://scripts/p06_room_portal_v3574.gd")
+const CAL = preload("res://scripts/p06_calibration_v3550.gd")
+const PATH = "res://assets/biomes/oxidized/rooms/p06_tall_v3523/"
+const SAVE = "user://subterra_lab_v3586.json"
+const PAIRS = [[0,1],[0,2],[0,3],[1,3],[2,3]]
+const POSITIONS = [Vector2(0,0),Vector2(2500,0),Vector2(0,1800),Vector2(2500,1800)]
+const COVER = preload("res://scripts/covered_gallery.gd")
+const CUT = preload("res://shaders/scenery_cutaway.gdshader")
+const ROCK = preload("res://assets/biomes/oxidized/textures/coberta_01.png")
+const UNIT := 10.0
+const PROJ := 0.57
+var roof_on := true
+var walking := false
+var travel := 0.5
+var roof_nodes: Array[Sprite2D] = []
+var roof_views: Array[SubViewport] = []
+var player: Node2D
+var route_a := Vector2.ZERO
+var route_b := Vector2.ZERO
+var roof_start_t := 0.0
+var roof_end_t := 1.0
+var rooms: Array = []
+var gallery
+var reference_gallery
+var slope: float = 0.0
+var length_px: float = 700.0
+var wall_height: float = 120.0
+var gallery_left: bool = true
+var gallery_right: bool = true
+var reference_on: bool = true
+var ref_ids: Array = []
+var ref_start: Vector2
+var ref_finish: Vector2
+var world: Node2D
+var overlay: Node2D
+var floor_poly: Polygon2D
+var controls: Dictionary = {}
+var pair_select: OptionButton
+var status: Label
+var pair_index: int = 1
+var angle: float = 90.0
+var width_px: float = 170.0
+var height_px: float = 180.0
+var shift: float = 0.0
+var overlap: float = 100.0
+var clearance: float = 12.0
+var front_extra: float = 24.0
+var zoom: float = 1.0
+var pan: Vector2 = Vector2.ZERO
+var dragging: bool = false
+var diagnostic: bool = false
+var contours_on: bool = false
+var floor_on: bool = true
+var backing_on: bool = false
+var floor_in_front: bool = false
+var pending: bool = false
+var extent: Rect2
+var floor_texture: Texture2D
+var room_size: Vector2
+
+func _ready() -> void:
+	world = Node2D.new()
+	add_child(world)
+	var tex := load(PATH+"P06.png") as Texture2D
+	var mask := load(PATH+"P06_floor_mask.png") as Texture2D
+	room_size = tex.get_size()
+	if ResourceLoader.exists("res://assets/biomes/oxidized/textures/terra_01.png"):
+		floor_texture = load("res://assets/biomes/oxidized/textures/terra_01.png") as Texture2D
+	if floor_texture == null:
+		floor_texture = ImageTexture.create_from_image(tex.get_image().get_region(Rect2i(610,620,300,200)))
+	var calibrated: Array[PackedVector2Array] = [CAL.inner_base(),CAL.outer_base(),CAL.inner_top(),CAL.outer_top()]
+	var profile: ImageTexture = CAL.make_surface_map(calibrated[0],calibrated[1],calibrated[2],calibrated[3])
+	floor_poly = Polygon2D.new()
+	floor_poly.texture = floor_texture
+	floor_poly.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	floor_poly.color = Color(0.77,0.68,0.62)
+	world.add_child(floor_poly)
+	gallery = GALLERY.new()
+	world.add_child(gallery)
+	reference_gallery = GALLERY.new()
+	world.add_child(reference_gallery)
+	for i in range(4):
+		var r = PORTAL.new()
+		world.add_child(r)
+		r.setup(tex,mask,floor_texture,profile,calibrated)
+		rooms.append(r)
+	overlay = Node2D.new()
+	overlay.z_index = 100
+	world.add_child(overlay)
+	overlay.draw.connect(_draw_overlay)
+	player = Node2D.new()
+	player.z_index = 5
+	world.add_child(player)
+	player.draw.connect(func():
+		player.draw_circle(Vector2.ZERO, 12.0, Color("75e5ff"))
+		player.draw_arc(Vector2.ZERO, 16.0, 0.0, TAU, 32, Color.WHITE, 2.0)
+	)
+	_build_ui()
+	_apply()
+	get_viewport().size_changed.connect(_layout)
+
+func _build_ui() -> void:
+	var ui := CanvasLayer.new()
+	add_child(ui)
+	var panel := PanelContainer.new()
+	ui.add_child(panel)
+	panel.position = Vector2(8,8)
+	var rows := VBoxContainer.new()
+	panel.add_child(rows)
+	var title := Label.new()
+	title.text = "V35.86 | COBERTA ORIGINAL 3D | roda: zoom | boto central: moure"
+	rows.add_child(title)
+	var bar := HBoxContainer.new()
+	rows.add_child(bar)
+	pair_select = OptionButton.new()
+	for name in ["A-B horitzontal","A-C vertical","A-D diagonal","B-D vertical","C-D horitzontal"]:
+		pair_select.add_item(name)
+	bar.add_child(pair_select)
+	pair_select.select(pair_index)
+	pair_select.item_selected.connect(_select_pair)
+	_button(bar,"Diagnostic",_toggle_debug)
+	_button(bar,"Contorns",_toggle_contours)
+	_button(bar,"Terra",_toggle_floor)
+	_button(bar,"Farciment antic ON/OFF",_toggle_backing)
+	_button(bar,"Ordre terra",_toggle_order)
+	_button(bar,"Paret E",_toggle_left)
+	_button(bar,"Paret D",_toggle_right)
+	_button(bar,"G02 horitzontal",_toggle_reference)
+	var tools := HBoxContainer.new()
+	rows.add_child(tools)
+	_button(tools,"Zoom +",func(): _zoom_at(1.25,get_viewport_rect().size*0.5))
+	_button(tools,"Zoom -",func(): _zoom_at(0.8,get_viewport_rect().size*0.5))
+	_button(tools,"Encaixar",_fit)
+	_button(tools,"Desar JSON",_save)
+	_button(tools,"Carregar JSON",_load_saved)
+	_button(tools,"Reiniciar",_reset)
+	_button(tools,"Sales V35.74",func(): get_tree().change_scene_to_file("res://scenes/test_p06_lab_v3574.tscn"))
+	_button(tools,"Galeries V35.80",func(): get_tree().change_scene_to_file("res://scenes/test_gallery_dynamic_v3580.tscn"))
+	var presets := HBoxContainer.new()
+	rows.add_child(presets)
+	for degrees in [0,45,68,85,90,95,115,180,270]:
+		_button(presets,str(degrees)+" deg",_preset_angle.bind(degrees))
+	var sliders := HBoxContainer.new()
+	rows.add_child(sliders)
+	_slider(sliders,"angle","Angle",0,360,1,angle)
+	_slider(sliders,"width","Amplada",80,300,5,width_px)
+	_slider(sliders,"height","Alcada",50,300,5,height_px)
+	_slider(sliders,"shift","Arc frontal Y",-120,120,2,shift)
+	_slider(sliders,"overlap","Solapament",0,240,5,overlap)
+	_slider(sliders,"clearance","Marge frontal",0,60,2,clearance)
+	var front_row := HBoxContainer.new()
+	rows.add_child(front_row)
+	_slider(front_row,"front_extra","Roca frontal + px",0,60,2,front_extra)
+	_button(front_row,"Original (0)",func(): controls["front_extra"].value=0.0)
+	_button(front_row,"+24 px",func(): controls["front_extra"].value=24.0)
+	_slider(front_row,"slope","Inclinacio",-45,45,1,slope)
+	_slider(front_row,"length","Longitud lliure",200,1500,10,length_px)
+	_slider(front_row,"wall_height","Alcada paret",50,300,5,wall_height)
+	var roof_row := HBoxContainer.new()
+	rows.add_child(roof_row)
+	_button(roof_row,"Coberta ON/OFF",_toggle_roof)
+	_button(roof_row,"Caminar / pausa",func(): walking=not walking)
+	_button(roof_row,"Jugador sala A",_place_player.bind(-0.25))
+	_button(roof_row,"Jugador centre",_place_player.bind(0.5))
+	_button(roof_row,"Jugador sala B",_place_player.bind(1.25))
+	status = Label.new()
+	rows.add_child(status)
+
+func _button(parent: Control, label: String, action: Callable) -> void:
+	var b := Button.new()
+	b.text = label
+	b.focus_mode = Control.FOCUS_NONE
+	parent.add_child(b)
+	b.pressed.connect(action)
+
+func _slider(parent: Control,key: String,label: String,lo: float,hi: float,step_value: float,value: float) -> void:
+	var col := VBoxContainer.new()
+	parent.add_child(col)
+	var caption := Label.new()
+	col.add_child(caption)
+	var s := HSlider.new()
+	s.custom_minimum_size.x = 135
+	s.min_value=lo
+	s.max_value=hi
+	s.step=step_value
+	s.value=value
+	col.add_child(s)
+	controls[key]=s
+	caption.text=label+" "+str(int(value))
+	s.value_changed.connect(_slider_changed.bind(caption,label))
+
+func _read_controls() -> void:
+	if controls.size()!=10:
+		return
+	angle=controls["angle"].value
+	width_px=controls["width"].value
+	height_px=controls["height"].value
+	shift=controls["shift"].value
+	overlap=controls["overlap"].value
+	clearance=controls["clearance"].value
+	front_extra=controls["front_extra"].value
+	slope=controls["slope"].value
+	length_px=controls["length"].value
+	wall_height=controls["wall_height"].value
+
+func _request() -> void:
+	if not pending:
+		pending=true
+		call_deferred("_apply")
+
+func _select_pair(index: int) -> void:
+	pair_index=index
+	var ids: Array = PAIRS[index]
+	var delta: Vector2 = POSITIONS[ids[1]]-POSITIONS[ids[0]]
+	controls["angle"].value=fposmod(rad_to_deg(delta.angle()),360.0)
+	_read_controls()
+	_request()
+
+func _configure_room(r, degrees: float, w: float, h: float, extra: float) -> void:
+	r.enabled=true
+	r.lab_shift=shift
+	r.lab_clearance=clearance
+	r.frontal_extra_height=extra
+	r.show_interior_lining=backing_on
+	r.configure(degrees,w,h,diagnostic)
+	r.backing.visible=backing_on and not diagnostic
+
+func _apply() -> void:
+	pending=false
+	var ids: Array=PAIRS[pair_index]
+	var a=rooms[ids[0]]
+	var b=rooms[ids[1]]
+	var theta: float=deg_to_rad(angle)
+	var pitch: float=deg_to_rad(slope)
+	var projected: Vector2=Vector2.RIGHT.rotated(theta)*cos(pitch)+Vector2.UP*sin(pitch)*0.45
+	var axis: Vector2=projected.normalized()
+	var degrees: float=fposmod(rad_to_deg(axis.angle()),360.0)
+	ref_ids=[]
+	for i in range(4):
+		var r=rooms[i]
+		r.position=Vector2.ZERO
+		r.enabled=false
+		r.material_cut.set_shader_parameter("enabled",false)
+		r.backing.hide()
+		r.show()
+		if i!=ids[0] and i!=ids[1]:
+			ref_ids.append(i)
+	_configure_room(a,degrees,width_px,height_px,front_extra)
+	_configure_room(b,fposmod(degrees+180.0,360.0),width_px,height_px,front_extra)
+	var thickness_a: float=maxf(0.0,((a.outer_a+a.outer_b)*0.5-a.threshold).dot(axis))
+	var thickness_b: float=maxf(0.0,((b.outer_a+b.outer_b)*0.5-b.threshold).dot(-axis))
+	var distance: float=length_px*projected.length()+thickness_a+thickness_b
+	b.position=a.position+a.threshold+axis*distance-b.threshold
+	var start: Vector2=a.position+a.threshold+axis*(minf(a.edge_a,a.edge_b)-overlap)
+	var finish: Vector2=b.position+b.threshold-axis*(minf(b.edge_a,b.edge_b)-overlap)
+	var side: Vector2=Vector2(-axis.y,axis.x)*width_px*0.5
+	floor_poly.polygon=PackedVector2Array([start-side,finish-side,finish+side,start+side])
+	floor_poly.hide()
+	var active_layers: Array[bool]=[floor_on,gallery_left,gallery_right]
+	gallery.connect_points(start,finish,width_px,wall_height,active_layers)
+	gallery.z_index=20 if floor_in_front else -2
+	extent=Rect2(a.position,room_size).merge(Rect2(b.position,room_size))
+	extent=extent.merge(Rect2(gallery.position+gallery.bounds.position,gallery.bounds.size))
+	var c=rooms[ref_ids[0]]
+	var d=rooms[ref_ids[1]]
+	reference_gallery.visible=reference_on
+	c.visible=reference_on
+	d.visible=reference_on
+	if reference_on:
+		_configure_room(c,0.0,170.0,180.0,24.0)
+		_configure_room(d,180.0,170.0,180.0,24.0)
+		c.position=Vector2(extent.end.x+350.0,extent.position.y)
+		d.position=c.position+c.threshold+Vector2.RIGHT*1900.0-d.threshold
+		ref_start=c.position+c.gallery_start()
+		ref_finish=d.position+d.gallery_start()
+		var ref_layers: Array[bool]=[true,true,true]
+		reference_gallery.connect_points(ref_start,ref_finish,170.0,120.0,ref_layers)
+		reference_gallery.z_index=-2
+		extent=extent.merge(Rect2(c.position,room_size)).merge(Rect2(d.position,room_size))
+		extent=extent.merge(Rect2(reference_gallery.position+reference_gallery.bounds.position,reference_gallery.bounds.size))
+	_rebuild_roofs(a,b,c,d)
+	extent=extent.grow(80.0)
+	status.text="Angle %.0f | projectat %.1f | pendent %.0f | ample %.0f | llarg %.0f | G02 horitzontal %s" % [angle,degrees,slope,width_px,length_px,"ON" if reference_on else "OFF"]
+	_layout()
+	overlay.queue_redraw()
+
+func _draw_overlay() -> void:
+	for i in range(4):
+		var r=rooms[i]
+		if not r.visible:
+			continue
+		overlay.draw_string(ThemeDB.fallback_font,r.position+Vector2(50,65),["A","B","C","D"][i],HORIZONTAL_ALIGNMENT_LEFT,-1,50,Color.WHITE)
+		if contours_on:
+			var colors=[Color.CYAN,Color.ORANGE,Color.VIOLET,Color.GREEN]
+			for j in range(4):
+				var pts := PackedVector2Array()
+				for p in r.contours[j]:
+					pts.append(r.position+p)
+				pts.append(pts[0])
+				overlay.draw_polyline(pts,colors[j],4.0,true)
+		if diagnostic and r.enabled:
+			var p: Vector2=r.position+r.threshold
+			var q: Vector2=r.position+(r.outer_a+r.outer_b)*0.5
+			overlay.draw_line(p-r.direction*180,q+r.direction*180,Color.GREEN,4.0)
+			overlay.draw_circle(p,9,Color.CYAN)
+			overlay.draw_circle(q,9,Color.ORANGE)
+	if diagnostic and floor_on:
+		var pts: PackedVector2Array=floor_poly.polygon.duplicate()
+		pts.append(pts[0])
+		overlay.draw_polyline(pts,Color.WHITE,4.0,true)
+		if reference_on:
+			overlay.draw_line(ref_start,ref_finish,Color.GREEN,4.0,true)
+
+func _layout() -> void:
+	var vp := get_viewport_rect().size
+	var area := Vector2(maxf(100,vp.x-40),maxf(100,vp.y-310))
+	var s: float=minf(area.x/extent.size.x,area.y/extent.size.y)*zoom
+	world.scale=Vector2.ONE*s
+	world.position=Vector2(20,290)+(area-extent.size*s)*0.5-extent.position*s+pan
+
+func _zoom_at(factor: float,point: Vector2) -> void:
+	var local := world.to_local(point)
+	zoom=clampf(zoom*factor,0.5,8.0)
+	_layout()
+	pan+=point-world.to_global(local)
+	_layout()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		if event.button_index==MOUSE_BUTTON_WHEEL_UP and event.pressed:
+			_zoom_at(1.2,event.position)
+		elif event.button_index==MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
+			_zoom_at(1.0/1.2,event.position)
+		elif event.button_index==MOUSE_BUTTON_MIDDLE:
+			dragging=event.pressed
+	elif event is InputEventMouseMotion and dragging:
+		pan+=event.relative
+		_layout()
+	elif event is InputEventKey and event.pressed:
+		match event.keycode:
+			KEY_LEFT: controls["angle"].value=fposmod(angle-5.0,360.0)
+			KEY_RIGHT: controls["angle"].value=fposmod(angle+5.0,360.0)
+			KEY_UP: controls["slope"].value=clampf(slope+5.0,-45.0,45.0)
+			KEY_DOWN: controls["slope"].value=clampf(slope-5.0,-45.0,45.0)
+
+func _save() -> void:
+	var data := {"schema":1,"pair":pair_index,"parameters":{},"floor":floor_on,"backing":backing_on,"front":floor_in_front,"left":gallery_left,"right":gallery_right,"reference":reference_on}
+	for key in controls:
+		data["parameters"][key]=controls[key].value
+	var f := FileAccess.open(SAVE,FileAccess.WRITE)
+	if f==null:
+		status.text="Error desant "+SAVE
+		return
+	f.store_string(JSON.stringify(data,"\t"))
+	status.text="Desat: "+ProjectSettings.globalize_path(SAVE)
+
+func _load_saved() -> void:
+	var source: String = SAVE
+	if not FileAccess.file_exists(source):
+		source = "user://subterra_lab_v3581.json"
+	if not FileAccess.file_exists(source):
+		source = "user://subterra_lab_v3574.json"
+	if not FileAccess.file_exists(source):
+		status.text="No hi ha cap JSON desat"
+		return
+	var data = JSON.parse_string(FileAccess.get_file_as_string(source))
+	if not data is Dictionary or not data.get("parameters",{}) is Dictionary:
+		status.text="JSON invalid"
+		return
+	pair_index=clampi(int(data.get("pair",0)),0,PAIRS.size()-1)
+	pair_select.select(pair_index)
+	for key in controls:
+		if data["parameters"].has(key):
+			controls[key].value=float(data["parameters"][key])
+	floor_on=bool(data.get("floor",true))
+	backing_on=source==SAVE and bool(data.get("backing",false))
+	floor_in_front=source==SAVE and bool(data.get("front",false))
+	gallery_left=bool(data.get("left",true))
+	gallery_right=bool(data.get("right",true))
+	reference_on=bool(data.get("reference",true))
+	_read_controls()
+	_request()
+
+func _reset() -> void:
+	pair_select.select(0)
+	pair_index=0
+	var defaults={"angle":0,"width":170,"height":180,"shift":0,"overlap":100,"clearance":12,"front_extra":24,"slope":0,"length":700,"wall_height":120}
+	for key in defaults:
+		controls[key].value=defaults[key]
+	floor_on=true
+	backing_on=false
+	floor_in_front=false
+	gallery_left=true
+	gallery_right=true
+	reference_on=true
+	_read_controls()
+	_request()
+
+func _slider_changed(v: float, caption: Label, label: String) -> void:
+	caption.text=label+" "+str(int(v))
+	_read_controls()
+	_request()
+
+func _toggle_debug() -> void:
+	diagnostic=not diagnostic
+	_request()
+
+func _toggle_contours() -> void:
+	contours_on=not contours_on
+	overlay.queue_redraw()
+
+func _toggle_floor() -> void:
+	floor_on=not floor_on
+	_request()
+
+func _toggle_backing() -> void:
+	backing_on=not backing_on
+	_request()
+
+func _toggle_order() -> void:
+	floor_in_front=not floor_in_front
+	_request()
+
+func _fit() -> void:
+	zoom=1.0
+	pan=Vector2.ZERO
+	_layout()
+
+func _preset_angle(degrees: int) -> void:
+	pair_index=1
+	pair_select.select(1)
+	controls["angle"].value=float(degrees)
+	_read_controls()
+	_request()
+
+func _toggle_left() -> void:
+	gallery_left=not gallery_left
+	_request()
+
+func _toggle_right() -> void:
+	gallery_right=not gallery_right
+	_request()
+
+func _toggle_reference() -> void:
+	reference_on=not reference_on
+	_request()
+
+# The original engine works in ground units and projects Z by 0.57.
+# Convert the lab's already projected pixel coordinates before authoring.
+func _ground(p: Vector2) -> Vector2:
+	return Vector2(p.x,p.y/PROJ)/UNIT
+
+func _rebuild_roofs(a, b, c, d) -> void:
+	for sprite in roof_nodes:
+		sprite.hide()
+		sprite.queue_free()
+	for view in roof_views:
+		view.queue_free()
+	roof_nodes.clear()
+	roof_views.clear()
+	route_a = a.position + a.threshold
+	route_b = b.position + b.threshold
+	var route := route_b-route_a
+	var denominator := maxf(route.length_squared(),0.001)
+	roof_start_t = (a.position+(a.outer_a+a.outer_b)*0.5-route_a).dot(route)/denominator
+	roof_end_t = (b.position+(b.outer_a+b.outer_b)*0.5-route_a).dot(route)/denominator
+	_make_roof(gallery,a,b,width_px,height_px)
+	if reference_on:
+		_make_roof(reference_gallery,c,d,170.0,180.0)
+	_update_roofs()
+
+func _make_roof(g, a, b, w: float, h: float) -> void:
+	# Use the actual gallery cross-section, but stop at the room outer lips.
+	var points: PackedVector2Array = g.endpoints
+	var side: Vector2 = (points[4]-points[2]).normalized()*w*0.5
+	var ca: Vector2 = a.position+(a.outer_a+a.outer_b)*0.5
+	var cb: Vector2 = b.position+(b.outer_a+b.outer_b)*0.5
+	var dir: Vector2 = (cb-ca).normalized()
+	if ca.distance_to(cb)<10.0: return
+	ca -= dir*18.0
+	cb += dir*18.0
+	var origin := (ca+cb)*0.5
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	var count := maxi(2,ceili(ca.distance_to(cb)/35.0))
+	for i in range(count+1):
+		var pos := ca.lerp(cb,float(i)/float(count))-origin
+		left.append(_ground(pos-side))
+		right.append(_ground(pos+side))
+	var data := COVER.geometry(left,right,2.0,741,false)
+	# Scale the original hollow arch's vertical profile to the calibrated
+	# portal height in projected pixels. Keep the original mesh normals.
+	var target := h/(UNIT*0.8216446921)
+	var peak := 0.0
+	for ring in data.inner_rings:
+		for point in ring:
+			peak=maxf(peak,point.y)
+	var factor := target/maxf(peak,0.01)
+	for key in ["outer_rings","inner_rings"]:
+		var rings: Array = data[key]
+		for i in range(rings.size()):
+			var ring: PackedVector3Array = rings[i]
+			for j in range(ring.size()):
+				var v := ring[j]
+				v.y *= factor
+				ring[j] = v
+			rings[i] = ring
+		data[key] = rings
+	data.base["oxide_polish"] = true
+	data.base["biome_profile"] = 1
+	data.base["rock_material_texture"] = ROCK
+	var view := COVER.create(data)
+	view.size=Vector2i(1536,1536)
+	var camera: Camera3D = view.get_meta("camera")
+	# Original camera distance 500; ensure the far plane includes the shell.
+	camera.far=2000.0
+	add_child(view)
+	roof_views.append(view)
+	var sprite := Sprite2D.new()
+	sprite.texture=view.get_texture()
+	sprite.centered=true
+	var aim := camera.position-Vector3(0,PROJ,0.8216446921)*500.0
+	sprite.position=origin+Vector2(aim.x,aim.z*PROJ-aim.y*0.8216446921)*UNIT
+	sprite.scale=Vector2.ONE*camera.size*UNIT/float(view.size.x)
+	sprite.z_index=-1
+	var mat := ShaderMaterial.new()
+	mat.shader=CUT
+	mat.set_shader_parameter("mask_count",0)
+	sprite.material=mat
+	world.add_child(sprite)
+	roof_nodes.append(sprite)
+
+func _process(delta: float) -> void:
+	if walking:
+		travel += delta*0.18
+		if travel>1.25: travel=-0.25
+		_update_roofs()
+
+func _update_roofs() -> void:
+	if not is_instance_valid(player): return
+	player.position=route_a.lerp(route_b,travel)
+	for i in range(roof_nodes.size()):
+		var sprite := roof_nodes[i]
+		sprite.visible=roof_on
+		var mat := sprite.material as ShaderMaterial
+		# The roof starts at the outer lip: only reveal while in the passage.
+		var inside := i==0 and travel>roof_start_t and travel<roof_end_t
+		if inside:
+			var p := sprite.to_local(player.global_position)
+			var radius := 150.0/maxf(sprite.scale.x,0.001)
+			var masks := PackedVector4Array()
+			var opacity := PackedFloat32Array()
+			for j in range(32):
+				masks.append(Vector4(p.x,p.y,radius,radius*0.9) if j==0 else Vector4.ZERO)
+				opacity.append(0.0 if j==0 else 1.0)
+			mat.set_shader_parameter("mask_bounds",masks)
+			mat.set_shader_parameter("mask_opacity",opacity)
+		mat.set_shader_parameter("mask_count",1 if inside else 0)
+
+func _toggle_roof() -> void:
+	roof_on=not roof_on
+	_update_roofs()
+
+func _place_player(t: float) -> void:
+	walking=false
+	travel=t
+	_update_roofs()

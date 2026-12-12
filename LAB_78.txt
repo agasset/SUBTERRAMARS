@@ -1,0 +1,6 @@
+OXIDAT_78: laboratori procedural 3D independent. Obre scenes/lab_unified_room.tscn i prem F6.
+N/M canvia la llavor; la mateixa llavor i parametres reprodueixen la sala.
+Q/W nombre de boques; Tab selecciona; A/S ample i D/F alcada; C/V gira conjunt.
+X sostre, H tall frontal fix (+Z), F10 panell. Fletxes i roda camera.
+No modifica campanya ni cache. Perfils de connexio disponibles al resultat de build().
+Prototip: sense col.lisions, galeries connectades ni integracio al generador de campanya.

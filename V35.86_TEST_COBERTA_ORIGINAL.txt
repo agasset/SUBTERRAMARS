@@ -1,0 +1,10 @@
+V35.86 - Coberta original de campanya
+Desplegar sobre el projecte Godot existent, no és un projecte independent.
+F6: scenes/test_p06_gallery_v3586.tscn
+Base: V35.82, sales, calibratge i galeries sense canvis.
+Motor original: covered_gallery.gd, portal_wall_pilot.gd, shader cave_oxidized_rock i textura coberta_01.
+La coberta és una malla 3D buida renderitzada a SubViewport i compositada entre galeria i sales.
+La màscara original scenery_cutaway obre una zona al voltant del marcador només dins del tram entre llavis.
+Els extrems tenen un petit solapament provisional. Encara no hi ha proxies 3D de profunditat per a les sales PNG ni perfils de boca 3D calibrats.
+Controls: Coberta ON/OFF, Caminar / pausa, Jugador sala A / centre / sala B, controls previs.
+No cal generar recursos nous. No s'ha executat Godot en aquest entorn.

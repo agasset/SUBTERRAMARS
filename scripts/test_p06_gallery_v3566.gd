@@ -1,0 +1,118 @@
+extends Node2D
+# V35.63: vertical ground connection test; original calibrated endpoints.
+const ENDPOINT = preload("res://scripts/p06_room_portal_v3566.gd")
+const CALIBRATION = preload("res://scripts/p06_calibration_v3550.gd")
+const PATH = "res://assets/biomes/oxidized/rooms/p06_tall_v3523/"
+const ROOM_SPACING: float = 1320.0
+const PASSAGE_WIDTH: float = 170.0
+const PORTAL_HEIGHT: float = 180.0
+var world: Node2D
+var gallery: Node2D
+var room_a
+var room_b
+var info: Label
+var diagnostic: bool = false
+var extents: Vector2
+var floor_sprite: Sprite2D
+var floor_source: Texture2D
+var module_texture: ImageTexture
+func _ready() -> void:
+	var ui := CanvasLayer.new()
+	add_child(ui)
+	info = Label.new()
+	ui.add_child(info)
+	info.position = Vector2(16,12)
+	info.add_theme_font_size_override("font_size",19)
+	info.text = "V35.66 | P06 + P06 | arc frontal calibrat"
+	var buttons := HBoxContainer.new()
+	ui.add_child(buttons)
+	buttons.position = Vector2(16,48)
+	_button(buttons,"Galeria ON/OFF",_toggle_gallery)
+	_button(buttons,"Diagnostic ON/OFF",_toggle_diagnostic)
+	_button(buttons,"Aillar superior",_toggle_isolated)
+	var tex := load(PATH+"P06.png") as Texture2D
+	var mask_tex := load(PATH+"P06_floor_mask.png") as Texture2D
+	var floor_tex: Texture2D
+	if ResourceLoader.exists("res://assets/biomes/oxidized/textures/terra_01.png"):
+		floor_tex = load("res://assets/biomes/oxidized/textures/terra_01.png") as Texture2D
+	if floor_tex == null:
+		floor_tex = ImageTexture.create_from_image(tex.get_image().get_region(Rect2i(610,620,300,200)))
+	var calibrated: Array[PackedVector2Array] = [CALIBRATION.inner_base(),CALIBRATION.outer_base(),CALIBRATION.inner_top(),CALIBRATION.outer_top()]
+	var profile: ImageTexture = CALIBRATION.make_surface_map(calibrated[0],calibrated[1],calibrated[2],calibrated[3])
+	world = Node2D.new()
+	add_child(world)
+	gallery = Node2D.new()
+	floor_source = floor_tex
+	floor_sprite = Sprite2D.new()
+	floor_sprite.centered = false
+	gallery.add_child(floor_sprite)
+	world.add_child(gallery)
+	room_a = ENDPOINT.new()
+	room_b = ENDPOINT.new()
+	world.add_child(room_a)
+	world.add_child(room_b)
+	room_a.setup(tex,mask_tex,floor_tex,profile,calibrated)
+	room_b.setup(tex,mask_tex,floor_tex,profile,calibrated)
+	_configure()
+	get_viewport().size_changed.connect(_layout)
+	_layout()
+
+func _configure() -> void:
+	room_a.position = Vector2.ZERO
+	room_a.configure(90.0,PASSAGE_WIDTH,PORTAL_HEIGHT,diagnostic)
+	room_b.configure(270.0,PASSAGE_WIDTH,PORTAL_HEIGHT,diagnostic)
+	# Align the two calibrated ground-plane thresholds on the same axis.
+	room_b.position = Vector2(room_a.threshold.x-room_b.threshold.x,ROOM_SPACING)
+	var top: Vector2 = room_a.position+room_a.threshold
+	# Each endpoint supplies the original V35.46 gallery overlap.
+	var start: Vector2 = room_a.position + room_a.gallery_start()
+	var finish: Vector2 = room_b.position + room_b.gallery_start()
+	var module_width: int = int(PASSAGE_WIDTH)
+	var start_y: float = minf(start.y,finish.y)
+	var module_height: int = maxi(1,ceili(absf(finish.y-start.y)))
+	gallery.position = Vector2(top.x-float(module_width)*0.5,start_y)
+	if module_texture == null:
+		var tile: Image = floor_source.get_image()
+		if tile.is_compressed():
+			tile.decompress()
+		tile.convert(Image.FORMAT_RGBA8)
+		var output := Image.create(module_width,module_height,false,Image.FORMAT_RGBA8)
+		for y in range(module_height):
+			for x in range(module_width):
+				var sx: int = posmod(floori(gallery.position.x)+x,tile.get_width())
+				var sy: int = posmod(floori(start_y)+y,tile.get_height())
+				var col: Color = tile.get_pixel(sx,sy)*Color(0.77,0.68,0.62,1.0)
+				output.set_pixel(x,y,col)
+		module_texture = ImageTexture.create_from_image(output)
+		floor_sprite.texture = module_texture
+	extents = Vector2(1536.0,ROOM_SPACING+1024.0)
+	_layout()
+
+func _button(parent: HBoxContainer, caption: String, action: Callable) -> void:
+	var btn := Button.new()
+	btn.text = caption
+	btn.focus_mode = Control.FOCUS_NONE
+	parent.add_child(btn)
+	btn.pressed.connect(action)
+
+func _toggle_gallery() -> void:
+	gallery.visible = not gallery.visible
+	room_a.enabled = gallery.visible
+	room_b.enabled = gallery.visible
+	_configure()
+
+func _toggle_diagnostic() -> void:
+	diagnostic = not diagnostic
+	_configure()
+
+func _layout() -> void:
+	if world == null:
+		return
+	var vp: Vector2 = get_viewport_rect().size
+	var factor: float = maxf(0.05,minf((vp.x-50.0)/extents.x,(vp.y-140.0)/extents.y))
+	world.scale = Vector2.ONE*factor
+	world.position = Vector2((vp.x-extents.x*factor)*0.5,100.0+(vp.y-120.0-extents.y*factor)*0.5)
+
+
+func _toggle_isolated() -> void:
+	room_b.visible = not room_b.visible

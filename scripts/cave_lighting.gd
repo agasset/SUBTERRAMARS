@@ -3,7 +3,6 @@ var mask: ImageTexture
 var signature := 0
 var reveal_elapsed := 2.0
 var reveal_origin := Vector2.ZERO
-var reveal_forward := Vector2.ZERO
 var reveal_radius := 1.0
 var reveal_bounds := Rect2()
 var reveal_level := -1
@@ -31,7 +30,6 @@ func begin_room_reveal(cave: Dictionary, physical_entry: bool = true) -> void:
 	reveal_preserves_known = not physical_entry
 	previous_mask = _capture_current_mask(game, reveal_preserves_known)
 	reveal_origin=game.unit_position
-	reveal_forward = reveal_origin.direction_to(Vector2(cave.position))
 	reveal_radius=1.0
 	reveal_bounds = Rect2(Vector2(cave.position), Vector2.ZERO)
 	for point in cave.contour:
@@ -214,14 +212,31 @@ func _draw() -> void:
 	# tota de cop.
 	var reveal_progress := clampf(reveal_elapsed / ROOM_REVEAL_SECONDS, 0.0, 1.0) if active else 1.0
 	shader.set_shader_parameter("reveal_progress", reveal_progress)
-	shader.set_shader_parameter("preserve_known", reveal_preserves_known and reveal_level == game.current_level and reveal_seed == int(game.world.seed))
-	shader.set_shader_parameter("previous_revealed",previous_mask if previous_mask!=null else mask)
+	# OXIDAT_54: update small uniforms only; never rebuild the discovery mask per drone step.
+	var drone_paths := PackedVector4Array()
+	drone_paths.resize(8)
+	var drone_count := 0
+	if active and reveal_preserves_known and game._biome_at_depth(game.current_level) == 1 and game._room_has_active_drones(reveal_cave_id):
+		var job: Dictionary = game._room_light_job
+		var origin: Vector2 = game._world_to_screen(Vector2(job.origin))
+		var traveled: float = game._room_light_drone_distance()
+		for destination in job.targets:
+			if drone_count >= 8:
+				break
+			var length: float = Vector2(job.origin).distance_to(Vector2(destination))
+			var fraction := clampf(traveled / maxf(0.01, length), 0.0, 1.0)
+			var endpoint: Vector2 = origin.lerp(game._world_to_screen(Vector2(destination)), fraction)
+			drone_paths[drone_count] = Vector4(origin.x, origin.y, endpoint.x, endpoint.y)
+			drone_count += 1
+	shader.set_shader_parameter("drone_reveal_count", drone_count)
+	shader.set_shader_parameter("drone_reveal_paths", drone_paths)
+	var same_level: bool = reveal_level == game.current_level and reveal_seed == int(game.world.seed)
+	shader.set_shader_parameter("previous_revealed", previous_mask if same_level and previous_mask != null else mask)
 	shader.set_shader_parameter("reveal_origin",reveal_origin)
-	shader.set_shader_parameter("reveal_forward", reveal_forward)
 	shader.set_shader_parameter("reveal_radius",reveal_radius)
 	shader.set_shader_parameter("reveal_bounds", Vector4(reveal_bounds.position.x, reveal_bounds.position.y, reveal_bounds.end.x, reveal_bounds.end.y))
 	var room_dim := 0.0
-	if reveal_cave_id >= 0 and reveal_level == game.current_level and reveal_seed == int(game.world.seed):
+	if reveal_cave_id >= 0 and same_level:
 		if game._room_has_active_drones(reveal_cave_id):
 			room_dim = 1.0 - float(game._room_drone_light_ramp(reveal_cave_id))
 		elif not game._room_is_fully_lit(reveal_cave_id):

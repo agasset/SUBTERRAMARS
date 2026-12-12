@@ -41,23 +41,28 @@ static func layout(data: Dictionary, detail_seed: int) -> Array[Dictionary]:
 	var sockets: Array = data.sockets
 	var thickness: float = data.wall_thickness
 	var result: Array[Dictionary] = []
-	var remaining := rng.randf_range(3.0, 8.0)
+	var oxide := bool(data.get("oxide_polish", false))
+	var cap := 420 if oxide else LIMIT
+	var remaining := rng.randf_range(0.5, 2.0) if oxide else rng.randf_range(3.0, 8.0)
 	for i in range(inner.size()):
 		var j := (i + 1) % inner.size()
 		var length := inner[i].distance_to(inner[j])
 		if length < 0.001: continue
 		var along := remaining
-		while along < length and result.size() < LIMIT - sockets.size() * 8:
+		while along < length and result.size() < cap - sockets.size() * 8:
 			var t := along / length
 			if data.lower[i] == 0.0 and data.lower[j] == 0.0:
 				var inward := (inner[i] - outer[i]).lerp(inner[j] - outer[j], t).normalized()
 				var tangent := (inner[j] - inner[i]).normalized()
 				var center := inner[i].lerp(inner[j], t)
-				for fragment in range(rng.randi_range(2, 4)):
+				for fragment in range(rng.randi_range(5, 9) if oxide else rng.randi_range(2, 4)):
 					var width := rng.randf_range(2.1, 3.7) if fragment > 0 else rng.randf_range(4.1, 6.8)
-					var p := center + inward * rng.randf_range(0.7, thickness * 0.9) + tangent * rng.randf_range(-3.2, 3.2)
-					_append(result, p, width, rng.randi_range(0, 3) if fragment > 0 else rng.randi_range(4, 11), -1, 0, inner, sockets, thickness, rng)
-			along += rng.randf_range(9.0, 17.0)
+					if oxide:
+						width = rng.randf_range(0.55, 1.85) if fragment > 0 else rng.randf_range(2.5, 4.7)
+					var offset := rng.randf_range(0.45, minf(2.8, maxf(0.5, thickness * 0.25))) if oxide else rng.randf_range(0.7, thickness * 0.9)
+					var p := center + inward * offset + tangent * rng.randf_range(-2.2, 2.2) if oxide else center + inward * offset + tangent * rng.randf_range(-3.2, 3.2)
+					_append(result, p, width, rng.randi_range(0, 3) if fragment > 0 else rng.randi_range(4, 11), -1, 0, inner, sockets, thickness, rng, cap)
+			along += (rng.randf_range(5.5, 9.0) if rng.randf() < 0.12 else rng.randf_range(1.4, 3.0)) if oxide else rng.randf_range(9.0, 17.0)
 		remaining = along - length
 	for mouth in range(sockets.size()):
 		var socket: Dictionary = sockets[mouth]
@@ -68,12 +73,12 @@ static func layout(data: Dictionary, detail_seed: int) -> Array[Dictionary]:
 				var width := rng.randf_range(3.6, 5.8) if fragment == 0 else rng.randf_range(1.9, 3.2)
 				var lateral := float(socket.width) * 0.5 + width * 0.5 + rng.randf_range(1.0, 3.8)
 				var p: Vector2 = socket.center + across * side * lateral - axis * (thickness + rng.randf_range(0.7, 4.5))
-				_append(result, p, width, rng.randi_range(4, 11) if fragment == 0 else rng.randi_range(0, 3), mouth, side, inner, sockets, thickness, rng)
+				_append(result, p, width, rng.randi_range(4, 11) if fragment == 0 else rng.randi_range(0, 3), mouth, side, inner, sockets, thickness, rng, cap)
 	return result
 
-static func _append(result: Array[Dictionary], p: Vector2, width: float, variant: int, mouth: int, side: int, floor_polygon: PackedVector2Array, sockets: Array, thickness: float, rng: RandomNumberGenerator) -> void:
+static func _append(result: Array[Dictionary], p: Vector2, width: float, variant: int, mouth: int, side: int, floor_polygon: PackedVector2Array, sockets: Array, thickness: float, rng: RandomNumberGenerator, cap: int = LIMIT) -> void:
 	var radius := width * 0.5
-	if result.size() >= LIMIT or not Geometry2D.is_point_in_polygon(p, floor_polygon): return
+	if result.size() >= cap or not Geometry2D.is_point_in_polygon(p, floor_polygon): return
 	var area := 0.0
 	for i in range(floor_polygon.size()): area += floor_polygon[i].cross(floor_polygon[(i + 1) % floor_polygon.size()])
 	for i in range(floor_polygon.size()):
@@ -165,8 +170,12 @@ static func draw(canvas: Node2D, stone: Dictionary, anchor: Vector2, zoom: float
 		var a := TAU * float(i) / 12.0
 		shadow.append(anchor + Vector2(cos(a) * width * 0.44, sin(a) * width * 0.14))
 	var shadow_ink := Color(0.035, 0.018, 0.012, 0.25)
+	if biome == 1 and bool(stone.get("oxide_visible_seam", false)):
+		shadow_ink = Color(0.035, 0.018, 0.012, 0.38)
 	var art: Texture2D = ATLAS
 	var tint := Color(0.90, 0.86, 0.82)
+	if biome == 1 and bool(stone.get("oxide_visible_seam", false)):
+		tint = Color(1.0, 0.91, 0.84)
 	if biome == 7:
 		shadow_ink = Color(0.018, 0.035, 0.05, 0.28)
 		art = _glacial_rubble_atlas()

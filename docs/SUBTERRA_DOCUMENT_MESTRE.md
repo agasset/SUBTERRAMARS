@@ -500,3 +500,20 @@ Albert confirma que morir acaba l’expedició i inicia un món nou amb llavor n
 ### Aclariment de reinici d’equip — 21/11/2026
 
 La nova expedició després de morir comença amb tot l’equip a nivell 1 i sense modificadors anteriors. Aquesta correcció substitueix la conservació de millores indicada a la revisió de fracàs anterior. Catàleg, descobertes del perfil i fites es conserven; les fites de reserves inicials no són nivells d’equip.
+
+### Fites de profunditat
+
+La millor profunditat històrica del perfil desbloqueja fites permanents i acumulatives. Cada expedició nova rep els subministraments que corresponen al rècord del moment, una sola vegada. Morir o reiniciar l’expedició conserva les fites.
+
+| Estrat | Recompensa a partir de la pròxima expedició |
+| --- | --- |
+| −4 | +1 balisa inicial |
+| −7 | +1 bateria del casc de recanvi |
+| −10 | Eines per a una reparació inicial |
+| −13 | +1 reserva d’oxigen inicial |
+| −16 | +1 dosi de medicament inicial |
+| −19 | +1 escala plegable inicial |
+
+Les relíquies s’obtenen explorant. Els desaments antics mantenen l’estat registrat de l’expedició i del seu inventari, incloses les relíquies ja registrades.
+
+La finestra mostra el rècord, les fites assolides, la propera recompensa i una targeta «???» quan queden fites més enllà de la propera. Quan s’han completat totes, mostra un missatge de finalització. Les targetes fan servir les imatges de l’inventari. Cada desbloqueig genera un avís temporal amb l’objecte i el moment en què estarà disponible.

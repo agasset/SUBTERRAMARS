@@ -492,10 +492,22 @@ static func _oxide_roof_surface(start: Vector3, finish: Vector3, t: float) -> Ve
 	point.y += sin(PI*t)*(fold+0.6*sin(PI*t*3.0)+1.15*sin(_oxide_bedding_phase(point)))
 	return point
 
-static func _wall_surface(start: Vector3, finish: Vector3, normal: Vector3, t: float, bow: float, layered: bool) -> Vector3:
+static func _oxide_block_relief(point: Vector3) -> float:
+	# Continuous, non-banded spatial relief shared by adjacent strips.
+	var a := sin(point.x*0.43+point.z*0.29+point.y*0.31)
+	var b := sin(point.x*0.26-point.z*0.47+point.y*0.53+1.7)
+	var c := sin(point.x*0.81+point.z*0.63-point.y*0.72)
+	return 1.15*a*b+0.38*c
+
+static func _wall_surface(start: Vector3, finish: Vector3, normal: Vector3, t: float, bow: float, layered: bool, block_relief: bool = false) -> Vector3:
 	var point := start.lerp(finish,t)
 	var relief := bow
-	if layered:
+	if block_relief:
+		# Fade to zero at the floor, crown and opening lip. Short strips
+		# above portal apertures receive only a small displacement.
+		var limit := minf(1.65,start.distance_to(finish)*0.10)
+		relief = minf(bow,0.30)+_oxide_block_relief(point)*limit*0.12
+	elif layered:
 		var phase := _oxide_bedding_phase(point)
 		relief += 2.2*sin(phase)+0.5*sin(phase*2.0+0.4)
 	return point+normal*sin(PI*t)*relief
@@ -507,25 +519,27 @@ static func _oxide_roof_underside(start: Vector3, finish: Vector3, t: float) -> 
 	point.y -= sin(PI*t)*(1.1+0.35*sin(point.x*0.075+point.z*0.045))
 	return point
 
-static func _oxide_crown_surface(start: Vector3, finish: Vector3, t: float) -> Vector3:
+static func _oxide_crown_surface(start: Vector3, finish: Vector3, t: float, natural_crown: bool = false) -> Vector3:
 	var point := start.lerp(finish,t)
 	# Round the wall's own cap too, while keeping its two shared seams exact.
 	# Broad spatial variation continues along neighbouring contour sections.
 	point.y += sin(PI*t)*(0.9+0.25*sin(point.x*0.075+point.z*0.045)+0.45*sin(_oxide_bedding_phase(point)))
+	if natural_crown:
+		point.y += sin(PI*t)*(0.45*sin(point.x*0.31+point.z*0.19)+0.24*sin(point.x*0.61-point.z*0.43))
 	return point
 
-static func _wall_normal(start: Vector3, finish: Vector3, outward: Vector3, t: float, bow: float) -> Vector3:
+static func _wall_normal(start: Vector3, finish: Vector3, outward: Vector3, t: float, bow: float, block_relief: bool = false) -> Vector3:
 	# Shared derivatives across strips prevent each horizontal band from
 	# becoming a separate lighting/triplanar-texture plate. Keep the relief.
 	var lo := maxf(0.0,t-0.001)
 	var hi := minf(1.0,t+0.001)
-	var vertical := _wall_surface(start,finish,outward,hi,bow,true)-_wall_surface(start,finish,outward,lo,bow,true)
+	var vertical := _wall_surface(start,finish,outward,hi,bow,true,block_relief)-_wall_surface(start,finish,outward,lo,bow,true,block_relief)
 	var normal := Vector3.UP.cross(outward).cross(vertical).normalized()
 	if normal.length_squared()<0.5: return outward
 	# Shallow strips above an arch can be shorter than the relief itself.
 	# Keep their texture on the wall plane instead of stretching roof texels
 	# into horizontal streaks; the crown has its own top-facing surface.
-	return outward.lerp(normal,0.20).normalized()
+	return outward.lerp(normal,0.72 if block_relief else 0.20).normalized()
 
 static func _ring_normal(ring: PackedVector2Array, index: int, outward: Vector3) -> Vector3:
 	var tangent := ring[(index+1)%ring.size()]-ring[posmod(index-1,ring.size())]
@@ -907,14 +921,206 @@ static func _blend_oxide_seams(source: ArrayMesh, whole_surface: bool = false) -
 	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	return result
 
-static func _quad(surface: SurfaceTool, points: Array, color: Color, outward: Vector3 = Vector3.ZERO, opacity: PackedFloat32Array = PackedFloat32Array(), vertex_normals: Array = [], strata_focus: float = 0.0, smooth_join: bool = false) -> void:
+static func _quad(surface: SurfaceTool, points: Array, color: Color, outward: Vector3 = Vector3.ZERO, opacity: PackedFloat32Array = PackedFloat32Array(), vertex_normals: Array = [], strata_focus: float = 0.0, smooth_join: bool = false, relief_weights: PackedFloat32Array = PackedFloat32Array()) -> void:
 	var normal: Vector3 = (points[1] - points[0]).cross(points[2] - points[0]).normalized()
 	if outward != Vector3.ZERO and normal.dot(outward) < 0.0: normal = -normal
 	for i in [0, 1, 2, 0, 2, 3]:
-		surface.set_uv(Vector2(strata_focus,1.0 if smooth_join else 0.0))
+		surface.set_uv(Vector2(strata_focus,-relief_weights[i] if not relief_weights.is_empty() else (1.0 if smooth_join else 0.0)))
 		surface.set_normal(normal if vertex_normals.is_empty() else vertex_normals[i])
 		surface.set_color(Color(color, opacity[i]) if not opacity.is_empty() else color)
 		surface.add_vertex(points[i])
+
+
+# OXIDAT_21: the GPU displaces the shared wall grid using the exact
+# height-map coordinates used by the colour and normal textures.
+static func _oxide19_point(a: Vector3, b: Vector3, at: Vector3, bt: Vector3, _na: Vector3, _nb: Vector3, u: float, t: float, _safe_a: float, _safe_b: float) -> Vector3:
+	return a.lerp(b,u).lerp(at.lerp(bt,u),t)
+
+static func _oxide19_normal(_a: Vector3, _b: Vector3, _at: Vector3, _bt: Vector3, na: Vector3, nb: Vector3, u: float, _t: float, _safe_a: float, _safe_b: float) -> Vector3:
+	return na.lerp(nb,u).normalized()
+
+static func _oxide21_weight(a: Vector3, b: Vector3, at: Vector3, bt: Vector3, u: float, t: float, safe_a: float, safe_b: float) -> float:
+	var limit := minf(1.0,a.lerp(b,u).distance_to(at.lerp(bt,u))*0.075)
+	var envelope := smoothstep(0.0,0.13,t)*(1.0-smoothstep(0.86,1.0,t))
+	return envelope*limit*lerpf(safe_a,safe_b,u)
+
+static func _oxide19_clearance(p: Vector2, low: float, data: Dictionary) -> float:
+	if low>0.001: return 0.0
+	var reach := float(data.get("wall_thickness",5.0))+2.0
+	var weight := 1.0
+	for socket in data.get("sockets",[]):
+		var delta: Vector2 = p - socket.center
+		var axis: Vector2 = socket.direction
+		var along := absf(delta.dot(axis)) - (reach + 1.8)
+		var across := absf(delta.dot(Vector2(axis.y,-axis.x))) - (float(socket.width)*0.5 + 2.4)
+		weight = minf(weight,smoothstep(0.0,3.0,maxf(along,across)))
+	return weight
+
+# OXIDAT_27: weather the silhouette of the finished render mesh only.
+# Identical positions (including roof seams) receive identical offsets.
+# Keep the entire portal clearance and the floor stationary.
+static func _oxide27_crown_offset(p: Vector3, data: Dictionary) -> float:
+	var safe := _oxide19_clearance(Vector2(p.x,p.z),0.0,data)
+	if safe <= 0.0001: return 0.0
+	var envelope := smoothstep(1.0,9.0,p.y) * safe
+	var broad := sin(p.x*0.23+p.z*0.16+0.65*sin(p.z*0.11))
+	var facets := sin(p.x*0.49-p.z*0.36+0.45*sin(p.x*0.17))
+	var chips := sin(p.x*0.83+p.z*0.71)
+	return envelope*(1.55*broad+0.70*facets+0.26*chips)
+
+static func _oxide27_visual_crown(source: ArrayMesh, data: Dictionary) -> ArrayMesh:
+	if source == null or source.get_surface_count() != 1: return source
+	var arrays := source.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var cache := {}
+	var step := 0.12
+	for i in range(vertices.size()):
+		var p := vertices[i]
+		if p.y <= 1.0: continue
+		if not cache.has(p):
+			var h := _oxide27_crown_offset(p,data)
+			var dx := (_oxide27_crown_offset(p+Vector3.RIGHT*step,data)-_oxide27_crown_offset(p-Vector3.RIGHT*step,data))/(2.0*step)
+			var dy := (_oxide27_crown_offset(p+Vector3.UP*step,data)-_oxide27_crown_offset(p-Vector3.UP*step,data))/(2.0*step)
+			var dz := (_oxide27_crown_offset(p+Vector3.BACK*step,data)-_oxide27_crown_offset(p-Vector3.BACK*step,data))/(2.0*step)
+			cache[p]=Vector4(h,dx,dy,dz)
+		var sample: Vector4 = cache[p]
+		vertices[i]=p+Vector3.UP*sample.x
+		# Inverse-transpose of the vertical deformation Jacobian.
+		var n := normals[i]
+		var ny := n.y/maxf(0.35,1.0+sample.z)
+		normals[i]=Vector3(n.x-sample.y*ny,ny,n.z-sample.w*ny).normalized()
+	arrays[Mesh.ARRAY_VERTEX]=vertices
+	arrays[Mesh.ARRAY_NORMAL]=normals
+	var result := ArrayMesh.new()
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	return result
+
+# OXIDAT_38: bring the lower, viewer-facing exterior shoulder forward.
+# Only the visual exterior foot is moved. The inner floor contour, socket,
+# arch samples, crown and passage geometry retain their original positions.
+static func _oxide38_front_foot_offset(outer_point: Vector2, inner_point: Vector2, low: float, data: Dictionary) -> Vector2:
+	if low > 0.001: return Vector2.ZERO
+	var offset := Vector2.ZERO
+	for socket in data.get("sockets", []):
+		var axis: Vector2 = Vector2(socket.direction).normalized()
+		# Side/front openings only; rear and straight-on mouths stay as before.
+		if axis.y <= 0.025 or absf(axis.x) < 0.35: continue
+		var across := Vector2(axis.y, -axis.x)
+		if across.y < 0.0: across = -across
+		var width := float(socket.width)
+		if width <= 0.001: continue
+		var delta: Vector2 = inner_point - Vector2(socket.center)
+		var side := delta.dot(across)
+		var half_width := width * 0.5
+		# Do not move the arch or its feet. Blend into the lower shoulder
+		# and smoothly return to the original ring beyond this opening.
+		var lateral_weight := smoothstep(half_width + 0.2, half_width + width * 0.16, side) * (1.0 - smoothstep(width * 0.95, width * 1.65, side))
+		var depth_weight := 1.0 - smoothstep(width * 0.35, width * 0.90, absf(delta.dot(axis)))
+		var front_weight := smoothstep(-0.15, 0.55, (outer_point - inner_point).normalized().y)
+		var amount := minf(13.0, width * 0.28) * lateral_weight * depth_weight * front_weight
+		# Advancing in the ground-plane +Y direction projects down toward
+		# the observer. Positive across component moves away from the aperture.
+		var candidate := Vector2.DOWN * amount
+		if candidate.length_squared() > offset.length_squared(): offset = candidate
+	return offset
+
+# OXIDAT_39: broaden the viewer-side exterior shoulder. The opening
+# samples and interior foot remain fixed; the change is render-only.
+static func oxide39_front_foot_offset(outer_point: Vector2, inner_point: Vector2, low: float, data: Dictionary) -> Vector2:
+	if low > 0.001: return Vector2.ZERO
+	var offset := Vector2.ZERO
+	for socket in data.get("sockets", []):
+		var axis: Vector2 = Vector2(socket.direction).normalized()
+		if absf(axis.x) < 0.35: continue
+		var across := Vector2(axis.y, -axis.x)
+		if across.y < 0.0: across = -across
+		var width := float(socket.width)
+		if width <= 0.001: continue
+		var delta: Vector2 = inner_point - Vector2(socket.center)
+		var side := delta.dot(across)
+		# Preserve both exact feet and every point inside the clear opening.
+		var weight := smoothstep(width * 0.50, width * 0.66, side) * (1.0 - smoothstep(width * 1.15, width * 2.0, side))
+		weight *= 1.0 - smoothstep(width * 0.65, width * 1.45, absf(delta.dot(axis)))
+		var advance := minf(26.0, width * 0.62) * weight
+		# Move along the aperture's transverse axis, towards the viewer,
+		# rather than straight down across an oblique throat.
+		var candidate := across * advance
+		if candidate.length_squared() > offset.length_squared(): offset = candidate
+	return offset
+
+# OXIDAT_40: localized lower shoulder fit for left-facing lateral mouths.
+# Socket center, arch, interior foot and navigation are unchanged.
+static func oxide40_front_foot_offset(outer_point: Vector2, inner_point: Vector2, low: float, data: Dictionary) -> Vector2:
+	if low > 0.001: return Vector2.ZERO
+	var offset := Vector2.ZERO
+	for socket in data.get("sockets", []):
+		var axis: Vector2 = Vector2(socket.direction).normalized()
+		if axis.x > -0.75: continue
+		var across := Vector2(axis.y, -axis.x)
+		if across.y < 0.0: across = -across
+		var width := float(socket.width)
+		if width <= 0.001: continue
+		var center: Vector2 = socket.center
+		var delta := outer_point - center
+		var side := delta.dot(across)
+		var half_width := width * 0.5
+		if side <= half_width + 0.01: continue
+		var depth := delta.dot(axis)
+		var weight := smoothstep(half_width, width * 0.68, side) * (1.0 - smoothstep(width * 0.98, width * 1.65, side))
+		weight *= 1.0 - smoothstep(width * 0.40, width * 1.15, absf(depth))
+		# Pull the lower exterior shoulder towards the lower portal endpoint,
+		# from the outside towards the room. Keep a positive transverse margin.
+		var thickness := float(data.get("wall_thickness", 5.0))
+		var target := center + across * (half_width + maxf(1.0, width * 0.10)) - axis * minf(thickness * 0.8, width * 0.25)
+		var candidate := (target - outer_point).limit_length(width * 0.85) * weight
+		# Never cross into the procedural opening along its transverse axis.
+		var min_side := half_width + 0.01
+		var proposed_side := (outer_point + candidate - center).dot(across)
+		if proposed_side < min_side:
+			candidate += across * (min_side - proposed_side)
+		if candidate.length_squared() > offset.length_squared(): offset = candidate
+	return offset
+
+# OXIDAT_44: fit both solid shoulders to the socket in its own local frame.
+# The arch, inner floor, and gameplay socket are never modified.
+static func oxide44_front_foot_offset(outer_point: Vector2, inner_point: Vector2, low: float, data: Dictionary) -> Vector2:
+	if low > 0.001: return Vector2.ZERO
+	var offset := Vector2.ZERO
+	var best_weight := 0.0
+	for socket in data.get("sockets", []):
+		var axis: Vector2 = Vector2(socket.direction).normalized()
+		if axis.is_zero_approx(): continue
+		var across := Vector2(axis.y, -axis.x)
+		var width := float(socket.width)
+		if width <= 0.001: continue
+		var center: Vector2 = socket.center
+		var half_width := width * 0.5
+		var local_inner := inner_point - center
+		var local_outer := outer_point - center
+		var side := local_inner.dot(across)
+		var sign_side := 1.0 if side >= 0.0 else -1.0
+		var distance_from_foot := absf(side) - half_width
+		# Limit the fit to solid vertices outside the aperture, in all orientations.
+		if distance_from_foot <= 0.01: continue
+		var thickness := float(data.get("wall_thickness", 5.0))
+		var weight := smoothstep(0.01, width * 0.12, distance_from_foot)
+		weight *= 1.0 - smoothstep(width * 0.30, width * 0.80, distance_from_foot)
+		weight *= 1.0 - smoothstep(thickness + width * 0.12, thickness + width * 0.65, absf(local_inner.dot(axis)))
+		if weight <= best_weight: continue
+		# Follow the actual shoulder instead of a screen-space downwards shift.
+		# Preserve its transverse coordinate, restoring the exterior foot near the socket plane.
+		var landing := center + across * sign_side * (half_width + distance_from_foot) + axis * (local_inner.dot(axis) + thickness)
+		var candidate := (landing - outer_point).limit_length(width * 0.65) * weight
+		var proposed_side := (local_outer + candidate).dot(across) * sign_side
+		if proposed_side < half_width + 0.01:
+			candidate += across * sign_side * (half_width + 0.01 - proposed_side)
+		# Never invert the exterior face relative to its original inner foot.
+		var outward := (outer_point - inner_point).normalized()
+		if (outer_point + candidate - inner_point).dot(outward) < thickness * 0.5: continue
+		offset = candidate
+		best_weight = weight
+	return offset
 
 static func create(data: Dictionary, wall_pass: int = -1, supplied_mesh: ArrayMesh = null) -> SubViewport:
 	var outer: PackedVector2Array = data.outer
@@ -927,6 +1133,9 @@ static func create(data: Dictionary, wall_pass: int = -1, supplied_mesh: ArrayMe
 	var outer_heights: PackedFloat32Array = data.get("outer_heights", PackedFloat32Array())
 	var opacity: PackedFloat32Array = data.get("opacity", PackedFloat32Array())
 	var breaks: PackedInt32Array = data.get("breaks", PackedInt32Array())
+	var oxide_room := int(data.get("biome_profile",1)) == 1 and closed and bool(data.get("clean",false))
+	var block_relief := bool(data.get("oxidat14_wall",false))
+	var wall_layers := 16 if block_relief else 8
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	if supplied_mesh==null:
@@ -946,6 +1155,13 @@ static func create(data: Dictionary, wall_pass: int = -1, supplied_mesh: ArrayMe
 			var bt := Vector3(b.x, hb if outer_heights.is_empty() else outer_heights[j], b.z)
 			var ct := Vector3(c.x, hb, c.z)
 			var dt := Vector3(d.x, ha, d.z)
+			# Apply the same offset to both uses of each exterior foot vertex.
+			# The crown and the inner foot are deliberately left in place.
+			if oxide_room:
+				var foot_a := oxide44_front_foot_offset(outer[i], inner[i], lower[i], data)
+				var foot_b := oxide44_front_foot_offset(outer[j], inner[j], lower[j], data)
+				a += Vector3(foot_a.x, 0.0, foot_a.y)
+				b += Vector3(foot_b.x, 0.0, foot_b.y)
 			var arch := lower[i] > 0.0 or lower[j] > 0.0
 			var color := Color("65b9c8") if arch else Color("989ca3")
 			if textured: color = Color.WHITE
@@ -958,42 +1174,76 @@ static func create(data: Dictionary, wall_pass: int = -1, supplied_mesh: ArrayMe
 			var exterior_bow := minf(float(data.get("wall_thickness",5.0))*0.32,2.0)
 			var exterior_i := Vector3(outer[i].x-inner[i].x,0,outer[i].y-inner[i].y).normalized()
 			var exterior_j := Vector3(outer[j].x-inner[j].x,0,outer[j].y-inner[j].y).normalized()
-			if data.get("oxide_polish",false):
+			if oxide_room or data.get("oxide_polish",false):
 				exterior_i=_ring_normal(outer,i,exterior_i)
 				exterior_j=_ring_normal(outer,j,exterior_j)
-			for layer in range(8):
-				var lo := float(layer)/8.0
-				var hi := float(layer+1)/8.0
-				var normals: Array = []
-				if data.get("oxide_polish",false):
-					normals = [_wall_normal(a,at,exterior_i,lo,exterior_bow),_wall_normal(b,bt,exterior_j,lo,exterior_bow),_wall_normal(b,bt,exterior_j,hi,exterior_bow),_wall_normal(a,at,exterior_i,hi,exterior_bow)]
-				_quad(surface,[_wall_surface(a,at,exterior_i,lo,exterior_bow,(data.get("oxide_polish",false) and not data.get("crystal_geometry",false))),_wall_surface(b,bt,exterior_j,lo,exterior_bow,(data.get("oxide_polish",false) and not data.get("crystal_geometry",false))),_wall_surface(b,bt,exterior_j,hi,exterior_bow,(data.get("oxide_polish",false) and not data.get("crystal_geometry",false))),_wall_surface(a,at,exterior_i,hi,exterior_bow,(data.get("oxide_polish",false) and not data.get("crystal_geometry",false)))],color,-inward,PackedFloat32Array([ai,aj,aj,ai]),normals)
+			if oxide_room:
+				var safe_a := _oxide19_clearance(outer[i],lower[i],data)*0.8
+				var safe_b := _oxide19_clearance(outer[j],lower[j],data)*0.8
+				var cols := clampi(ceili(outer[i].distance_to(outer[j])/0.65),1,24)
+				var rows := 32
+				for col in range(cols):
+					var u0 := float(col)/float(cols)
+					var u1 := float(col+1)/float(cols)
+					for layer in range(rows):
+						var t0 := float(layer)/float(rows)
+						var t1 := float(layer+1)/float(rows)
+						var points := [_oxide19_point(a,b,at,bt,exterior_i,exterior_j,u0,t0,safe_a,safe_b),_oxide19_point(a,b,at,bt,exterior_i,exterior_j,u0,t1,safe_a,safe_b),_oxide19_point(a,b,at,bt,exterior_i,exterior_j,u1,t1,safe_a,safe_b),_oxide19_point(a,b,at,bt,exterior_i,exterior_j,u1,t0,safe_a,safe_b)]
+						var normals := [_oxide19_normal(a,b,at,bt,exterior_i,exterior_j,u0,t0,safe_a,safe_b),_oxide19_normal(a,b,at,bt,exterior_i,exterior_j,u0,t1,safe_a,safe_b),_oxide19_normal(a,b,at,bt,exterior_i,exterior_j,u1,t1,safe_a,safe_b),_oxide19_normal(a,b,at,bt,exterior_i,exterior_j,u1,t0,safe_a,safe_b)]
+						var alpha_a := lerpf(ai,aj,u0)
+						var alpha_b := lerpf(ai,aj,u1)
+						_quad(surface,points,color,-inward,PackedFloat32Array([alpha_a,alpha_a,alpha_b,alpha_b]),normals,0.0,false,PackedFloat32Array([_oxide21_weight(a,b,at,bt,u0,t0,safe_a,safe_b), _oxide21_weight(a,b,at,bt,u0,t1,safe_a,safe_b), _oxide21_weight(a,b,at,bt,u1,t1,safe_a,safe_b), _oxide21_weight(a,b,at,bt,u1,t0,safe_a,safe_b)]))
+			else:
+				for layer in range(wall_layers):
+					var lo := float(layer)/float(wall_layers)
+					var hi := float(layer+1)/float(wall_layers)
+					var normals: Array = []
+					if data.get("oxide_polish",false):
+						normals = [_wall_normal(a,at,exterior_i,lo,exterior_bow,block_relief),_wall_normal(b,bt,exterior_j,lo,exterior_bow,block_relief),_wall_normal(b,bt,exterior_j,hi,exterior_bow,block_relief),_wall_normal(a,at,exterior_i,hi,exterior_bow,block_relief)]
+					_quad(surface,[_wall_surface(a,at,exterior_i,lo,exterior_bow,(data.get("oxide_polish",false) and not data.get("crystal_geometry",false)),block_relief),_wall_surface(b,bt,exterior_j,lo,exterior_bow,(data.get("oxide_polish",false) and not data.get("crystal_geometry",false)),block_relief),_wall_surface(b,bt,exterior_j,hi,exterior_bow,(data.get("oxide_polish",false) and not data.get("crystal_geometry",false)),block_relief),_wall_surface(a,at,exterior_i,hi,exterior_bow,(data.get("oxide_polish",false) and not data.get("crystal_geometry",false)),block_relief)],color,-inward,PackedFloat32Array([ai,aj,aj,ai]),normals)
 			# This is the room-facing wall ABOVE the aperture, not its reveal.
 			# Tinting it made a rectangular dark panel around every curved opening.
 			# Rounded rock face rather than a ruler-straight vertical cut. The
 			# same displacement at shared vertices keeps neighbouring strips joined.
 			var ni := Vector3(inner[i].x-outer[i].x,0,inner[i].y-outer[i].y).normalized()
 			var nj := Vector3(inner[j].x-outer[j].x,0,inner[j].y-outer[j].y).normalized()
-			if data.get("oxide_polish",false):
+			if oxide_room or data.get("oxide_polish",false):
 				ni=_ring_normal(inner,i,ni)
 				nj=_ring_normal(inner,j,nj)
 			var bow := minf(float(data.get("wall_thickness",5.0))*0.28,1.8)
-			for layer in range(8):
-				var t0 := float(layer)/8.0
-				var t1 := float(layer+1)/8.0
-				var p0 := _wall_surface(d,dt,ni,t0,bow,(data.get("oxide_polish",false) and not data.get("crystal_geometry",false)))
-				var p1 := _wall_surface(d,dt,ni,t1,bow,(data.get("oxide_polish",false) and not data.get("crystal_geometry",false)))
-				var q0 := _wall_surface(c,ct,nj,t0,bow,(data.get("oxide_polish",false) and not data.get("crystal_geometry",false)))
-				var q1 := _wall_surface(c,ct,nj,t1,bow,(data.get("oxide_polish",false) and not data.get("crystal_geometry",false)))
-				var normals: Array = []
-				if data.get("oxide_polish",false):
-					normals = [_wall_normal(d,dt,ni,t0,bow),_wall_normal(d,dt,ni,t1,bow),_wall_normal(c,ct,nj,t1,bow),_wall_normal(c,ct,nj,t0,bow)]
-				_quad(surface,[p0,p1,q1,q0],color,inward,PackedFloat32Array([ai,ai,aj,aj]),normals)
+			if oxide_room:
+				var safe_a := _oxide19_clearance(inner[i],lower[i],data)
+				var safe_b := _oxide19_clearance(inner[j],lower[j],data)
+				var cols := clampi(ceili(inner[i].distance_to(inner[j])/0.65),1,24)
+				var rows := 32
+				for col in range(cols):
+					var u0 := float(col)/float(cols)
+					var u1 := float(col+1)/float(cols)
+					for layer in range(rows):
+						var t0 := float(layer)/float(rows)
+						var t1 := float(layer+1)/float(rows)
+						var points := [_oxide19_point(d,c,dt,ct,ni,nj,u0,t0,safe_a,safe_b),_oxide19_point(d,c,dt,ct,ni,nj,u0,t1,safe_a,safe_b),_oxide19_point(d,c,dt,ct,ni,nj,u1,t1,safe_a,safe_b),_oxide19_point(d,c,dt,ct,ni,nj,u1,t0,safe_a,safe_b)]
+						var normals := [_oxide19_normal(d,c,dt,ct,ni,nj,u0,t0,safe_a,safe_b),_oxide19_normal(d,c,dt,ct,ni,nj,u0,t1,safe_a,safe_b),_oxide19_normal(d,c,dt,ct,ni,nj,u1,t1,safe_a,safe_b),_oxide19_normal(d,c,dt,ct,ni,nj,u1,t0,safe_a,safe_b)]
+						var alpha_a := lerpf(ai,aj,u0)
+						var alpha_b := lerpf(ai,aj,u1)
+						_quad(surface,points,color,inward,PackedFloat32Array([alpha_a,alpha_a,alpha_b,alpha_b]),normals,0.0,false,PackedFloat32Array([_oxide21_weight(d,c,dt,ct,u0,t0,safe_a,safe_b), _oxide21_weight(d,c,dt,ct,u0,t1,safe_a,safe_b), _oxide21_weight(d,c,dt,ct,u1,t1,safe_a,safe_b), _oxide21_weight(d,c,dt,ct,u1,t0,safe_a,safe_b)]))
+			else:
+				for layer in range(wall_layers):
+					var t0 := float(layer)/float(wall_layers)
+					var t1 := float(layer+1)/float(wall_layers)
+					var p0 := _wall_surface(d,dt,ni,t0,bow,(data.get("oxide_polish",false) and not data.get("crystal_geometry",false)),block_relief)
+					var p1 := _wall_surface(d,dt,ni,t1,bow,(data.get("oxide_polish",false) and not data.get("crystal_geometry",false)),block_relief)
+					var q0 := _wall_surface(c,ct,nj,t0,bow,(data.get("oxide_polish",false) and not data.get("crystal_geometry",false)),block_relief)
+					var q1 := _wall_surface(c,ct,nj,t1,bow,(data.get("oxide_polish",false) and not data.get("crystal_geometry",false)),block_relief)
+					var normals: Array = []
+					if data.get("oxide_polish",false):
+						normals = [_wall_normal(d,dt,ni,t0,bow,block_relief),_wall_normal(d,dt,ni,t1,bow,block_relief),_wall_normal(c,ct,nj,t1,bow,block_relief),_wall_normal(c,ct,nj,t0,bow,block_relief)]
+					_quad(surface,[p0,p1,q1,q0],color,inward,PackedFloat32Array([ai,ai,aj,aj]),normals)
 			if data.get("oxide_polish",false):
 				for band in range(6):
 					var lo := float(band)/6.0
 					var hi := float(band+1)/6.0
-					_quad(surface,[_oxide_crown_surface(at,dt,lo),_oxide_crown_surface(bt,ct,lo),_oxide_crown_surface(bt,ct,hi),_oxide_crown_surface(at,dt,hi)],color,Vector3.UP,PackedFloat32Array([ai,aj,aj,ai]),[],1.0)
+					_quad(surface,[_oxide_crown_surface(at,dt,lo,oxide_room),_oxide_crown_surface(bt,ct,lo,oxide_room),_oxide_crown_surface(bt,ct,hi,oxide_room),_oxide_crown_surface(at,dt,hi,oxide_room)],color,Vector3.UP,PackedFloat32Array([ai,aj,aj,ai]),[],1.0)
 			else: _quad(surface, [at,bt,ct,dt], color, Vector3.UP, PackedFloat32Array([ai,aj,aj,ai]))
 			var reveal_alpha := PackedFloat32Array([ai,ai,aj,aj])
 			if recessed and bool(data.get("portal_floor_feather", false)):
@@ -1028,7 +1278,8 @@ static func create(data: Dictionary, wall_pass: int = -1, supplied_mesh: ArrayMe
 	var teeth := SurfaceTool.new()
 	teeth.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var tooth_count := 0
-	for stone in data.get("stalactites", []) + data.get("stalagmites", []):
+	var wall_teeth: Array = [] if (block_relief or oxide_room) else data.get("stalactites", []) + data.get("stalagmites", [])
+	for stone in wall_teeth:
 		if wall_pass >= 0 and bool(stone.near) != (wall_pass == 1): continue
 		_stalactite_mesh(teeth, stone)
 		tooth_count += 1
@@ -1040,7 +1291,9 @@ static func create(data: Dictionary, wall_pass: int = -1, supplied_mesh: ArrayMe
 	view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var mesh := MeshInstance3D.new()
 	var wall_mesh := surface.commit() if supplied_mesh==null else supplied_mesh
-	mesh.mesh = _blend_oxide_seams(wall_mesh,true) if supplied_mesh==null and data.get("oxide_polish",false) else wall_mesh
+	mesh.mesh = _blend_oxide_seams(wall_mesh,true) if supplied_mesh==null and (oxide_room or data.get("oxide_polish",false)) else wall_mesh
+	if oxide_room and supplied_mesh==null:
+		mesh.mesh = _oxide27_visual_crown(mesh.mesh as ArrayMesh,data)
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -1062,6 +1315,12 @@ static func create(data: Dictionary, wall_pass: int = -1, supplied_mesh: ArrayMe
 			rock_shader.code = preload("res://shaders/cave_oxidized_rock.gdshader").code.replace("// PARTIAL_GALLERY_ALPHA", "ALPHA = rock_color.a;")
 		oxidized.shader = rock_shader
 		oxidized.set_shader_parameter("rock_texture", material.albedo_texture)
+		oxidized.set_shader_parameter("oxidat14_wall", block_relief or oxide_room)
+		oxidized.set_shader_parameter("oxidat21_displacement", oxide_room)
+		oxidized.set_shader_parameter("oxidat41_pixel", oxide_room)
+		if block_relief or oxide_room:
+			oxidized.set_shader_parameter("oxidat15_normal", preload("res://assets/biomes/oxidized/textures/paret_relief_normal_15.png"))
+			oxidized.set_shader_parameter("oxidat15_height", preload("res://assets/biomes/oxidized/textures/paret_relief_height_15.png"))
 		var biome: int = int(data.get("biome_profile",1))
 		var ink: Color = preload("res://scripts/cave_visual_style.gd").profile(biome).rock
 		oxidized.set_shader_parameter("oxide_tint",Vector3(ink.r,ink.g,ink.b))

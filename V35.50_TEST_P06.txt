@@ -1,0 +1,1 @@
+V35.50 - test galeria arquejada. F6 scenes/test_p06_mouth_v3550.tscn. Galeria ON/OFF mostra la seccio exterior. Calibratge i retall originals conservats. No validat en Godot.

@@ -1,0 +1,2 @@
+Test V35.54: scenes/test_p06_gallery_v3554.tscn (F6).
+Retall de connexio modular a la base calibrada. PNG i calibratge intactes. Prova visual pendent.

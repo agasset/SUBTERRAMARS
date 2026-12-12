@@ -1,0 +1,3 @@
+Test: scenes/test_p06_gallery_v3557.tscn (F6).
+Preserva calibratge i capes G01; mostreig del terra en coordenades del modul, ombra minima 0.48, neteja limitada a residus sobre terra real.
+No validat en Godot.

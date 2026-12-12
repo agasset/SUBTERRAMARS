@@ -1,0 +1,4 @@
+V35.45 - P06 base calibrada continua
+Obrir res://scenes/test_p06_mouth_v3545.tscn amb F6.
+Prova 185, 195, 355, 0, 180, 40 i posterior. PNG i calibratge intactes.
+Perfil de base calculat a 257 mostres per boca. Sense execucio Godot validada.

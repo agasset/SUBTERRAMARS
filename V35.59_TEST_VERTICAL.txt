@@ -1,0 +1,2 @@
+F6: scenes/test_p06_gallery_v3559.tscn
+P06 superior 90 graus; inferior 270 graus. Terra de prova sense parets G02. Galeria ON/OFF i diagnostic ON/OFF.

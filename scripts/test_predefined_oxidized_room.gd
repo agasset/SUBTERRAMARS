@@ -25,6 +25,16 @@ var left_branch: Node2D
 var left_terminal: Sprite2D
 var left_direct: bool = true
 var right_direct: bool = false
+var mouth_overlays: Array[Sprite2D] = []
+var extra_nodes: Array[Node2D] = []
+var extra_rooms: Array[Sprite2D] = []
+var extra_routes: Array[PackedVector2Array] = []
+var occupied_rooms: Array[Rect2] = []
+var rejected_rooms: int = 0
+var extra_direct_count: int = 0
+var extra_curved_count: int = 0
+var terminal_texture: Texture2D
+var open_terminal_texture: Texture2D
 var left_cap: Sprite2D
 var left_route := PackedVector2Array()
 var right_route := PackedVector2Array()
@@ -47,8 +57,8 @@ const VERT_IN_A := Vector2(1000,0)
 const VERT_IN_B := Vector2(1130,0)
 const VERT_OUT_A := Vector2(1000,310)
 const VERT_OUT_B := Vector2(1130,274)
-const ROOM_B_IN_A := Vector2(78,61)
-const ROOM_B_IN_B := Vector2(125,48)
+const ROOM_B_IN_A := Vector2(198,72)
+const ROOM_B_IN_B := Vector2(245,59)
 var corridor: Node2D
 var direction: Vector2
 var seam_a: Vector2
@@ -73,7 +83,7 @@ var route := PackedVector2Array()
 var travel: float = 0.0
 var walking: bool = false
 var status: Label
-const CONTROLS := "Ctrl + F8: test · Esc: sortir\nClic esquerre: moure · Botó central/dret: càmera · Roda: zoom\nB: boca dreta · L: boca esquerra · R: nova configuració\nT: recorregut automàtic · N: zona transitable · D: seccions\nA: mode angular · C: coberta"
+const CONTROLS := "Ctrl + F8: test · Esc: sortir\nClic esquerre: moure · Botó central/dret: càmera · Roda: zoom\nB: boca dreta · L: boca esquerra · R: nova configuració\nT: recorregut automàtic · F: sala més llunyana · N: zona transitable · D: seccions\nA: mode angular · C: coberta · G: geometria real V35"
 
 func _sprite(path: String, parent: Node2D, pos: Vector2, centered: bool, depth: int) -> Sprite2D:
 	var image := Image.new()
@@ -161,6 +171,21 @@ func _build_left_branch() -> void:
 		left_cap = _sprite("v24/left_cap.png", self, Vector2.ZERO, true, 3)
 
 func _refresh_alignment() -> void:
+	for overlay in mouth_overlays:
+		if is_instance_valid(overlay):
+			overlay.get_parent().remove_child(overlay)
+			overlay.queue_free()
+	mouth_overlays.clear()
+	for i in range(extra_nodes.size()-1,-1,-1):
+		var node: Node2D = extra_nodes[i]
+		if is_instance_valid(node):
+			node.get_parent().remove_child(node)
+			node.queue_free()
+	extra_nodes.clear()
+	extra_rooms.clear()
+	extra_routes.clear()
+	if terminal_texture != null:
+		room_b_sprite.texture = terminal_texture
 	bend_sprite.visible = true
 	vertical_sprite.visible = true
 	vertical_sprite.texture = vertical_textures[int(route_extra / 120.0)]
@@ -200,7 +225,7 @@ func _refresh_alignment() -> void:
 			route.append(bend_sprite.to_global(pt))
 		route.append(vertical_sprite.to_global(Vector2(1065,150)))
 		route.append(vertical_sprite.to_global((VERT_OUT_A+VERT_OUT_B)*0.5 + Vector2(0,route_extra)))
-		route.append(room_b_sprite.to_global(Vector2(105,90)))
+		route.append(room_b_sprite.to_global(Vector2(222,92)))
 		route.append(room_b_sprite.to_global(Vector2(215,150)))
 	right_route = route.duplicate()
 	left_route.clear()
@@ -208,7 +233,7 @@ func _refresh_alignment() -> void:
 	if left_direct:
 		for i in range(1,5):
 			left_route.append(Vector2(-route[i].x,route[i].y) + LEFT_MOUTH - Vector2(-MOUTH.x,MOUTH.y))
-		left_route.append(left_terminal.to_global(Vector2(105,90)))
+		left_route.append(left_terminal.to_global(Vector2(222,92)))
 		left_route.append(left_terminal.to_global(Vector2(215,150)))
 	else:
 		for i in range(1,route.size()):
@@ -229,7 +254,7 @@ func _refresh_alignment() -> void:
 		vertical_sprite.visible = false
 		_fit_section(room_b_sprite, ROOM_B_IN_A, ROOM_B_IN_B, end_a, end_b)
 		right_route.resize(5)
-		right_route.append(room_b_sprite.to_global(Vector2(105,90)))
+		right_route.append(room_b_sprite.to_global(Vector2(222,92)))
 		right_route.append(room_b_sprite.to_global(Vector2(215,150)))
 	# Rebuild diagnostic sections from active routes, including direct terminals.
 	for child in markers.get_children():
@@ -249,11 +274,18 @@ func _refresh_alignment() -> void:
 		_line(LEFT_MOUTH, LEFT_MOUTH + Vector2(-direction.x,direction.y)*100.0, Color.CYAN)
 		_draw_section(left_terminal, ROOM_B_IN_A, ROOM_B_IN_B, Color.CYAN)
 	drawing_left = false
+	_expand_network()
+	if corridor.visible:
+		_add_rear_mouth(room_b_sprite)
+	if left_open:
+		_add_rear_mouth(left_terminal)
+	for terminal in extra_rooms:
+		_add_rear_mouth(terminal)
 	walking = false
 	move_path.clear()
 	if explorer != null:
 		explorer.position = route[0]
-	status.text = "V29 | Angle terra %.1f° | Angle pantalla %.1f° | Modul %.1f° | Diferencia %.1f°" % [ground_angle, screen_angle, MODULE_HEADING_DEG, correction]
+	status.text = "V31 | Angle terra %.1f° | Angle pantalla %.1f° | Modul %.1f° | Diferencia %.1f°" % [ground_angle, screen_angle, MODULE_HEADING_DEG, correction]
 	if not mouth_open:
 		status.text += "\nBOCA TANCADA: connexio i navegacio desactivades."
 		markers.visible = debug_sections
@@ -270,7 +302,150 @@ func _refresh_alignment() -> void:
 
 	status.text += "\nDreta: " + ("diagonal directa" if right_direct else "corba + vertical")
 	status.text += "\nEsquerra: " + ("diagonal directa" if left_direct else "corba + vertical")
+	status.text += "\nSales actives: %d | Solapaments rebutjats: %d" % [1 + int(corridor.visible) + int(left_open) + extra_rooms.size(), rejected_rooms]
+	status.text += "\nTrams addicionals: %d directes / %d corba + vertical" % [extra_direct_count, extra_curved_count]
 	status.text += "\nLlavor %d | Dreta: %s | Esquerra: %s | Extensions D/E: %d / %d px" % [layout_seed, "oberta" if mouth_open else "tancada", "oberta" if left_open else "tancada", route_extra, left_extra]
+
+func _room_bounds(sprite: Sprite2D) -> Rect2:
+	var bounds := Rect2(sprite.to_global(Vector2(15,15)), Vector2.ZERO)
+	for pt in [Vector2(418,15), Vector2(418,278), Vector2(15,278)]:
+		bounds = bounds.expand(sprite.to_global(pt))
+	return bounds
+
+func _expand_network() -> void:
+	if open_terminal_texture == null:
+		return
+	occupied_rooms.clear()
+	occupied_rooms.append(Rect2(Vector2(220,245)-ANCHOR,Vector2(1000,620)))
+	if corridor.visible:
+		occupied_rooms.append(_room_bounds(room_b_sprite))
+	if left_open:
+		occupied_rooms.append(_room_bounds(left_terminal))
+	rejected_rooms = 0
+	extra_direct_count = 0
+	extra_curved_count = 0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = layout_seed + 301
+	var right_count: int = rng.randi_range(1,3)
+	var left_count: int = rng.randi_range(1,2)
+	if corridor.visible:
+		var parent_room: Sprite2D = room_b_sprite
+		for i in range(right_count):
+			var next_room: Sprite2D = _extend_room(parent_room, rng)
+			if next_room == null:
+				break
+			parent_room = next_room
+	if left_open:
+		var parent_room: Sprite2D = left_terminal
+		for i in range(left_count):
+			var next_room: Sprite2D = _extend_room(parent_room, rng)
+			if next_room == null:
+				break
+			parent_room = next_room
+
+func _extend_room(parent_room: Sprite2D, rng: RandomNumberGenerator) -> Sprite2D:
+	var mode: int = rng.randi_range(0,3)
+	for attempt in range(4):
+		var next_room: Sprite2D = _try_extend_room(parent_room, (mode + attempt) % 4)
+		if next_room != null:
+			return next_room
+	return null
+
+func _try_extend_room(parent_room: Sprite2D, mode: int) -> Sprite2D:
+	var group := Node2D.new()
+	parent_room.add_child(group)
+	var gallery := Node2D.new()
+	group.add_child(gallery)
+	var mouth := Vector2(303.5,218)
+	var factor: float = 51.0 / DIAG_OUT_A.distance_to(DIAG_OUT_B)
+	gallery.scale = Vector2.ONE * factor
+	gallery.position = mouth
+	var first := _sprite("v302/tram_exit.png",gallery,-ART_START,false,1)
+	var second := _sprite("v123/tram_02.png",gallery,-ART_START,false,-1)
+	if first == null or second == null:
+		parent_room.remove_child(group)
+		group.queue_free()
+		return null
+	var end_a: Vector2 = gallery.position + (DIAG_OUT_A-ART_START)*factor
+	var end_b: Vector2 = gallery.position + (DIAG_OUT_B-ART_START)*factor
+	# All fitting here is in group-local coordinates; the parent can be mirrored.
+	var branch := PackedVector2Array([parent_room.to_global(Vector2(215,150)), parent_room.to_global(mouth), gallery.to_global(Vector2(221.5,196)-ART_START), group.to_global((end_a+end_b)*0.5)])
+	if mode > 0:
+		var bend := _sprite("v16/curve.png",group,Vector2.ZERO,false,1)
+		var vertical := _sprite("v16/vertical.png",group,Vector2.ZERO,false,1)
+		if bend == null or vertical == null:
+			parent_room.remove_child(group)
+			group.queue_free()
+			return null
+		_fit_section(bend,BEND_IN_A,BEND_IN_B,end_a,end_b)
+		vertical.texture = vertical_textures[mode-1]
+		_fit_section(vertical,VERT_IN_A,VERT_IN_B,bend.position+BEND_OUT_A*bend.scale,bend.position+BEND_OUT_B*bend.scale)
+		for pt in [Vector2(350,150),Vector2(430,240),Vector2(510,330),Vector2(610,400),Vector2(740,410),Vector2(850,420),Vector2(960,470),Vector2(1045,560),Vector2(1065,680),Vector2(1065,790)]:
+			branch.append(bend.to_global(pt))
+		var extra: Vector2 = Vector2(0,(mode-1)*120)
+		branch.append(vertical.to_global(Vector2(1065,150)))
+		end_a = vertical.position + (VERT_OUT_A+extra)*vertical.scale
+		end_b = vertical.position + (VERT_OUT_B+extra)*vertical.scale
+		branch.append(group.to_global((end_a+end_b)*0.5))
+	var terminal := _sprite("v303/room_entry.png",group,Vector2.ZERO,false,0)
+	if terminal == null:
+		parent_room.remove_child(group)
+		group.queue_free()
+		return null
+	_fit_section(terminal,ROOM_B_IN_A,ROOM_B_IN_B,end_a,end_b)
+	var proposed: Rect2 = _room_bounds(terminal)
+	# Avoid exponential growth of the network from repeated wider curved modules.
+	if proposed.size.x > 850.0:
+		rejected_rooms += 1
+		parent_room.remove_child(group)
+		group.queue_free()
+		return null
+	var source_bounds: Rect2 = _room_bounds(parent_room)
+	# Test each segment rather than the bounding rectangle of an entire curve.
+	for other in occupied_rooms:
+		if other == source_bounds:
+			continue
+		var collision: bool = proposed.grow(8.0).intersects(other)
+		for i in range(1,branch.size()-1):
+			var passage_bounds := Rect2(branch[i],Vector2.ZERO).expand(branch[i+1]).grow(26.0)
+			if passage_bounds.intersects(other):
+				collision = true
+		if collision:
+			rejected_rooms += 1
+			parent_room.remove_child(group)
+			group.queue_free()
+			return null
+	parent_room.texture = open_terminal_texture
+	_add_exit_mouth(parent_room, mouth)
+	occupied_rooms.append(proposed)
+	extra_nodes.append(group)
+	extra_rooms.append(terminal)
+	branch.append(terminal.to_global(Vector2(222,92)))
+	branch.append(terminal.to_global(Vector2(215,150)))
+	extra_routes.append(branch)
+	drawing_left = true
+	_draw_section(terminal,ROOM_B_IN_A,ROOM_B_IN_B,Color.CYAN)
+	drawing_left = false
+	if mode == 0:
+		extra_direct_count += 1
+	else:
+		extra_curved_count += 1
+	return terminal
+
+func _add_rear_mouth(parent_room: Sprite2D) -> void:
+	var overlay := _sprite("v303/rear_mouth.png", parent_room, Vector2(165,0), false, 8)
+	if overlay != null:
+		overlay.z_as_relative = false
+		mouth_overlays.append(overlay)
+
+func _add_exit_mouth(parent_room: Sprite2D, mouth: Vector2) -> void:
+	var factor: float = 51.0 / JAMB_A.distance_to(JAMB_B)
+	var original_center: Vector2 = (JAMB_A+JAMB_B)*0.5 - Vector2(905,785)
+	var overlay := _sprite("v303/front_mouth.png", parent_room, mouth-original_center*factor, false, 8)
+	if overlay != null:
+		overlay.scale = Vector2.ONE * factor
+		overlay.z_as_relative = false
+		mouth_overlays.append(overlay)
 
 func _joint_report(label_text: String, a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> String:
 	var v: Vector2 = b - a
@@ -326,7 +501,7 @@ func _ready() -> void:
 	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	status.add_theme_font_size_override("font_size", 13)
 	stack.add_child(status)
-	status.text = "V29 | Inicialitzant test HD"
+	status.text = "V31 | Inicialitzant test HD"
 	_sprite("terra.png", self, Vector2.ZERO, true, 0)
 	_sprite("parets.png", self, Vector2.ZERO, true, 1)
 	mouth_front = _sprite("v12/frontal_open.png", self, Vector2.ZERO, true, 3)
@@ -355,7 +530,7 @@ func _ready() -> void:
 	extension.position = Vector2.ZERO
 	bend_sprite = _sprite("v16/curve.png", extension, Vector2.ZERO, false, 1)
 	vertical_sprite = _sprite("v16/vertical.png", extension, Vector2.ZERO, false, 1)
-	room_b_sprite = _sprite("v13/room_b.png", extension, Vector2.ZERO, false, 3)
+	room_b_sprite = _sprite("v303/room_entry.png", extension, Vector2.ZERO, false, 3)
 	if bend_sprite == null or vertical_sprite == null or room_b_sprite == null:
 		status.text = "ERROR: falta un modul HD V13"
 		return
@@ -374,6 +549,12 @@ func _ready() -> void:
 			status.text = "ERROR: falta variant vertical"
 			return
 		vertical_textures.append(ImageTexture.create_from_image(img))
+	terminal_texture = room_b_sprite.texture
+	var open_img := Image.new()
+	if open_img.load(ROOT + "v303/room_through.png") != OK:
+		status.text = "ERROR: falta sala de pas V30"
+		return
+	open_terminal_texture = ImageTexture.create_from_image(open_img)
 	_refresh_alignment()
 	explorer = Sprite2D.new()
 	explorer.centered = false
@@ -397,11 +578,25 @@ func _ready() -> void:
 	camera = Camera2D.new()
 	add_child(camera)
 	camera.make_current()
-	camera.position = Vector2(800,1050)
+	_frame_network()
+
+func _frame_network() -> void:
+	if camera == null or occupied_rooms.is_empty():
+		return
+	var bounds: Rect2 = occupied_rooms[0]
+	for room_bounds in occupied_rooms:
+		bounds = bounds.merge(room_bounds)
+	bounds = bounds.grow(180.0)
 	var size: Vector2 = get_viewport_rect().size
-	camera.zoom = Vector2.ONE * minf(size.x/4200.0,size.y/3900.0)*0.94
+	camera.position = bounds.get_center() - Vector2(0,120)
+	camera.zoom = Vector2.ONE * minf(size.x/bounds.size.x,size.y/bounds.size.y)*0.83
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_G:
+		get_viewport().set_input_as_handled()
+		get_tree().set_meta("subterra_v32_return",get_tree().current_scene.scene_file_path)
+		get_tree().call_deferred("change_scene_to_file","res://scenes/test_geometry_v32.tscn")
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: int = event.keycode
 		if key == KEY_B or key == KEY_L or key == KEY_R:
@@ -424,6 +619,8 @@ func _input(event: InputEvent) -> void:
 				left_open = true
 			_refresh_alignment()
 			_build_navigation()
+			if key == KEY_R:
+				_frame_network()
 			markers.visible = debug_sections
 			status.text += "\nTecla rebuda: " + OS.get_keycode_string(key)
 			return
@@ -452,7 +649,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 			camera.position -= event.relative / camera.zoom
 	elif event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_D:
+		if event.keycode == KEY_F:
+			var target: Vector2 = route[0]
+			var candidates: Array[PackedVector2Array] = extra_routes.duplicate()
+			if corridor.visible:
+				candidates.append(right_route)
+			if left_open:
+				candidates.append(left_route)
+			for branch in candidates:
+				var candidate: Vector2 = branch[branch.size()-1]
+				if candidate.distance_to(route[0]) > target.distance_to(route[0]):
+					target = candidate
+			_go_to(target)
+		elif event.keycode == KEY_D:
 			debug_sections = not debug_sections
 			markers.visible = debug_sections
 		elif event.keycode == KEY_A:
@@ -478,6 +687,8 @@ func _build_navigation() -> void:
 		var t: Vector2 = (b-a).normalized()
 		var normal: Vector2 = Vector2(-t.y,t.x)*24.0
 		walk_areas.append(PackedVector2Array([a+normal,b+normal,b-normal,a-normal]))
+	for i in range(extra_routes.size()):
+		_append_branch_areas(extra_routes[i],extra_rooms[i])
 	var bounds := Rect2(walk_areas[0][0],Vector2.ZERO)
 	for area in walk_areas:
 		for p in area:
@@ -489,10 +700,35 @@ func _build_navigation() -> void:
 	walk_grid.cell_size = Vector2(CELL,CELL)
 	walk_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	walk_grid.update()
-	for y in range(lo.y,hi.y+1):
-		for x in range(lo.x,hi.x+1):
-			var id := Vector2i(x,y)
-			walk_grid.set_point_solid(id, not _safe_point(Vector2(id)*CELL))
+	var region: Rect2i = walk_grid.region
+	walk_grid.fill_solid_region(region,true)
+	var raster := PackedByteArray()
+	var stride: int = region.size.x
+	raster.resize(stride*region.size.y)
+	for area in walk_areas:
+		var box := Rect2(area[0],Vector2.ZERO)
+		for point in area:
+			box = box.expand(point)
+		var a := Vector2i((box.position/CELL).floor())
+		var b := Vector2i((box.end/CELL).ceil())
+		for y in range(a.y,b.y+1):
+			for x in range(a.x,b.x+1):
+				var id := Vector2i(x,y)
+				if region.has_point(id) and Geometry2D.is_point_in_polygon(Vector2(id)*CELL,area):
+					var local: Vector2i = id-region.position
+					raster[local.y*stride+local.x] = 1
+	var radius: int = int(ceil(CLEARANCE/CELL))
+	for y in range(radius,region.size.y-radius):
+		for x in range(radius,stride-radius):
+			var idx: int = y*stride+x
+			if raster[idx] == 0:
+				continue
+			if raster[idx-radius] == 0 or raster[idx+radius] == 0 or raster[idx-radius*stride] == 0 or raster[idx+radius*stride] == 0:
+				continue
+			var diagonal: int = int(ceil(float(radius)*0.707))
+			if raster[idx-diagonal*stride-diagonal] == 0 or raster[idx-diagonal*stride+diagonal] == 0 or raster[idx+diagonal*stride-diagonal] == 0 or raster[idx+diagonal*stride+diagonal] == 0:
+				continue
+			walk_grid.set_point_solid(Vector2i(x,y)+region.position,false)
 	for child in nav_debug.get_children():
 		nav_debug.remove_child(child)
 		child.queue_free()

@@ -1,0 +1,138 @@
+[
+  {
+    "id": "P01",
+    "anchor": [
+      723.8422619775789,
+      646.1633310661036
+    ],
+    "floor_size": [
+      1151,
+      515
+    ],
+    "size": [
+      1437,
+      1093
+    ],
+    "source": "a_high_detail_game_asset_style_isometric_isometri.png",
+    "status": "native HD; provisional traced masks"
+  },
+  {
+    "id": "P02",
+    "anchor": [
+      712.6425301409324,
+      627.6206805786862
+    ],
+    "floor_size": [
+      1159,
+      512
+    ],
+    "size": [
+      1432,
+      1083
+    ],
+    "source": "a_high_resolution_game_style_digital_illustration.png",
+    "status": "native HD; provisional traced masks"
+  },
+  {
+    "id": "P03",
+    "anchor": [
+      722.6853294894591,
+      628.4106242756021
+    ],
+    "floor_size": [
+      1174,
+      555
+    ],
+    "size": [
+      1439,
+      1084
+    ],
+    "source": "a_detailed_digital_game_art_isometric_like_top_dow.png",
+    "status": "native HD; provisional traced masks"
+  },
+  {
+    "id": "P04",
+    "anchor": [
+      749.3137417669152,
+      520.80968918404
+    ],
+    "floor_size": [
+      1350,
+      549
+    ],
+    "size": [
+      1602,
+      979
+    ],
+    "source": "a_high_detail_game_asset_style_isometric_semi_isom.png",
+    "status": "native HD; provisional traced masks"
+  },
+  {
+    "id": "P05",
+    "anchor": [
+      755.796128508834,
+      580.4805911428596
+    ],
+    "floor_size": [
+      1291,
+      554
+    ],
+    "size": [
+      1532,
+      1022
+    ],
+    "source": "a_detailed_isometric_stylized_digital_illustration.png",
+    "status": "native HD; provisional traced masks"
+  },
+  {
+    "id": "P06",
+    "anchor": [
+      745.0169062451846,
+      600.9931342838205
+    ],
+    "floor_size": [
+      1189,
+      493
+    ],
+    "size": [
+      1492,
+      1037
+    ],
+    "source": "a_detailed_isometric_illustrated_game_asset_of_a_t.png",
+    "status": "native HD; provisional traced masks"
+  },
+  {
+    "id": "P07",
+    "anchor": [
+      785.3643398955909,
+      596.5744009057173
+    ],
+    "floor_size": [
+      1276,
+      534
+    ],
+    "size": [
+      1532,
+      1022
+    ],
+    "source": "a_detailed_isometric_like_cutaway_cave_room_game_a.png",
+    "status": "native HD; provisional traced masks"
+  },
+  {
+    "id": "P08",
+    "anchor": [
+      700.3209085707442,
+      554.6214900666657
+    ],
+    "floor_size": [
+      1276,
+      492
+    ],
+    "size": [
+      1530,
+      1022
+    ],
+    "source": "a_high_detail_2d_3d_style_game_asset_a_single_iso.png",
+    "status": "native HD; provisional traced masks"
+  }
+]

@@ -1,0 +1,1 @@
+Desplegar sobre V35.2. Llegenda ColorRect amb alçada limitada; H enquadra contorns reals. Sense canvis de geometria, sales o galeries. No provat en Godot.

@@ -1,0 +1,1 @@
+V35.85: prova aillada de relleu integrat al contorn de la perforacio. No altera la mascara ni els PNG. Relleu integrat ON/OFF per comparar. No inclou coberta. Obriu scenes/test_p06_mouth_v3585.tscn amb F6. Pendent compilacio i validacio visual Godot.

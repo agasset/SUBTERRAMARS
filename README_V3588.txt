@@ -1,0 +1,1 @@
+V35.88: F6 scenes/test_p06_gallery_v3588.tscn. Zero solapament original; retall exterior opcional. Escala uniforme per landmarks de boca, 08/09 originals, 10 obertes estimades i 6 dorsos inferits. Diagnostic: punts grocs i limit magenta; mides projectades estimades. No validat a Godot. No modifica fitxers previs.

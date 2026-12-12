@@ -1,0 +1,9 @@
+OXIDAT_75 — Laboratori de connexions unificades
+
+- Escena: res://scenes/lab_two_rooms.tscn
+- Executa amb F6
+- U: alterna entre SISTEMA ANTIC i ESTRUCTURA UNICA
+- F8: exporta diagnòstic ZIP (inclou unified_contract.json quan la nova estructura és activa)
+
+Aquesta versió NO toca la campanya.
+Només reconstrueix, al laboratori, una galeria i les seves dues boques com una única estructura compartida entre les dues sales.

@@ -1,0 +1,1 @@
+V35.55: recupera arcs calibrats, elimina el retall horitzontal de V35.54. G01 real al darrere, sense farciment artificial. Amplada 150, solapament 180. La cobertura alfa G01 limita el retall. Pendent de prova Godot.

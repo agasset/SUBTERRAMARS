@@ -1,0 +1,3 @@
+Test: scenes/test_p06_gallery_v3553.tscn (F6).
+G01 original + crop central transparent. Escala uniforme 2.0, amplada boca 150, solapament 100.
+Prova horitzontal, no corbes. P06 i calibratge intactes. Validacio Godot pendent.

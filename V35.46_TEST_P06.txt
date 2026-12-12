@@ -1,0 +1,4 @@
+V35.46 — calibratge P06 revisat
+Escena: res://scenes/test_p06_mouth_v3546.tscn (F6)
+Cinc punts de la base interior actualitzats. Shader V35.45 intacte.
+Desament independent: user://p06_calibration_v3546.json

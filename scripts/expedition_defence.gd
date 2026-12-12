@@ -28,6 +28,7 @@ var combat_warning_left := 0.0
 var combat_alarm_left := 0.0
 var radar_ping_left: float = 0.0
 const RADAR_RANGE: float = 225.0
+const RADAR_BEARINGS := ["EST", "SUD-EST", "SUD", "SUD-OEST", "OEST", "NORD-OEST", "NORD", "NORD-EST"]
 var roam_clock := 22.0
 const ARMOR_START: int = 2
 const VULNERABILITY_SECONDS: float = 3.2
@@ -410,6 +411,8 @@ func tick(game, delta: float) -> void:
 		# El taller repara l'escut; arribar a superfície no el restaura.
 		refresh_ui(game)
 		return
+	# També cobreix partides carregades amb la bateria esgotada.
+	reload_weapon(game, true)
 	var room: int = game._cave_at_position(game.unit_position)
 	_tick_predator_travel(game, predators, room, delta)
 	var radar_enemy := _nearest_live_enemy(game, RADAR_RANGE)
@@ -538,11 +541,37 @@ func damage(game, amount: float) -> void:
 	game._update_health_display()
 	if game.health<=0: game._end_expedition("ATAC D’UN DEPREDADOR")
 
+func weapon_shot_cost(game) -> float:
+	var modifier: String = game.equipped_modifiers.get("arma", "")
+	return 9.0 if modifier == "weapon_efficiency" else (15.0 if modifier == "weapon_focus" else 12.0)
+
+func can_reload_weapon(game, automatic: bool = false) -> bool:
+	if game.surface_mode or game.health <= 0.0 or game.taking_field_photo or game.inventory_window.visible or game.discovery_dialog.visible or game.death_dialog.visible:
+		return false
+	var state: Dictionary = game.defence_state
+	if int(state.get("weapon_batteries", 0)) <= 0 or float(state.get("weapon_integrity", 100.0)) <= 0.0:
+		return false
+	var energy: float = float(state.energy)
+	var capacity: float = weapon_capacity(int(state.weapon_tier))
+	return energy < weapon_shot_cost(game) or (not automatic and energy <= capacity * 0.1)
+
+func reload_weapon(game, automatic: bool = false, notify: bool = true) -> bool:
+	if not can_reload_weapon(game, automatic):
+		return false
+	var state: Dictionary = game.defence_state
+	state.weapon_batteries = int(state.weapon_batteries) - 1
+	state.energy = weapon_capacity(int(state.weapon_tier))
+	if notify:
+		game.status_label.text = "PROJECTOR RECARREGAT · %d BATERIES DE RECANVI" % int(state.weapon_batteries)
+		refresh_ui(game)
+		game._save_active_profile()
+	return true
+
 func fire(game, chosen_enemy: Dictionary = {}) -> bool:
 	if game.surface_mode or game.taking_field_photo or game.inventory_window.visible or game.discovery_dialog.visible or game.death_dialog.visible: return false
 	var state: Dictionary = game.defence_state
 	var modifier: String=game.equipped_modifiers.get("arma","")
-	var energy_cost := 9.0 if modifier=="weapon_efficiency" else (15.0 if modifier=="weapon_focus" else 12.0)
+	var energy_cost := weapon_shot_cost(game)
 	if float(state.cooldown)>0: return false
 	if float(state.energy) < energy_cost and int(state.get("weapon_batteries", 0)) <= 0:
 		game._action_notice("PROJECTOR SENSE CÀRREGA · Compra bateries de polsos al taller.")
@@ -559,11 +588,12 @@ func fire(game, chosen_enemy: Dictionary = {}) -> bool:
 	if float(state.get("weapon_integrity", 100.0)) <= 0.0:
 		game._action_notice("PROJECTOR AVARIAT · REPARA'L AL TALLER")
 		return false
-	if float(state.energy) < energy_cost:
-		state.weapon_batteries = int(state.weapon_batteries) - 1
-		state.energy = weapon_capacity(int(state.weapon_tier))
-	state.energy = float(state.energy) - energy_cost
+	if float(state.energy) < energy_cost and not reload_weapon(game, true, false):
+		return false
+	state.energy = maxf(0.0, float(state.energy) - energy_cost)
 	state.weapon_integrity=maxf(0.0,float(state.weapon_integrity)-0.35)
+	# Recanvi immediat després del tret, sense requerir un altre clic.
+	reload_weapon(game, true, false)
 	state.cooldown=0.55
 	game._cancel_bio_scan()
 	game.mining_cave=-1
@@ -739,7 +769,6 @@ func draw_badge(canvas: CanvasItem, center: Vector2, species: String, scale: flo
 
 func draw_fx(game, canvas: CanvasItem) -> void:
 	if game.surface_mode or game.taking_field_photo: return
-	draw_radar(game,canvas)
 	if combat_warning_left>0:
 		var enemy := _nearest_live_enemy(game, 58.0, true)
 		if not enemy.is_empty() and float(enemy.hp)>0:
@@ -916,55 +945,69 @@ func radar_hint(game) -> Dictionary:
 	if distance > RADAR_RANGE:
 		return {}
 	# Senyal local aproximat: no revela espècies ni sales desconegudes.
-	var bearing: Vector2 = game._world_to_screen(enemy.position) - game._world_to_screen(game.unit_position)
-	var direction: int = posmod(roundi(bearing.angle() / (TAU / 8.0)), 8)
+	var direction := _radar_direction(game, enemy.position)
 	var band: int = 1 if distance < 35.0 else (2 if distance < 70.0 else (3 if distance < 110.0 else 4))
 	return {"direction":direction,"band":band,"distance":distance, "vulnerable":float(enemy.get("vulnerable_left", 0.0)) > 0.0}
 
+func _radar_direction(game, target: Vector2) -> int:
+	var bearing: Vector2 = game._world_to_screen(target) - game._world_to_screen(game.unit_position)
+	return posmod(roundi(bearing.angle() / (TAU / 8.0)), 8)
+
+func _radar_echo(center: Vector2, radius: float, distance: float, direction: int) -> Vector2:
+	var angle := PI + PI * (float(direction) + 0.5) / 8.0
+	return center + Vector2.from_angle(angle) * clampf(distance / RADAR_RANGE * radius, 6.0, radius)
+
 func draw_radar(game, canvas: CanvasItem) -> void:
-	var hint: Dictionary = radar_hint(game)
-	if game.surface_mode or game.world.is_empty() or not is_instance_valid(game.navigation_panel) or not game.navigation_panel.visible:
+	if game.surface_mode or game.taking_field_photo or game.world.is_empty():
 		return
-	# El radar comparteix posició amb la barra: sempre JUST A SOBRE, sense tapar-la.
-	var navigation_rect: Rect2 = game.navigation_panel.get_global_rect()
-	var view: Rect2 = game._view_rect()
+	var hint: Dictionary = radar_hint(game)
 	var width: float = game.CORPSE_NOTICE_SIZE.x
 	var height: float = game.CORPSE_NOTICE_SIZE.y
-	var origin := Vector2(view.position.x + 8.0, navigation_rect.position.y - height - 10.0)
-	origin.x = clampf(origin.x, view.position.x + 5.0, maxf(view.position.x + 5.0, view.end.x - width - 5.0))
-	origin.y = maxf(view.position.y + 6.0, origin.y)
+	var origin := Vector2.ZERO
 	var panel := Rect2(origin, Vector2(width, height))
-	var center: Vector2 = origin + Vector2(50.0, 71.0)
-	canvas.draw_rect(panel, Color("06191b", 0.96))
-	canvas.draw_rect(panel, Color("3e8390"), false, 2.0)
-	canvas.draw_rect(Rect2(origin + Vector2(5, 6), Vector2(width - 10, 22)), Color("112d30"))
-	canvas.draw_string(ThemeDB.fallback_font, origin + Vector2(13, 22), "SENSOR HOSTIL", HORIZONTAL_ALIGNMENT_LEFT, 150, 13, Color("8df3d3"))
-	# Radar de generació original, amb ecos i escombrat en comptes de cap imatge de pel·lícula.
-	for radius: float in [12.0, 24.0, 36.0]:
-		canvas.draw_arc(center, radius, 0.0, TAU, 48, Color("245b5c"), 1.0, true)
-	canvas.draw_line(center + Vector2(-40, 0), center + Vector2(40, 0), Color("2d5d59", 0.75), 1.0)
-	canvas.draw_line(center + Vector2(0, -40), center + Vector2(0, 40), Color("2d5d59", 0.75), 1.0)
-	var sweep: float = game.fauna_time * 2.15
-	for i in range(4):
-		var angle: float = sweep - float(i) * 0.14
-		canvas.draw_line(center, center + Vector2.from_angle(angle) * 36.0, Color(0.34, 0.97, 0.74, 0.30 - 0.065 * float(i)), 1.0, true)
-	canvas.draw_rect(Rect2(center - Vector2.ONE * 2.0, Vector2.ONE * 4.0), Color("b1ffe9"))
-	if hint.is_empty():
-		canvas.draw_string(ThemeDB.fallback_font, origin + Vector2(99, 72), "SENSE ECO", HORIZONTAL_ALIGNMENT_LEFT, 68, 11, Color("94bcc0"))
-		return
-	var bearing: Vector2 = Vector2.from_angle(float(hint.direction) * TAU / 8.0)
-	var radius: float = clampf(float(hint.distance) / RADAR_RANGE * 36.0, 5.0, 36.0)
-	var echo: Vector2 = center + bearing * radius
-	var glow: float = 0.65 + 0.35 * sin(game.fauna_time * 9.0)
-	canvas.draw_circle(echo, 6.0, Color(1.0, 0.24, 0.18, glow * 0.30))
-	canvas.draw_rect(Rect2(echo - Vector2.ONE * 3.0, Vector2.ONE * 6.0), Color(1.0, 0.31, 0.23, glow))
-	var meter: float = 1.0 - float(hint.distance) / RADAR_RANGE
-	var meter_rect := Rect2(origin + Vector2(101, 43), Vector2(49, 7))
-	canvas.draw_rect(meter_rect, Color("163338"))
-	canvas.draw_rect(Rect2(meter_rect.position, Vector2(meter_rect.size.x * meter, 7)), Color("f58a54") if int(hint.band) < 3 else Color("5acaba"))
-	var threat_text: String = ["", "CRÍTIC", "A PROP", "DETECTAT", "LLUNY"][int(hint.band)]
-	canvas.draw_string(ThemeDB.fallback_font, origin + Vector2(98, 68), threat_text, HORIZONTAL_ALIGNMENT_LEFT, 65, 11, Color("ffa66f"))
-	var state_text: String = "VULNERABLE" if bool(hint.vulnerable) else "CUIRASSAT"
-	canvas.draw_string(ThemeDB.fallback_font, origin + Vector2(98, 86), state_text, HORIZONTAL_ALIGNMENT_LEFT, 65, 10, Color("bceee0"))
-	var bearing_label: String = ["est", "sud-est", "sud", "sud-oest", "oest", "nord-oest", "nord", "nord-est"][hint.direction]
-	canvas.draw_string(ThemeDB.fallback_font, origin + Vector2(98, 105), "%d u · %s" % [roundi(hint.distance), bearing_label], HORIZONTAL_ALIGNMENT_LEFT, 66, 10, Color("b1ffe9"))
+	var center := origin + Vector2(width * 0.5, height - 23.0)
+	var radius := 68.0
+	canvas.draw_rect(panel, Color("07131f"))
+	canvas.draw_rect(panel, Color("366780"), false, 2.0)
+	for fraction: float in [0.35, 0.68, 1.0]:
+		canvas.draw_arc(center, radius * fraction, PI, TAU, 48, Color("3299d1"), 1.4, true)
+	for division in range(9):
+		var ray := Vector2.from_angle(PI + PI * division / 8.0)
+		canvas.draw_line(center + ray * 7.0, center + ray * radius, Color("23577b"), 1.0, true)
+	var sweep := PI + fposmod(float(game.fauna_time) * 1.8, PI)
+	var trailing := maxf(PI, sweep - 0.24)
+	var tip := center + Vector2.from_angle(sweep) * radius
+	if sweep > trailing:
+		canvas.draw_colored_polygon(PackedVector2Array([center, center + Vector2.from_angle(trailing) * radius, tip]), Color("269ce84d"))
+	canvas.draw_line(center, tip, Color("77dfff"), 1.5, true)
+	canvas.draw_circle(center, 2.5, Color("77dfff"), true, -1.0, true)
+	var caption := "SENSE CONTACTE"
+	if not hint.is_empty():
+		var direction := int(hint.direction)
+		var distance := float(hint.distance)
+		var echo := _radar_echo(center, radius, distance, direction)
+		var pulse := 0.75 + 0.25 * sin(float(game.fauna_time) * 8.0)
+		canvas.draw_circle(echo, 6.0, Color(0.25, 0.74, 1.0, pulse * 0.30), true, -1.0, true)
+		canvas.draw_circle(echo, 2.8, Color(0.72, 0.96, 1.0, pulse), true, -1.0, true)
+		caption = "%d u · %s" % [roundi(distance), RADAR_BEARINGS[direction]]
+	var heading := "RADAR DE PROXIMITAT"
+	var heading_color := Color("86c7ec")
+	var corpse: Dictionary = game.world.get("dead_explorer_v1", {})
+	if corpse.has("position") and not bool(corpse.get("recovered", false)):
+		var body_position: Vector2 = corpse.position
+		var distance: float = game.unit_position.distance_to(body_position)
+		if distance <= RADAR_RANGE:
+			var direction := _radar_direction(game, body_position)
+			var echo := _radar_echo(center, radius, distance, direction)
+			heading_color = Color("ffc477")
+			canvas.draw_polyline(PackedVector2Array([
+				echo + Vector2.UP * 5.0, echo + Vector2.RIGHT * 5.0,
+				echo + Vector2.DOWN * 5.0, echo + Vector2.LEFT * 5.0,
+				echo + Vector2.UP * 5.0,
+			]), heading_color, 1.5, true)
+			heading = "ASTRONAUTA · %d u · %s" % [roundi(distance), RADAR_BEARINGS[direction]]
+			if hint.is_empty():
+				caption = "SENSE CONTACTE HOSTIL"
+	canvas.draw_string(ThemeDB.fallback_font, origin + Vector2(9, 15), heading, HORIZONTAL_ALIGNMENT_CENTER, width - 18, 10, heading_color)
+	canvas.draw_rect(Rect2(origin + Vector2(3, height - 20), Vector2(width - 6, 17)), Color("103f66"))
+	canvas.draw_string(ThemeDB.fallback_font, origin + Vector2(9, height - 7), caption, HORIZONTAL_ALIGNMENT_CENTER, width - 18, 10, Color("bcefff"))

@@ -1,0 +1,17 @@
+SUBTERRA: MARS V35.51 - DUES SALES I GALERIA
+Desplegar sobre el projecte existent. No es un projecte independent.
+Obrir res://scenes/test_p06_gallery_v3551.tscn amb F6.
+Recta / Diagonal / Corba: recorregut procedural.
+Q/E: amplada. Amunt/avall: alcada.
+Parets ON/OFF: comparar terra sol amb parets i vores superiors.
+Contorns ON/OFF: cian base interior, taronja base exterior, lila superior interior, verd superior exterior.
+Boques ON/OFF (diag.): alterna diagnostic de la perforacio, no desactiva la connexio geometrica.
+Reiniciar: valors inicials.
+La galeria es construeix a partir de quatre parells de rails oberts al llarg del recorregut.
+Mateix estil de seccio: paret posterior alta, vora anterior baixa, terra visible.
+Textures obtingudes dels recursos existents. No es creen PNG nous.
+El test aillat V35.50 es manté i inclou la declaracio corregida show_gallery_shell.
+La calibracio P06 i shader V35.50 es reutilitzen sense canvis.
+Prototip de test: no inclou navegacio ni integracio al generador de nivells.
+Verificacio: integritat ZIP, interseccions calibrades de les dues boques en amplades 90/170/280.
+No s'ha executat Godot en aquest entorn.

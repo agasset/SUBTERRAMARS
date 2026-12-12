@@ -1,0 +1,1 @@
+V35.74: F6 scenes/test_p06_lab_v3574.tscn. True alpha, legacy lining OFF by default. Toggle Farciment antic ON/OFF for comparison. Geometry and calibration unchanged. Legacy JSON import keeps geometry but not legacy lining or foreground floor. Godot runtime not tested.

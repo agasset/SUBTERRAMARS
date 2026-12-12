@@ -1,0 +1,1 @@
+V35.84: test independent P06 + un arc. F6 scenes/test_p06_mouth_v3584.tscn. Arc ON/OFF; cara interior/exterior; diagnostic: groc base i magenta punts de registre. Projeccio experimental de la mateixa imatge; no equival a perfils 3D reals. Sense coberta. Motor V35.74 intacte. Configuracio JSON independent.

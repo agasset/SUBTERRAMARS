@@ -673,3 +673,47 @@ Prompt dels atles de marxa, amb l’atles de repòs corresponent de referència.
 
 - S’actualitza la fitxa en obrir Investigació o seleccionar-ne la pestanya. Això evita que la pantalla conservi el bloqueig del camp després d’arribar a la base.
 - Godot headless ha verificat que, en reobrir la mateixa pestanya a la base exterior, es pot aportar ferro al vestit i es descompta de la motxilla abans de tocar el magatzem. Pendent de comprovació visual en partida.
+
+## 06/12/2026 — Descoberta dels biomes
+- El selector i el catàleg mostren les zones descobertes. El Llindar i el Nucli segueixen la mateixa regla. Els avisos de descens i de límit de recerca mantenen genèrica la destinació desconeguda.
+
+## 06/12/2026 — Fites de profunditat
+
+- Sis recompenses acumulatives basades en el rècord històric, aplicades com a subministrament inicial de la pròxima expedició. La fita −10 dona eines per a una reparació i les expedicions noves comencen sense relíquies.
+- Finestra amb targetes, icones de l’inventari, propera fita visible i avís temporal de desbloqueig.
+- Godot headless ha comprovat els sis llindars d’inventari, una nova expedició repetida amb el rècord màxim, les targetes i la icona de l’avís. Pendent de comprovació visual en partida.
+
+## 06/12/2026 — Inventari de l’expedició
+
+- La pestanya Inventari resumeix les 16 fitxes d’equip, material de camp i edificis amb el nivell, la integritat quan correspon i els subministraments o la capacitat. Cada fitxa enllaça amb Equip i millores.
+- Godot headless ha comprovat l’obertura de la pestanya, el recompte de fitxes i els enllaços de motxilla, refinadora i farmaciola.
+
+## 06/12/2026 — Comandes del dron
+
+- Envia obre una finestra amb la distància, l’abast, la integritat i la càrrega màxima del dron. Les comandes mostren les icones de l’inventari, quantitat, cost o existències i botons d’enviament.
+- Godot headless ha comprovat els controls de subministraments i magatzem al nivell 2 i el bloqueig fora d’abast. Pendent de comprovació visual en partida.
+
+## 06/12/2026 — Eines avariades i trànsit per galeries
+
+- Mineria i escaneig comproven l’estat en iniciar i durant l’acció. Una eina al 0% requereix reparació.
+- Els llums de galeria s’instal·len mentre l’explorador camina. Si la ruta s’interromp a la galeria, l’explorador busca el retorn a una sala. Després d’un despreniment, ho fa un cop retirades les pedres, prioritzant la sala d’origen.
+- La fitxa del dron mostra Acosta’t fora d’abast i Envia a l’abast. El recorregut d’aproximació s’atura dins d’una sala.
+- Godot headless ha validat el codi. Pendent de comprovar les transicions en partida.
+
+## 06/12/2026 — Pantalla inicial
+
+- La portada de SUBTERRA: MARS apareix abans de carregar l’expedició. Dona accés a la partida, els perfils, les opcions i la sortida. Reutilitza el terreny marcià, el marc de la interfície i la llista musical.
+- La portada reprodueix música al volum configurat. En entrar al joc es torna a aplicar la preferència de música de partida.
+- Godot headless ha comprovat la seqüència de portada, opcions, perfils i entrada a la base amb un desament de prova aïllat. Pendent de comprovar l’aspecte i el so en una finestra.
+
+## 06/12/2026 — Estrats, minimapa i radar
+
+- El panell d’estrats creix amb les files visibles. El minimapa té un marc propi i el radar queda entre el minimapa i la barra de navegació.
+- Godot headless ha comprovat que els tres blocs conserven l’ordre i el marge amb pocs estrats i amb la llista plena.
+
+## 06/12/2026 — Portada il·lustrada i càrrega del dron
+
+- Portada generada amb ImageGen integrat i importada a assets/ui/portada_subterra_mars.png. El menú se situa sota el logotip i el joc queda ocult durant la presentació.
+- Indicacions per a ImageGen: portada horitzontal 16:9 en pixel art de ciència-ficció. Logotip industrial «SUBTERRA: MARS» a l’esquerra i espai fosc sense text a sota per al menú. A la dreta, un astronauta amb llum cian, eina de mineria i dron sobre una secció de Mart amb la base, roca oxidada, cristalls violetes, gel, falgueres lluminoses i una relíquia. Sense controls ni text addicional.
+- El dron permet seleccionar diverses referències per vol amb un botó per a cada tipus de comanda. La càrrega, el cost i l’espai de la motxilla es validen plegats abans de sortir i abans del lliurament.
+- Godot headless ha comprovat la seqüència d’entrada i els límits compartits de les seleccions en ambdues comandes. Pendent de comprovar la presentació en una finestra.

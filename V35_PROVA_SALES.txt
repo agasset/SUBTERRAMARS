@@ -1,0 +1,1 @@
+Prova Oxidades. Ctrl+F8, G, R. P alterna art HD, C coberta, M boques, N navegacio, D eixos, H enquadrar, F recorregut, B bioma, Esc sortir. Models P01-P08 derivats provisionalment de la sala HD original; no son vuit il·lustracions independents. Les galeries mantenen la representacio V34. Geometria i mascara del generador no modificades. No executat en Godot.

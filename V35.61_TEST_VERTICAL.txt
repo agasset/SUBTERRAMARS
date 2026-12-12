@@ -1,0 +1,2 @@
+F6: scenes/test_p06_gallery_v3561.tscn
+Retall frontal des del contorn visible del terra; arc posterior conservat.

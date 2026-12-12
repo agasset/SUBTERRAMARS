@@ -1,0 +1,1 @@
+V35.6: O objectes (actius inicialment), T terra original/bioma, C coberta. Terra original i frontal separats. Ampliació 3x i nitidesa provisional, no HD natiu. Geometria i galeries intactes. Desplegar sobre V35.5. No validat en Godot.

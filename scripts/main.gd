@@ -1,10 +1,23 @@
 extends Node2D
+var _p81_enabled: bool = false
+var _p81_preview: Node
+var _p94_fog_hidden: bool = false
+var _p94_fog_previous_visible: bool = true
+func _p81_active() -> bool:
+	return _p81_enabled and not _procedural_gallery_test and not surface_mode and analysis_mode and not world.is_empty() and not is_instance_valid(title_screen) and not _helmet_view_active
 const BIOME_ART = preload("res://scripts/biome_art.gd")
 const GALLERY_ROOM_OCCLUSION = preload("res://scripts/gallery_room_occlusion.gd")
 const SOCKET_GEOMETRY = preload("res://scripts/socket_geometry.gd")
 const GENERATION_TASK = preload("res://scripts/generation_task.gd")
 const PROCEDURAL_GALLERY_TEST_SCENE := "res://scenes/test_five_procedural_rooms.tscn"
 const PROCEDURAL_GALLERY_TEST_SEED := 134050
+const LAB73_SCENE := "res://scenes/lab_two_rooms.tscn"
+var _lab73 := false
+var _lab73_corridor_id := -1
+var _lab73_debug := false
+var _lab73_z2 := false
+var _lab73_overlay: Node2D
+var _lab75_contracts: Dictionary = {}
 ## Set only by the main-scene QA harness before _ready. Never loads/saves a game.
 var _isolated_campaign_preview := false
 
@@ -493,7 +506,7 @@ func _notice_biome_exit_requirement(biome: int = -1, boundary_depth: int = -1) -
 	depth_trip_target = -1
 	var next_id: int = _next_biome_id() if biome < 0 else biome
 	var target_depth: int = current_level + 1 if boundary_depth < 0 else boundary_depth + 1
-	var destination_name: String = str(DEPTH_ZONE_NAMES.get(next_id, "Zona especial"))
+	var destination_name := _profile_biome_name(target_depth)
 	var requirement: String = _biome_exit_requirement(next_id)
 	var relic_depth: int = current_level if boundary_depth < 0 else boundary_depth
 	var relic_requirement: String = _relic_requirement(relic_depth)
@@ -519,7 +532,7 @@ func _announce_discovered_biome_exit() -> void:
 	# Dins de world perquè es conservi en desar i recuperar la partida.
 	world["next_biome_exit_announced_v1"] = true
 	var next_id: int = _next_biome_id()
-	var next_name: String = str(DEPTH_ZONE_NAMES.get(next_id, "Zona especial"))
+	var next_name := _profile_biome_name(current_level + 1)
 	var requirement: String = _biome_exit_requirement(next_id)
 	var ready: bool = CampaignRules.requirement_met(self, next_id) and _transition_has_relics(current_level)
 	biome_requirement_dialog.title = "SORTIDA DESCOBERTA · %s" % next_name
@@ -644,6 +657,7 @@ const OTHER_BIOME_PROFILES := [7, 10, 13, 16, 19, 20]
 var biome_material_textures: Dictionary = {}
 var biome_module_textures: Dictionary = {}
 var game_audio: Node
+var title_screen: Control
 var action_notice_label: Label
 var action_notice_panel: PanelContainer
 var action_notice_icon: TextureRect
@@ -748,22 +762,27 @@ const CAMPAIGN_DEPTH := 20
 const DEPTH_REWARDS := {
 	4: "+1 balisa inicial",
 	7: "+1 bateria del casc de recanvi",
-	10: "Eines per a 1 reparació inicial · 3 relíquies inicials",
+	10: "Eines per a una reparació inicial",
 	13: "+1 reserva d’oxigen inicial",
 	16: "+1 dosi de medicament inicial",
 	19: "+1 escala plegable inicial",
 }
+const DEPTH_REWARD_ICONS := {4: "beacon", 7: "helmet_spare", 10: "repair_kit", 13: "oxygen_spare", 16: "medkit", 19: "ladder"}
 var deepest_reached := 0
 var depth_zone_headings: Dictionary = {}
 
 func _profile_biome_name(depth: int) -> String:
 	var biome: int = _biome_at_depth(maxi(1, depth))
-	# Primer bioma i els dos especials finals són visibles des de l'inici.
-	if depth <= 1 or depth >= 19 or discovered_biomes.has(biome):
+	# Els noms de les zones especials també es desbloquegen en arribar-hi.
+	if depth <= 1 or discovered_biomes.has(biome):
 		return str(DEPTH_ZONE_NAMES.get(biome, "Zona especial"))
 	return "Bioma per descobrir"
 var starting_rewards_depth := 0
 var rewards_dialog: AcceptDialog
+var depth_reward_cards: VBoxContainer
+var depth_reward_scroll: ScrollContainer
+var depth_reward_record: Label
+var depth_reward_footer: Label
 const DEPTH_ZONE_NAMES := {
 	1: OXIDIZED_CAVES_NAME,
 	4: "Cavernes cristal·lines",
@@ -790,6 +809,7 @@ var depth_diagram: VBoxContainer
 var depth_minimap_panel: Control
 var depth_minimap_view: Control
 var depth_minimap_heading: Label
+var proximity_radar: Control
 var depth_minimap_last_redraw_ms: int = 0
 var depth_rows: Array[Button] = []
 var depth_percentages: Array[Label] = []
@@ -828,6 +848,7 @@ var _mouth_rubble_keepouts: Dictionary = {}
 var _pixel_mouth_draw_items: Array[Dictionary] = []
 var _mouth_rim_meshes: Dictionary = {}
 var _back_mouth_cutaways: Array[Dictionary] = []
+var _oxide49_rear_mouth_guards: Array[Dictionary] = []
 var v116_show_walkable: bool = false
 var walked_gallery_spans: Dictionary = {}
 var completed_gallery_traces: Dictionary = {}
@@ -1029,6 +1050,9 @@ var inventory_window: AcceptDialog
 var inventory_tabs: TabContainer
 var equipment_tabs: TabContainer
 var equipment_sidebar_buttons: Array[Button] = []
+var inventory_overview_grid: GridContainer
+var inventory_overview_cards: Dictionary = {}
+var inventory_overview_resources: Label
 var equipment_overview_status: Dictionary = {}
 var equipment_overview_meters: Dictionary = {}
 var technology_resource_totals: Dictionary = {}
@@ -1281,10 +1305,13 @@ var biome_base_choice_dialog: ConfirmationDialog
 var biome_base_choice_current: int = -1
 var biome_base_choice_next: int = -1
 var level_navigation_target := -1
+var drone_range_trip := false
+var drone_range_check_at := 0
 var descend_navigation_button: Button
 var unstuck_navigation_button: Button
 var level_panel: Control
 var equipment_bar: PanelContainer
+var hud_resources_section: Control
 var level_title_label: Label
 var room_progress_label: Label
 var room_details_label: Label
@@ -1304,6 +1331,9 @@ var map_legend_panel: Control
 var map_options_section: Control
 var map_options_window: AcceptDialog
 var surface_options_button: Button
+var relic_catalog_button: Button
+var discovery_legend_labels: Array[Label] = []
+var discovery_legend_icons: Control
 var show_signal_rings := true
 var show_beacon_waves := true
 var beacon_waves_toggle: CheckButton
@@ -1743,6 +1773,9 @@ func _generation_update(percent: float, phase: String) -> void:
 	if _generation_bar == null or _generation_label == null:
 		return
 	_generation_bar.value = clampf(percent, 0.0, 100.0)
+	if _shaft_transition_active:
+		_oxide57_shaft_load_progress = clampf(percent, 0.0, 100.0)
+		_oxide57_shaft_load_text = phase
 	_generation_label.text = phase
 	_generation_last_phase = phase
 	# La segona barra es basa en connexions REALS, no en temps transcorregut.
@@ -1772,7 +1805,7 @@ func _generation_update(percent: float, phase: String) -> void:
 func _generate_with_visible_progress(seed_value: int, final_level: bool, biome: int) -> Dictionary:
 	var task = GENERATION_TASK.new()
 	# El muntatge conserva la llavor calibrada i ja amplia els seus contorns.
-	var error: Error = task.start(seed_value, final_level, biome, not _procedural_gallery_test)
+	var error: Error = task.start(seed_value, final_level, biome, not _procedural_gallery_test or _lab73)
 	if error != OK:
 		return {"generation_failed": true, "reason": "No s'ha pogut crear el fil de generació (%d)" % error}
 	# El primer fotograma presenta el panel abans d'esperar el càlcul.
@@ -1824,6 +1857,19 @@ func _ready() -> void:
 	_build_ui()
 	_install_pause_system()
 	_build_achievements_ui()
+	if scene_file_path == LAB73_SCENE:
+		_lab73 = true
+		_procedural_gallery_test = true
+		_isolated_campaign_preview = true
+		if await _new_world(PROCEDURAL_GALLERY_TEST_SEED):
+			_lab73_setup()
+			_v34_prefetch_biome_environment()
+			get_viewport().size_changed.connect(_layout_panels)
+			_layout_panels()
+			ui_root.hide()
+			pause_button.hide()
+			_wall_editor_setup_export()
+		return
 	if scene_file_path == PROCEDURAL_GALLERY_TEST_SCENE:
 		_procedural_gallery_test = true
 		await _new_world(PROCEDURAL_GALLERY_TEST_SEED)
@@ -1841,6 +1887,39 @@ func _ready() -> void:
 		pause_button.hide()
 		_wall_editor_setup_export()
 		return
+	if not _isolated_campaign_preview and scene_file_path == "res://scenes/main.tscn":
+		var title_layer := CanvasLayer.new()
+		title_layer.layer = 90
+		add_child(title_layer)
+		title_screen = preload("res://scripts/title_screen.gd").new()
+		title_screen.theme = ui_root.theme
+		title_screen.options_requested.connect(func() -> void: map_options_window.popup_centered())
+		ui_root.hide()
+		title_layer.add_child(title_screen)
+		pause_button.disabled = true
+		game_audio.set_title_music_active(true)
+		var initialized := false
+		while is_instance_valid(title_screen):
+			var open_profiles: bool = await title_screen.enter_requested
+			if not initialized:
+				initialized = await _prepare_startup_expedition()
+				if not initialized:
+					continue
+				_finish_startup_layout()
+			if open_profiles:
+				_open_profiles()
+			else:
+				title_layer.queue_free()
+				title_screen = null
+				ui_root.show()
+				pause_button.disabled = false
+				game_audio.set_title_music_active(false)
+				queue_redraw()
+		return
+	if await _prepare_startup_expedition():
+		_finish_startup_layout()
+
+func _prepare_startup_expedition() -> bool:
 	# V158: una partida valida ja conte tot el mapa i els estrats visitats.
 	# Recuperem-la abans de fer cap generacio procedural.
 	# Només generem un mon quan no existeix cap desament recuperable.
@@ -1855,8 +1934,15 @@ func _ready() -> void:
 		if not _isolated_campaign_preview and (FileAccess.file_exists(active_path) or FileAccess.file_exists(active_backup) or FileAccess.file_exists(local_path) or FileAccess.file_exists(local_backup)):
 			push_error("SUBTERRA V158: desament existent pero incompatible; no se sobreescriu.")
 			_generation_failed_dialog("S'ha trobat una partida desada, pero no es pot recuperar.\nNo s'ha generat cap run nova per protegir les dades.")
-			return
-		await _new_world(seed_value)
+			return false
+		return await _new_world(seed_value)
+	# OXIDAT_55: saved expeditions do not pass through _new_world.
+	# Oxidized uses complete stratum preparation before the title closes.
+	if not surface_mode and current_cave_id >= 0 and not world.is_empty() and current_level > 0:
+		await _prepare_stratum_room_art(current_cave_id)
+	return true
+
+func _finish_startup_layout() -> void:
 	_v34_prefetch_biome_environment()
 	get_viewport().size_changed.connect(_layout_panels)
 	equipment_bar.resized.connect(_layout_panels)
@@ -1867,6 +1953,7 @@ func _ready() -> void:
 func _setup_procedural_gallery_test() -> void:
 	for view in _joined_room_wall_views.values():
 		if is_instance_valid(view): view.queue_free()
+	_oxide59_discard_backup()
 	_joined_room_wall_views.clear()
 	_joined_room_wall_data.clear()
 	# Select generated rooms and keep their links and the centres of their mouths.
@@ -2283,6 +2370,7 @@ func _set_test_visual_biome(biome: int) -> void:
 	_floor_mesh_cache.clear()
 	for view in _joined_room_wall_views.values():
 		if is_instance_valid(view): view.queue_free()
+	_oxide59_discard_backup()
 	_joined_room_wall_views.clear()
 	_joined_room_wall_data.clear()
 	queue_redraw()
@@ -2394,30 +2482,33 @@ func _procedural_test_move_order(screen_position: Vector2) -> void:
 	queue_redraw()
 
 func _procedural_test_advance_player(delta: float) -> void:
-	if _tick_gallery_light_install(delta): return
-	if not moving:
+	_tick_gallery_light_install(delta)
+	if not moving or not _gallery_light_job.is_empty():
 		return
 	var remaining := _movement_speed() * delta
 	while remaining > 0.0 and not move_path.is_empty():
 		var next: Vector2 = move_path[0]
 		var step := unit_position.move_toward(next,remaining)
 		var light_stop := _gallery_light_stop(unit_position,step)
-		if not light_stop.is_empty():
-			unit_position=light_stop.stop
-			_begin_gallery_light_install(light_stop)
-			break
 		var distance := unit_position.distance_to(next)
 		if distance > 0.001:
 			explorer_facing = unit_position.direction_to(next)
+		if not light_stop.is_empty():
+			# Stop at the fixture, keeping the remaining route intact.
+			unit_position = Vector2(light_stop.stop)
+			if unit_position.is_equal_approx(next):
+				move_path.pop_front()
+			_begin_gallery_light_install(light_stop)
+			break
 		if distance <= remaining:
 			unit_position = next
 			move_path.pop_front()
 			remaining -= distance
 		else:
-			unit_position = unit_position.move_toward(next, remaining)
+			unit_position = step
 			remaining = 0.0
 	current_cave_id = _cave_at_position(unit_position)
-	moving = not move_path.is_empty()
+	moving = not move_path.is_empty() or not _gallery_light_job.is_empty()
 	queue_redraw()
 
 func _test_expand_cramped_room(cave: Dictionary) -> PackedVector2Array:
@@ -2788,6 +2879,15 @@ func _open_mouth_direction_editor() -> void:
 var _shaft_transition_active := false
 
 func _process(delta: float) -> void:
+	if is_instance_valid(_p81_preview):
+		_p81_preview.set_active(_p81_active())
+		if _p81_active():
+			_p81_preview.sync(self)
+			queue_redraw()
+	_p94_sync_fog()
+	_oxidat50_tick(delta)
+	if is_instance_valid(title_screen):
+		return
 	if _shaft_transition_active or (is_instance_valid(rest_room_dialog) and rest_room_dialog.visible):
 		return
 	_refresh_supply_drone_distances()
@@ -2824,6 +2924,8 @@ func _process(delta: float) -> void:
 		if minimap_time - depth_minimap_last_redraw_ms >= (60 if _supply_drone_pending else 220):
 			depth_minimap_last_redraw_ms = minimap_time
 			depth_minimap_view.queue_redraw()
+	if is_instance_valid(proximity_radar) and proximity_radar.visible:
+		proximity_radar.queue_redraw()
 	var _v35_step_2_us: int = Time.get_ticks_usec()
 	_ensure_solid_room_rocks()
 	_v35_slow_track("process-ensure-rocks", Time.get_ticks_usec() - _v35_step_2_us)
@@ -2914,9 +3016,24 @@ func _process(delta: float) -> void:
 			pending_field_action.clear()
 			if is_instance_valid(status_label):
 				status_label.text = "SURT D'INSPECCIÓ PER MOURE'T ENTRE SALES"
-	var installing_light := _tick_gallery_light_install(delta)
+	_tick_gallery_light_install(delta)
 	_tick_room_light_install(delta)
-	if moving and rockfall_clear_remaining <= 0.0 and not installing_light:
+	# Preserve moving as the route-in-progress flag; pause actual movement
+	# during installation so arrival/return logic does not fire early.
+	# OXIDAT_87: select the real connected gallery before crossing its mouth.
+	if _p81_active() and is_instance_valid(_p81_preview) and _p81_preview.helmet_mode and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and _gallery_light_job.is_empty() and rockfall_clear_remaining <= 0.0 and mining_cave < 0 and bio_scan_room < 0:
+		var forward := Vector2(cos(_p81_preview.helmet_yaw), sin(_p81_preview.helmet_yaw))
+		var right := forward.orthogonal()
+		var fps_direction := forward * (float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))) + right * (float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)))
+		move_path.clear()
+		moving = false
+		if fps_direction.length_squared() > 0.001:
+			var fps_target := unit_position + fps_direction.normalized() * minf(_movement_speed() * delta, float(world.cell_size) * 0.4)
+			if _segment_is_walkable(unit_position, fps_target, true) and _p87_prepare_gallery_step(fps_target):
+				move_path.append(fps_target)
+				move_target = fps_target
+				moving = true
+	if moving and rockfall_clear_remaining <= 0.0 and _gallery_light_job.is_empty():
 		var remaining_distance := _movement_speed() * delta
 		while remaining_distance > 0.0 and not move_path.is_empty():
 			var difference: Vector2 = move_path[0] - unit_position
@@ -2932,33 +3049,31 @@ func _process(delta: float) -> void:
 			var returning_from_rubble := _rockfall_return_id >= 0 and is_same(_rockfall_return_world, world)
 			var light_stop := {} if returning_from_rubble else _gallery_light_stop(unit_position,next_position)
 			if not light_stop.is_empty():
-				next_position=light_stop.stop
-				reaches_waypoint=false
-				remaining_distance=0.0
+				next_position = Vector2(light_stop.stop)
+				reaches_waypoint = next_position.is_equal_approx(move_path[0])
+				remaining_distance = 0.0
 			var can_light_step := flashlight_on or (flashlight_charge > 0.0 and helmet_light_zone_lit and not _has_ambient_light(next_position))
-			var safe_return_step := returning_from_rubble and _segment_is_walkable(unit_position, next_position)
+			var safe_return_step := returning_from_rubble and _segment_is_walkable(unit_position, next_position, true)
 			if not safe_return_step and not can_light_step and not _is_discovered_move_segment(unit_position, next_position):
-				if returning_from_rubble or _rockfall_approach_id >= 0:
-					move_path.clear()
-				if _cave_at_position(unit_position) >= 0:
-					move_target = unit_position
-					move_path.clear()
-					chained_cave_id = -1
-					use_elevator_on_arrival = false
-					level_navigation_target = -1
+				move_target = unit_position
+				move_path.clear()
+				chained_cave_id = -1
+				use_elevator_on_arrival = false
+				level_navigation_target = -1
+				depth_trip_target = -1
 				if not warned_dark_movement:
 					_show_light_warning(_world_to_screen(unit_position), "PAS BLOQUEJAT")
 					warned_dark_movement = true
 				break
 			warned_dark_movement = false
 			var next_room := _cave_at_position(next_position)
-			if next_room >= 0 and next_room != current_cave_id and not _can_enter_room_with_signal(next_room, inspection_corridor_id):
+			if not returning_from_rubble and next_room >= 0 and next_room != current_cave_id and not _can_enter_room_with_signal(next_room, inspection_corridor_id):
 				move_target = unit_position
 				move_path.clear()
 				chained_cave_id = -1
 				status_label.text = "FORA D’ABAST · CAL UNA BALISA"
 				break
-			if analysis_mode and not inspect_on_cave_arrival and selected_cave == current_cave_id and not _point_inside_cave_id(next_position, selected_cave):
+			if not returning_from_rubble and analysis_mode and not inspect_on_cave_arrival and selected_cave == current_cave_id and not _point_inside_cave_id(next_position, selected_cave):
 				var gallery: Dictionary = _inspection_gallery()
 				if gallery.is_empty() or (next_room != inspection_destination_cave_id and not _point_inside_corridor(next_position, gallery)):
 					moving = false
@@ -2970,6 +3085,12 @@ func _process(delta: float) -> void:
 					break
 			if _rockfall_blocks_step(next_position, next_room):
 				status_label.text = "PAS BLOQUEJAT · CLICA EL SENYAL TARONJA PER NETEJAR"
+				if _cave_at_position(unit_position) < 0 and _rockfall_gallery_at(unit_position) == rockfall_corridor_id:
+					rockfall_inside_trap = true
+				move_path.clear()
+				chained_cave_id = -1
+				level_navigation_target = -1
+				depth_trip_target = -1
 				break
 			# V162: La fauna es mou i no és un obstacle sòlid de navegació.
 			# La desviació antiga podia fallar o recalcular-se en bucle,
@@ -2996,7 +3117,7 @@ func _process(delta: float) -> void:
 			if reaches_waypoint:
 				move_path.pop_front()
 			_update_current_cave(true)
-		if move_path.is_empty():
+		if move_path.is_empty() and _gallery_light_job.is_empty():
 			# The last validated waypoint is the arrival; never jump to an
 			# original click beyond the reachable portion of the route.
 			move_target = unit_position
@@ -3019,9 +3140,9 @@ func _process(delta: float) -> void:
 		var current_cell := Vector2i(floori(unit_position.x / world.cell_size), floori(unit_position.y / world.cell_size))
 		if current_cell != last_revealed_cell:
 			var reveal_cave_id := _cave_at_position(unit_position)
-			var reveal_radius := 3 if reveal_cave_id >= 0 and not explored_caves.has(reveal_cave_id) else 5
-			if reveal_radius == 3 and _supply_tier("helmet_light") >= 3:
-				reveal_radius = 4
+			var reveal_radius := 4 if reveal_cave_id >= 0 and not explored_caves.has(reveal_cave_id) else 5
+			if reveal_radius == 4 and _supply_tier("helmet_light") >= 3:
+				reveal_radius = 5
 			if flashlight_on:
 				reveal_radius += 1
 				if _modifier_protects("casc", "optics"):
@@ -3044,10 +3165,22 @@ func _process(delta: float) -> void:
 	if use_elevator_on_arrival and not moving:
 		use_elevator_on_arrival = false
 		_use_selected_level_access()
+	if drone_range_trip and depth_trip_target != 1:
+		drone_range_trip = false
+	if drone_range_trip and moving and Time.get_ticks_msec() >= drone_range_check_at:
+		drone_range_check_at = Time.get_ticks_msec() + 180
+		_stop_at_supply_drone_range()
 	if level_navigation_target >= 0 and not moving:
 		var target := level_navigation_target
 		level_navigation_target = -1
 		_finish_level_navigation(target)
+	if not moving and rockfall_clear_remaining <= 0.0 and _rockfall_approach_id < 0 and not _shaft_transition_active:
+		var gallery_id := _rockfall_gallery_at(unit_position)
+		if gallery_id >= 0 and gallery_id != rockfall_corridor_id and _rockfall_return_id < 0:
+			if _walk_back_to_gallery_room(gallery_id):
+				status_label.text = "TORNANT A LA SALA"
+			else:
+				_rockfall_rescue_to_room(gallery_id)
 	if not moving:
 		_ignore_fauna_on_transit = false
 	if center_map_during_move:
@@ -3096,6 +3229,15 @@ func _process(delta: float) -> void:
 	_v35_slow_report()
 
 func _draw() -> void:
+	if _lab73 and is_instance_valid(_lab73_overlay): _lab73_overlay.queue_redraw()
+	_oxide32_normal_counts.clear()
+	_oxidat50_draws += 1
+	if not _oxidat50_diag_pending and Time.get_ticks_msec() - _oxidat51_diag_ms >= 200:
+		_oxidat51_diag_ms = Time.get_ticks_msec()
+		_oxidat50_diag_pending = true
+		_oxidat50_refresh_diagnostic.call_deferred()
+	if is_instance_valid(title_screen):
+		return
 	if is_instance_valid(_entry_explorer_overlay):
 		_entry_explorer_overlay.visible = _show_entry_explorer()
 		if _entry_explorer_overlay.visible:
@@ -3107,6 +3249,7 @@ func _draw() -> void:
 	_mouth_rubble_keepouts.clear()
 	_pixel_mouth_draw_items.clear()
 	_back_mouth_cutaways.clear()
+	_oxide49_rear_mouth_guards.clear()
 	_scenery_image_order=0
 	_gallery_floor_painter_count=0
 	for floor_painter in _gallery_floor_painters:
@@ -3124,6 +3267,39 @@ func _draw() -> void:
 		return
 	if _helmet_view_active and analysis_mode and not _wall_editor_active and not V22_SHAPES_ONLY:
 		_helmet_view_draw()
+		return
+	if _p81_active():
+		_v47_art_object_projection = false
+		if is_instance_valid(_entry_explorer_overlay): _entry_explorer_overlay.hide()
+		# In helmet mode the 3D viewport owns the screen; no map sprites.
+		if is_instance_valid(_p81_preview) and _p81_preview.helmet_mode: return
+		var rooms_3d: Array[Dictionary] = []
+		for room in world.caves:
+			if not (dev_mode or explored_caves.has(room.id) or room.id == current_cave_id or _can_inspect_cave(room.id)): continue
+			var extent_3d: Vector2 = Vector2.ONE * float(room.radius) * zoom_level * 2.0
+			if not get_viewport_rect().intersects(Rect2(_world_to_screen(room.position)-extent_3d,extent_3d*2.0)): continue
+			rooms_3d.append(room)
+			if _biome_at_depth(current_level) == 1: _draw_oxide30_decals(room)
+			_draw_visible_ground_veins(room)
+			_draw_room_surface_details(room)
+			_draw_ravines_in_cave(room,false)
+		# OXIDAT_116: restore the classic cached portal floor glow before fixtures
+		# and props, exactly as in the normal terrain pass. Do not draw wall dust.
+		if V169_PROCEDURAL_ROOMS_TEST and not _p81_preview.diagnostic and _p81_preview.portal_glow_strength() > 0.0:
+			for room in rooms_3d:
+				var portal_data: Dictionary = _ensure_joined_room_wall(room)
+				if portal_data.is_empty() or not portal_data.has("entrance_glows"): continue
+				_draw_portal_floor_shadows(portal_data, _world_to_screen(room.position), int(room.id), _p81_preview.portal_glow_strength())
+		# Restore the original painted mouth queue and lamp halos on the 3D ground.
+		if _biome_at_depth(current_level) == 1:
+			_prepare_pixel_mouths(rooms_3d)
+		for room in rooms_3d:
+			if _room_lamps_displayed(room.id):
+				var lamp_progress := clampf(bio_scan_elapsed / maxf(0.001, _bio_scan_duration(bio_scanner_tier)), 0.0, 1.0) if bio_scan_room == room.id else 1.0
+				_draw_room_lamps(room, room.id == world.entry or _has_descent_elevator(room.id), lamp_progress)
+		_draw_depth_sorted_objects(rooms_3d,true,true)
+		_draw_room_light_drones()
+		for corridor in world.corridors: _draw_installed_gallery_lamps(corridor)
 		return
 	var view := _view_rect()
 	if analysis_mode:
@@ -3396,7 +3572,7 @@ func _room_detail_lines(cave_id: int) -> PackedStringArray:
 		if CampaignRules.is_boundary(current_level) and cave_id == descent_access and _has_descent_elevator(cave_id):
 			var next_id: int = _next_biome_id()
 			var required: String = _biome_exit_requirement(next_id)
-			lines.append("Pròxim bioma · %s (estrat -%d)" % [str(DEPTH_ZONE_NAMES.get(next_id, "Zona especial")), current_level + 1])
+			lines.append("Descens · %s" % _profile_biome_name(current_level + 1))
 			if required.is_empty():
 				lines.append("✓ Sense requisits d'equip addicionals")
 			else:
@@ -3462,8 +3638,6 @@ func _update_rockfall(delta: float) -> void:
 		if rockfall_clear_remaining <= 0.0:
 			# V155: la neteja no pot deixar l'explorador sense origen de ruta.
 			var cleared_gallery_id := rockfall_corridor_id
-			var intended_room := int(world.get("rockfall_intended_room", -1))
-			world.erase("rockfall_intended_room")
 			var wear_amount := ROCKFALL_TOOL_WEAR * _equipment_durability_factor(mining_tool)
 			var wear := wear_amount if mining_tool_integrity >= wear_amount else 0.0
 			mining_tool_integrity -= wear
@@ -3471,9 +3645,9 @@ func _update_rockfall(delta: float) -> void:
 			rockfall_corridor_id = -1
 			rockfall_inside_trap = false
 			_update_equipment_display()
-			if cleared_gallery_id >= 0 and (_cave_at_position(unit_position) < 0 or intended_room >= 0):
-				if _walk_back_after_rockfall(cleared_gallery_id, intended_room):
-					status_label.text = "PAS NETEJAT · REPRENENT EL CAMÍ"
+			if cleared_gallery_id >= 0 and _cave_at_position(unit_position) < 0:
+				if _walk_back_to_gallery_room(cleared_gallery_id):
+					status_label.text = "PAS NETEJAT · TORNANT A LA SALA"
 				elif _rockfall_rescue_to_room(cleared_gallery_id):
 					status_label.text = "PAS NETEJAT · EXPLORADOR A LA BOCA SEGURA"
 				else:
@@ -3495,25 +3669,26 @@ func _update_rockfall(delta: float) -> void:
 			status_label.text = "LA POLS S’HA ASSENTAT · RETIRA LES PEDRES"
 	queue_redraw()
 
-func _walk_back_after_rockfall(corridor_id: int, intended_room: int = -1) -> bool:
+func _walk_back_to_gallery_room(corridor_id: int) -> bool:
 	var corridor := _corridor_by_id(corridor_id)
 	if corridor.is_empty():
 		return false
 	var endpoints: Array[int] = [int(corridor.a), int(corridor.b)]
-	if intended_room == endpoints[1] or (intended_room < 0 and current_cave_id == endpoints[1]):
+	if current_cave_id == endpoints[1]:
 		endpoints.reverse()
 	for room in endpoints:
-		if room != intended_room and not visited_caves.has(room) and not explored_caves.has(room):
+		if room != current_cave_id and not visited_caves.has(room) and not explored_caves.has(room):
 			continue
-		var route := _find_path(unit_position, _arrival_point(room, corridor_id), corridor)
+		var route := _find_path(unit_position, _arrival_point(room, corridor_id), corridor, false, -1, false, true)
 		if route.is_empty() or not _point_inside_cave_id(route.back(), room):
 			continue
-		inspect_on_cave_arrival = room == intended_room
+		inspect_on_cave_arrival = true
 		inspection_corridor_id = corridor_id
 		inspection_destination_cave_id = room
 		isometric_passage_id = corridor_id
 		chained_cave_id = -1
 		level_navigation_target = -1
+		depth_trip_target = -1
 		use_elevator_on_arrival = false
 		pending_field_action.clear()
 		move_path = route
@@ -3595,8 +3770,6 @@ func _warn_of_rockfall(corridor_id: int, inside: bool = false) -> bool:
 	var corridor := _corridor_by_id(corridor_id)
 	if corridor.is_empty():
 		return false
-	world.erase("rockfall_intended_room")
-	_remember_rockfall_direction(corridor)
 	var caught_inside: bool = inside or (_cave_at_position(unit_position) < 0 and _point_inside_corridor(unit_position, corridor))
 	var from_a: bool = corridor.a == current_cave_id
 	var mouth: Vector2 = corridor.exit_a if from_a else corridor.exit_b
@@ -3694,24 +3867,8 @@ func _clear_rockfall_at(screen_position: Vector2, direct_only: bool = false) -> 
 	elif mining_tool_integrity < ROCKFALL_TOOL_WEAR and rockfall_remaining > 0.0:
 		status_label.text = "ESPERA QUE S’ASSENTI LA POLS PER RETIRAR LES PEDRES A MÀ"
 	else:
-		_remember_rockfall_direction(corridor)
 		_begin_rockfall_work(corridor)
 	return true
-
-func _remember_rockfall_direction(corridor: Dictionary) -> void:
-	if world.has("rockfall_intended_room") or corridor.is_empty():
-		return
-	var endpoints: Array[int] = [int(corridor.a), int(corridor.b)]
-	if inspection_destination_cave_id in endpoints:
-		world["rockfall_intended_room"] = inspection_destination_cave_id
-		return
-	for point in move_path:
-		var room := _cave_at_position(point)
-		if room in endpoints and room != current_cave_id:
-			world["rockfall_intended_room"] = room
-			return
-	if moving and current_cave_id in endpoints:
-		world["rockfall_intended_room"] = endpoints[1 - endpoints.find(current_cave_id)]
 
 func _begin_rockfall_work(corridor: Dictionary) -> void:
 	var distance := unit_position.distance_to(rockfall_position)
@@ -3836,8 +3993,6 @@ func _draw_signal_ranges(target: CanvasItem = null) -> void:
 	if not show_signal_rings or taking_field_photo:
 		return
 	_draw_signal_range(world.entry, Color("72e7d1"), target)
-	for cave_id in deployed_beacons:
-		_draw_signal_range(cave_id, Color("abbeff"), target)
 
 func _draw_signal_range(cave_id: int, color: Color, target: CanvasItem = null) -> void:
 	var painter: CanvasItem = self if target == null else target
@@ -4351,7 +4506,7 @@ func _draw_surface_base() -> void:
 	var size := get_viewport_rect().size
 	var scale := _surface_art_scale()
 	var hatch := _surface_hatch_center()
-	surface_base_art.draw(self, size, hatch, scale, seed_value, _surface_portal_art_state())
+	surface_base_art.draw(self, size, hatch, scale, seed_value, _surface_portal_art_state(), _hidden_surface_services())
 	surface_base_art.draw_elevator(self, hatch, _surface_elevator_extent().x * 2.1, true)
 	_draw_access_sign_near(hatch, "Estrat -1", true, 0.78)
 	_draw_surface_statistics(size, scale)
@@ -4482,7 +4637,135 @@ func _cached_corridor_wall_spans(edges: Dictionary) -> Array:
 	render_corridor_walls[key] = spans
 	return spans
 
+# OXIDAT_55: presentation-only approach; never update visited/revealed state.
+func _oxide55_approach_exits(cave_id: int) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if _biome_at_depth(current_level) != 1 or _procedural_gallery_test:
+		return result
+	for corridor in world.corridors:
+		if int(corridor.a) != cave_id and int(corridor.b) != cave_id:
+			continue
+		var is_a: bool = int(corridor.a) == cave_id
+		var point: Vector2 = corridor.exit_a if is_a else corridor.exit_b
+		var direction: Vector2 = corridor.direction_a if is_a else corridor.direction_b
+		var reach: float = maxf(float(world.cell_size) * 7.0, float(corridor.width) * 2.2)
+		if unit_position.distance_to(point) > reach:
+			continue
+		if not _point_inside_corridor(unit_position, corridor):
+			continue
+		if not (moving or _is_revealed(point) or completed_gallery_traces.has(corridor.id)):
+			continue
+		result.append({"corridor_id": corridor.id, "position": point, "direction": direction, "width": corridor.width})
+	return result
+
+func _oxide55_visual_exits(cave_id: int) -> Array[Dictionary]:
+	var result := _visible_exits_for_cave(cave_id)
+	for approach in _oxide55_approach_exits(cave_id):
+		var exists := false
+		for known in result:
+			if int(known.corridor_id) == int(approach.corridor_id):
+				exists = true
+				break
+		if not exists: result.append(approach)
+	return result
+
+# OXIDAT_56: the visible mouth collar is shared by the floor and roof.
+func _oxide56_join_stub(cave: Dictionary, exit_info: Dictionary, corridor: Dictionary) -> PackedVector2Array:
+	var mouth: Vector2 = exit_info.position
+	if not (_is_revealed(mouth) or completed_gallery_traces.has(corridor.id) or unit_position.distance_to(mouth) <= float(corridor.width)):
+		return PackedVector2Array()
+	return _isometric_exit_stub(exit_info, corridor, cave)
+
+func _oxide55_draw_floor_joins(cave: Dictionary) -> void:
+	for exit_info in _oxide55_visual_exits(int(cave.id)):
+		var corridor := _corridor_by_id(int(exit_info.corridor_id))
+		if corridor.is_empty(): continue
+		var stub := _oxide56_join_stub(cave, exit_info, corridor)
+		if stub.size() < 2: continue
+		# The collar is supplementary, not the full walkable floor. Keep it
+		# inside the shell and fade its exterior end instead of exposing a slab.
+		var edges := _isometric_corridor_edges(stub, _gallery_floor_width(corridor) * 0.82)
+		if not edges.is_empty():
+			_draw_world_textured_corridor(edges, int(corridor.a), true, 0.62)
+
+func _oxide56_route_distance(point: Vector2, route: PackedVector2Array, lengths: PackedFloat32Array) -> float:
+	var projection := _project_to_polyline(point, route)
+	var index: int = projection.segment
+	return lengths[index] + route[index].distance_to(projection.point)
+
+# Merge the known route and the visible collars before clipping the cached roof.
+# This changes presentation only; never records a walk or reveals a room.
+func _oxide56_cover_spans(corridor: Dictionary, spans: Array[PackedVector2Array]) -> Array[PackedVector2Array]:
+	var route: PackedVector2Array = corridor.points
+	if route.size() < 2: return spans
+	var lengths := PackedFloat32Array([0.0])
+	for i in range(1, route.size()):
+		lengths.append(lengths[-1] + route[i-1].distance_to(route[i]))
+	var intervals: Array[Vector2] = []
+	for span in spans:
+		if span.size() < 2: continue
+		var a := _oxide56_route_distance(span[0], route, lengths)
+		var b := _oxide56_route_distance(span[-1], route, lengths)
+		intervals.append(Vector2(minf(a,b), maxf(a,b)))
+	for room_id in [int(corridor.a), int(corridor.b)]:
+		if not (_gallery_clip_room_ids.has(room_id) or _can_inspect_cave(room_id) or not _oxide55_approach_exits(room_id).is_empty()): continue
+		var cave: Dictionary = world.caves[room_id]
+		for exit_info in _oxide55_visual_exits(room_id):
+			if int(exit_info.corridor_id) != int(corridor.id): continue
+			var stub := _oxide56_join_stub(cave, exit_info, corridor)
+			if stub.size() < 2: continue
+			var a := _oxide56_route_distance(Vector2(exit_info.position), route, lengths)
+			var b := _oxide56_route_distance(stub[-1], route, lengths)
+			intervals.append(Vector2(minf(a,b), maxf(a,b)))
+	intervals.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	var merged: Array[Vector2] = []
+	for interval in intervals:
+		if interval.y - interval.x < 0.001: continue
+		if not merged.is_empty() and interval.x <= merged[-1].y + 0.05:
+			merged[-1] = Vector2(merged[-1].x, maxf(merged[-1].y, interval.y))
+		else:
+			merged.append(interval)
+	var result: Array[PackedVector2Array] = []
+	for interval in merged:
+		var span := PackedVector2Array([_v56_sample_polyline(route, interval.x).point])
+		for i in range(1, route.size()-1):
+			if lengths[i] > interval.x and lengths[i] < interval.y: span.append(route[i])
+		span.append(_v56_sample_polyline(route, interval.y).point)
+		result.append(span)
+	return result
+
+# OXIDAT_59: floor and cover use the same presentation intervals. Static baked art unchanged.
+func _oxide58_gallery_spans(corridor: Dictionary) -> Array[PackedVector2Array]:
+	var route: PackedVector2Array = corridor.points
+	if route.size() < 2: return []
+	var spans: Array[PackedVector2Array] = []
+	if dev_mode or completed_gallery_traces.has(corridor.id):
+		spans.append(route)
+	else:
+		spans = _v125_fog_visible_gallery_spans(corridor)
+		spans.append_array(_drawn_gallery_spans(corridor))
+		spans = _oxide56_cover_spans(corridor, spans)
+	var lengths := PackedFloat32Array([0.0])
+	for i in range(1, route.size()):
+		lengths.append(lengths[-1] + route[i-1].distance_to(route[i]))
+	var start := _oxide56_route_distance(Vector2(corridor.exit_a), route, lengths)
+	var finish := _oxide56_route_distance(Vector2(corridor.exit_b), route, lengths)
+	var result: Array[PackedVector2Array] = []
+	for span in spans:
+		if span.size() < 2: continue
+		var a := maxf(start, _oxide56_route_distance(span[0], route, lengths))
+		var b := minf(finish, _oxide56_route_distance(span[-1], route, lengths))
+		if b - a < 1.0: continue
+		var piece := PackedVector2Array([_v56_sample_polyline(route, a).point])
+		for i in range(1, route.size()-1):
+			if lengths[i] > a and lengths[i] < b: piece.append(route[i])
+		piece.append(_v56_sample_polyline(route, b).point)
+		result.append(piece)
+	return result
+
 func _draw_isometric_room() -> void:
+	_oxidat50_rooms = 0
+	_oxidat50_gallery_spans = 0
 	var _v32_room_started_us: int = Time.get_ticks_usec()
 	_ensure_cave_render_cache()
 	render_visible_gallery_walls.clear()
@@ -4514,7 +4797,10 @@ func _draw_isometric_room() -> void:
 		if _v46_art_biome():
 			# V125: only cells already revealed by the astronaut are painted.
 			# F3/dev mode may still display the full route for diagnostics.
-			for visible_span in _v125_fog_visible_gallery_spans(corridor):
+			var floor_spans := _v125_fog_visible_gallery_spans(corridor)
+			if _biome_at_depth(current_level) == 1 and (not _procedural_gallery_test or _lab73):
+				floor_spans = _oxide58_gallery_spans(corridor)
+			for visible_span in floor_spans:
 				_v115_draw_normal_gallery(corridor, visible_span, false)
 			continue
 		if corridor.id == passage_id or _gallery_has_lamps(corridor):
@@ -4528,12 +4814,15 @@ func _draw_isometric_room() -> void:
 	for room in ordered_rooms:
 		# An order names the destination, but does not discover it. Baking its
 		# hidden rock here caused the first click to block before walking.
-		if room.id != cave.id and not _can_inspect_cave(room.id):
+		if room.id != cave.id and not _can_inspect_cave(room.id) and _oxide55_approach_exits(int(room.id)).is_empty():
 			continue
 		var extent := Vector2.ONE * float(room.radius) * zoom_level * 2.0
 		if room.id != cave.id and not get_viewport_rect().intersects(Rect2(_world_to_screen(room.position) - extent, extent * 2.0)):
 			continue
 		visible_rooms.append(room)
+		if _lab76_room_hidden(int(room.id)):
+			continue
+		_oxidat50_rooms += 1
 		var _v33_terrain_started_us: int = Time.get_ticks_usec()
 		if not _v46_art_biome():
 			_draw_isometric_corridors(room, passage_id)
@@ -4545,7 +4834,7 @@ func _draw_isometric_room() -> void:
 		# Conservar desactivada la capa V172 per evitar parets duplicades.
 		if V169_PROCEDURAL_ROOMS_TEST:
 			var _v227_wall_started_us: int = Time.get_ticks_usec()
-			if _procedural_gallery_test:
+			if _procedural_gallery_test and not _lab73:
 				_v210_draw_room_rock_walls(room, 0)
 			_v33_perf_track("rock-walls", Time.get_ticks_usec() - _v227_wall_started_us, int(room.id))
 		_v33_perf_track("room-terrain", Time.get_ticks_usec() - _v33_terrain_started_us, int(room.id))
@@ -4553,6 +4842,8 @@ func _draw_isometric_room() -> void:
 			_draw_isometric_contour(room, Color(0.28, 0.85, 0.80, 0.78))
 		# L'accés es dibuixa amb els altres objectes, no sota la decoració.
 	for room in visible_rooms:
+		if _lab76_room_hidden(int(room.id)):
+			continue
 		_gallery_clip_room_ids.append(int(room.id))
 		if explored_caves.has(int(room.id)):
 			_campaign_visible_room_ids.append(int(room.id))
@@ -4563,7 +4854,7 @@ func _draw_isometric_room() -> void:
 	# A campanya, la coberta del túnel ha d'anar abans dels murs de la sala.
 	# Així els murs posteriors i anteriors oculten qualsevol tram que se'ls
 	# superposi, i les boques reals continuen obertes al seu voltant.
-	if V169_PROCEDURAL_ROOMS_TEST and not _procedural_gallery_test:
+	if V169_PROCEDURAL_ROOMS_TEST and (not _procedural_gallery_test or _lab73):
 		var gallery_cpu := Time.get_ticks_usec()
 		_draw_covered_galleries()
 		_v35_slow_track("gallery-cover-build", Time.get_ticks_usec() - gallery_cpu)
@@ -4580,6 +4871,8 @@ func _draw_isometric_room() -> void:
 		if _procedural_gallery_test and not walked_gallery_spans.has(corridor.id): continue
 		_draw_installed_gallery_lamps(corridor)
 	for room in visible_rooms:
+		if _lab76_room_hidden(int(room.id)):
+			continue
 		if _room_lamps_displayed(room.id):
 			var lamp_progress := clampf(bio_scan_elapsed / maxf(0.001, _bio_scan_duration(bio_scanner_tier)), 0.0, 1.0) if bio_scan_room == room.id else 1.0
 			_draw_room_lamps(room, room.id == world.entry or _has_descent_elevator(room.id), lamp_progress)
@@ -4594,12 +4887,16 @@ func _draw_isometric_room() -> void:
 		_draw_room_light_drones()
 	if V169_PROCEDURAL_ROOMS_TEST:
 		for room in visible_rooms:
+			if _lab76_room_hidden(int(room.id)):
+				continue
 			_v210_draw_room_rock_walls(room, 1)
-		if _procedural_gallery_test:
+		if _procedural_gallery_test and not _lab73:
 			_draw_covered_galleries()
 	_v32_perf_track("objects", Time.get_ticks_usec() - _v32_objects_started_us)
 	# Room-complete badges are HUD-like markers: keep them above depth-sorted props.
 	for room in visible_rooms:
+		if _lab76_room_hidden(int(room.id)):
+			continue
 		if not taking_field_photo and _room_is_complete(room.id):
 			var scale := _isometric_object_scale()
 			var complete_marker := _world_to_screen(room.position) + Vector2(0, -38) * scale
@@ -4620,6 +4917,8 @@ func _draw_isometric_room() -> void:
 	# Els altres biomes encara no tenen boques il·lustrades pròpies.
 	if V169_PROCEDURAL_ROOMS_TEST and not _procedural_gallery_test and _biome_at_depth(current_level) != 1:
 		for visible_room in visible_rooms:
+			if _lab76_room_hidden(int(visible_room.id)):
+				continue
 			_v176_draw_procedural_mouths(visible_room)
 	_v32_perf_track("room-total", Time.get_ticks_usec() - _v32_room_started_us)
 
@@ -5492,14 +5791,27 @@ func _v154_draw_pixel_gallery_wall(span: Array) -> void:
 func _v226_room_object_visible(cave_id: int, position: Vector2) -> bool:
 	return dev_mode or explored_caves.has(cave_id) or _is_revealed(position)
 
-func _draw_depth_sorted_objects(rooms: Array[Dictionary], include_player: bool) -> void:
+# OXIDAT_35: two soft contact layers sized from the rendered sprite, in screen space.
+# No new lights, collision, placement or world-state changes. Reuse the cached fan.
+func _oxidat35_contact(foot: Vector2, width_px: float, strength: float = 1.0) -> void:
+	if width_px <= 0.0 or strength <= 0.0: return
+	var radius: float = clampf(width_px * 0.52, 0.5, 54.0 * zoom_level)
+	if not get_viewport_rect().grow(radius * 2.0).has_point(foot): return
+	var fan: ArrayMesh = preload("res://scripts/cave_visual_style.gd").contact_mesh()
+	var outer: Vector2 = Vector2(radius, radius * 0.32)
+	var inner: Vector2 = Vector2(radius * 0.65, radius * 0.19)
+	var center: Vector2 = foot - Vector2(0.0, radius * 0.035)
+	draw_mesh(fan, null, Transform2D(Vector2(outer.x, 0), Vector2(0, outer.y), center), Color(0.15, 0.075, 0.038, 0.29 * strength))
+	draw_mesh(fan, null, Transform2D(Vector2(inner.x, 0), Vector2(0, inner.y), center), Color(0.09, 0.043, 0.022, 0.40 * strength))
+
+func _draw_depth_sorted_objects(rooms: Array[Dictionary], include_player: bool, props_only_3d: bool = false) -> void:
 	_v47_art_object_projection = false
 	var _v33_build_started_us: int = Time.get_ticks_usec()
 	# V23: mantenir TOTS els objectes interiors; nomes ometre parets i boques.
 	var objects: Array[Dictionary] = []
 	for item in world.get("recovery_caches_v1",[]):
 		if not item.recovered and _is_revealed(item.position): objects.append({"kind":"recovery","point":item.position,"data":item,"order":1})
-	for group in render_visible_gallery_walls:
+	for group in ([] if props_only_3d else render_visible_gallery_walls):
 		if V22_SHAPES_ONLY and _biome_at_depth(current_level) != 7:
 			continue
 		# Shared Oxidized geometry for gallery shoulders in every biome;
@@ -5508,11 +5820,11 @@ func _draw_depth_sorted_objects(rooms: Array[Dictionary], include_player: bool) 
 			objects.append({"kind": "pixel_gallery_wall", "point": (span[0] + span[1]) * 0.5, "data": span, "order": 0})
 	for room in rooms:
 		var _v33_room_build_started_us: int = Time.get_ticks_usec()
-		if V169_PROCEDURAL_ROOMS_TEST:
+		if V169_PROCEDURAL_ROOMS_TEST and not props_only_3d:
 			var rubble_data := _ensure_joined_room_wall(room)
 			var flat_origin := _procedural_test_floor_point(room.position)
 			var mouth_keepouts: Array = _mouth_rubble_keepouts.get(room.id, [])
-			for stone in ([] if _biome_at_depth(current_level) == 1 else rubble_data.get("rubble",[])):
+			for stone in rubble_data.get("rubble",[]):
 				if not mouth_keepouts.is_empty():
 					var anchor := _world_to_screen(room.position) + _render_project_delta(stone.center) * zoom_level
 					var stone_rect := preload("res://scripts/cave_rubble.gd").sprite_rect(stone, anchor, zoom_level)
@@ -5529,16 +5841,20 @@ func _draw_depth_sorted_objects(rooms: Array[Dictionary], include_player: bool) 
 		_v35_slow_track("build-access", Time.get_ticks_usec() - _v35_room_phase_us, str(room.id))
 		_v35_room_phase_us = Time.get_ticks_usec()
 		for detail in world.get("ambience_v1", []):
+			if detail.cave_id != room.id:
+				continue
 			if _access_overlaps_object(detail.position, room.id, 23.0):
 				continue
-			if detail.cave_id == room.id and _v226_room_object_visible(int(room.id), Vector2(detail.position)):
+			if _v226_room_object_visible(int(room.id), Vector2(detail.position)):
 				objects.append({"kind":"ambience", "point":detail.position, "data":detail, "order":1})
 		_v35_slow_track("build-ambience", Time.get_ticks_usec() - _v35_room_phase_us, str(room.id))
 		_v35_room_phase_us = Time.get_ticks_usec()
 		for ruin in world.get("ancient_ruins_v1", []):
+			if ruin.cave_id != room.id:
+				continue
 			if _access_overlaps_object(ruin.position, room.id, 25.0):
 				continue
-			if ruin.cave_id == room.id and _v226_room_object_visible(int(room.id), Vector2(ruin.position)):
+			if _v226_room_object_visible(int(room.id), Vector2(ruin.position)):
 				objects.append({"kind":"ancient_ruin", "point":ruin.position, "data":ruin, "order":1})
 		_v35_slow_track("build-ruins", Time.get_ticks_usec() - _v35_room_phase_us, str(room.id))
 		_v35_room_phase_us = Time.get_ticks_usec()
@@ -5548,7 +5864,7 @@ func _draw_depth_sorted_objects(rooms: Array[Dictionary], include_player: bool) 
 		_v35_slow_track("build-relics", Time.get_ticks_usec() - _v35_room_phase_us, str(room.id))
 		_v35_room_phase_us = Time.get_ticks_usec()
 		# FASE 43: entrades decoratives desactivades; corredors reals intactes.
-		if (scanned or int(room.id) == selected_cave) and not V22_SHAPES_ONLY:
+		if not props_only_3d and (scanned or int(room.id) == selected_cave) and not V22_SHAPES_ONLY:
 			if _v17_auto_walls_preview and _biome_at_depth(current_level) == 1:
 				for generated_piece in _v20_generate_wall_pieces(_room_wall_spans_for_cave(room), int(room.id)):
 					objects.append({"kind": "manual_wall", "point": generated_piece["position"], "data": generated_piece, "order": 0})
@@ -5609,16 +5925,18 @@ func _draw_depth_sorted_objects(rooms: Array[Dictionary], include_player: bool) 
 	_v33_perf_track("build-total", Time.get_ticks_usec() - _v33_build_started_us, objects.size())
 	if include_player and not taking_field_photo and (not is_instance_valid(_entry_explorer_overlay) or not _entry_explorer_overlay.visible):
 		objects.append({"kind": "player", "point": unit_position, "data": null, "order": 4})
-	if V169_PROCEDURAL_ROOMS_TEST:
+	if V169_PROCEDURAL_ROOMS_TEST and not props_only_3d:
 		for object in objects:
 			if not object.has("sort_y"): object["sort_y"] = _procedural_test_floor_point(object.point).y
+		_collect_scenery_occlusion_targets(objects)
+	elif props_only_3d:
 		_collect_scenery_occlusion_targets(objects)
 	var _v33_sort_started_us: int = Time.get_ticks_usec()
 	objects.sort_custom(_depth_order_less)
 	_v33_perf_track("sort", Time.get_ticks_usec() - _v33_sort_started_us, objects.size())
 	# FASE 60: primer totes les parets; despres el revestiment HD;
 	# finalment tots els objectes, que han de quedar davant de la paret posterior.
-	var f60_draw_walls_first: bool = not V22_SHAPES_ONLY and F60_WALL_TEST and not f60_wall_plan.is_empty() and f52_skin_visible and _biome_at_depth(current_level) == 1
+	var f60_draw_walls_first: bool = not props_only_3d and not V22_SHAPES_ONLY and F60_WALL_TEST and not f60_wall_plan.is_empty() and f52_skin_visible and _biome_at_depth(current_level) == 1
 	if f60_draw_walls_first:
 		var wall_batch: Array = []
 		var wall_fade: bool = false
@@ -5655,11 +5973,12 @@ func _draw_depth_sorted_objects(rooms: Array[Dictionary], include_player: bool) 
 		var _v33_draw_item_started_us: int = Time.get_ticks_usec()
 		_v47_art_object_projection = false # V48: nav mask and objects use same world-to-sprite transform
 		if object.kind in ["rock","ambience","mineral","flora","fauna","lamp"]:
-			var contact_radius := 2.8 if object.kind=="lamp" else 5.0
-			var oxide := _biome_at_depth(current_level)==1
-			if oxide and object.kind=="mineral": contact_radius=clampf(_mineral_sprite_rect(int(object.data)).size.x/zoom_level*0.28,5.0,13.0)
-			if oxide and object.kind in ["rock","ambience"]: contact_radius=(12.0 if object.data.get("landmark",false) else 7.0)*float(object.data.get("rock_visual_scale_v1",1.0))
-			preload("res://scripts/cave_visual_style.gd").contact(self,_world_to_screen(object.point),contact_radius*zoom_level,oxide)
+			if _biome_at_depth(current_level) != 1:
+				var contact_radius := 2.8 if object.kind == "lamp" else 5.0
+				preload("res://scripts/cave_visual_style.gd").contact(self, _world_to_screen(object.point), contact_radius * zoom_level, false)
+			elif object.kind in ["flora", "fauna"]:
+				# OXIDAT_35: preserve a small footprint for living species.
+				_oxidat35_contact(_world_to_screen(object.point), 10.0 * zoom_level, 0.72)
 		if object.kind=="rock" and _biome_at_depth(current_level)!=1:
 			_draw_object_sand(object.point,18.0)
 		match object.kind:
@@ -5696,6 +6015,8 @@ func _draw_depth_sorted_objects(rooms: Array[Dictionary], include_player: bool) 
 			"lamp":
 				var extent := Vector2(4.5, 13) * zoom_level
 				var lamp_alpha := clampf(bio_scan_elapsed / maxf(0.001, _bio_scan_duration(bio_scanner_tier)), 0.0, 1.0) if bio_scan_room == current_cave_id else 1.0
+				if _biome_at_depth(current_level) == 1:
+					_oxidat35_contact(_world_to_screen(object.point), extent.x, 0.62 * lamp_alpha)
 				draw_texture_rect_region(ROOM_LANTERN, Rect2((_world_to_screen(object.point) - extent * Vector2(0.5, 0.98)).round(), extent), Rect2(310, 35, 275, 790), Color(1, 1, 1, lamp_alpha))
 			"player": _draw_isometric_explorer(unit_position)
 		_v47_art_object_projection = false
@@ -5704,6 +6025,7 @@ func _draw_depth_sorted_objects(rooms: Array[Dictionary], include_player: bool) 
 		_draw_wall_group(pending_walls, ["depth_batch", pending_walls, pending_fade], pending_walls[0][0], pending_fade)
 
 	_v33_perf_track("draw-objects-complete", Time.get_ticks_usec() - _v33_build_started_us, objects.size())
+	if props_only_3d: return
 	# A la vista de la sala els objectes ja es reconeixen pel seu sprite.
 	# No hi dibuixem badges de flora, fauna ni mineral per sobre.
 	# Aquests indicadors es mantenen al mapa general i a la llegenda.
@@ -6029,6 +6351,8 @@ func _draw_mineral_rock(cave_id: int) -> void:
 		_draw_mineral_glow(area, sprite, pulse, strength)
 	var tint: Color = Color(0.65, 0.65, 0.65, 1.0).lerp(Color(1.18, 1.18, 1.18, 1.0), strength)
 	_draw_object_sand(material_sites[cave_id],area.size.x/zoom_level)
+	if _biome_at_depth(current_level) == 1:
+		_oxidat35_contact(_world_to_screen(material_sites[cave_id]), area.size.x, 0.90)
 	draw_texture_rect(sprite, area, false, tint)
 	_draw_object_sand(material_sites[cave_id],area.size.x/zoom_level,true)
 
@@ -6538,6 +6862,7 @@ func _v50_draw_safe_fallback_gallery(corridor: Dictionary) -> void:
 # In the normal game the pre-existing corridor.points are that single source;
 # never alter level generation or the underlying grid/navigation masks here.
 func _v115_draw_normal_gallery(corridor: Dictionary, world_points: PackedVector2Array, use_socket_route: bool = true) -> void:
+	_oxidat50_gallery_spans += 1
 	if world_points.size() < 2:
 		return
 	# V144: no utilitzar el vell corredor marró amb punts decoratius.
@@ -6639,6 +6964,8 @@ func _v169_draw_procedural_room(cave: Dictionary, occupied: bool) -> void:
 	var floor_tint: Color = Color(0.94, 0.99, 1.04) if floor_biome in [4,7] and occupied else Color(0.90, 0.96, 1.0) if floor_biome in [4,7] else Color(0.94, 0.88, 0.82) if occupied else Color(0.82, 0.76, 0.70)
 	# Terra texturitzat procedural: les cel·les revelades continuen condicionades per la boira.
 	_draw_isometric_floor(cave, min_x, max_x, min_y, max_y, floor_tint)
+	if floor_biome == 1:
+		_draw_oxide30_decals(cave)
 	_draw_visible_ground_veins(cave)
 	_draw_room_surface_details(cave)
 	_draw_ravines_in_cave(cave, false)
@@ -6650,6 +6977,213 @@ func _v169_draw_procedural_room(cave: Dictionary, occupied: bool) -> void:
 	# V210 pinta el mateix perimetre amb les boques obertes.
 	# _v172_draw_pixel_art_room_walls(cave)
 	# V177: les boques es dibuixen a la capa final; no sota els objectes/terreny.
+
+
+# OXIDAT_32: temporary visual diagnostics, independent of terrain painter order.
+var _oxide32_layer: CanvasLayer
+var _oxide32_label: Label
+var _oxide32_sprites: Array[TextureRect] = []
+var _oxide39_lines: Array[Line2D] = []
+var _oxide32_last_log: String = ""
+var _oxide32_normal_counts: Dictionary = {}
+# OXIDAT_48: F7 compares local and original room masks.
+var _oxide47_mode: int = 0
+const OXIDE47_MODES := ["0 CORRECCIO 49", "1 MASCARA ORIGINAL", "2 REFERENCIA 48"]
+
+
+func _oxide32_update() -> void:
+	if _p81_active():
+		if is_instance_valid(_oxide32_layer): _oxide32_layer.hide()
+		return
+	var active: bool = not is_instance_valid(title_screen) and not world.is_empty() and not surface_mode and analysis_mode and selected_cave >= 0 and selected_cave < world.caves.size()
+	if not active:
+		if is_instance_valid(_oxide32_layer):
+			_oxide32_layer.hide()
+		return
+	if not is_instance_valid(_oxide32_layer):
+		_oxide32_layer = CanvasLayer.new()
+		_oxide32_layer.name = "Oxidat32Diagnostic"
+		_oxide32_layer.layer = 100
+		add_child(_oxide32_layer)
+		for i in range(3):
+			var sprite := TextureRect.new()
+			sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			sprite.hide()
+			_oxide32_layer.add_child(sprite)
+			_oxide32_sprites.append(sprite)
+		_oxide32_label = Label.new()
+		_oxide32_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_oxide32_label.add_theme_font_size_override("font_size", 18)
+		_oxide32_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.2))
+		_oxide32_label.add_theme_color_override("font_outline_color", Color.BLACK)
+		_oxide32_label.add_theme_constant_override("outline_size", 8)
+		_oxide32_layer.add_child(_oxide32_label)
+	_oxide32_layer.show()
+	var cave: Dictionary = world.caves[selected_cave]
+	var origin: Vector2 = cave.position
+	var loaded: int = 0
+	for art in OXIDE30_DECALS:
+		if is_instance_valid(art):
+			loaded += 1
+	# OXIDAT_51: the three forced diagnostic sprites have been hidden since 33.
+	# Do not update their textures, transforms or layout on every redraw.
+	var normal: int = int(_oxide32_normal_counts.get(cave.id, -1))
+	var accepted: int = -1
+	if _oxide30_cache.has(cave.id):
+		accepted = _oxide30_cache[cave.id].size()
+	var biome: int = _biome_at_depth(current_level)
+	var report: String = "OXIDAT_74 | sala %s | bioma %s | PNG %s/6 | filtre %s | normal %s | F7: %s" % [cave.id, biome, loaded, accepted, normal, _oxide59_status()]
+	if _oxide32_label.text != report:
+		_oxide32_label.text = report
+	if _oxide32_label.position != Vector2(16.0, 12.0):
+		_oxide32_label.position = Vector2(16.0, 12.0)
+	for line in _oxide39_lines:
+		line.hide()
+	if report != _oxide32_last_log:
+		print(report)
+		_oxide32_last_log = report
+
+# OXIDAT_39: draw the actual old/new visual ground-foot coordinates above
+# the world painter. Green represents the original procedural socket width.
+func _oxide39_project_calibration(cave: Dictionary, point: Vector2) -> Vector2:
+	return get_global_transform_with_canvas() * (_world_to_screen(cave.position) + _render_project_delta(point) * zoom_level)
+
+func _oxide39_calibration_line(points: PackedVector2Array, tint: Color, index: int) -> void:
+	while _oxide39_lines.size() <= index:
+		var line := Line2D.new()
+		line.width = 3.0
+		line.antialiased = true
+		_oxide32_layer.add_child(line)
+		_oxide39_lines.append(line)
+	var item: Line2D = _oxide39_lines[index]
+	item.points = points
+	item.default_color = tint
+	item.show()
+
+func _oxide46_ring_screen(origin: Vector2, point: Vector3) -> Vector2:
+	var projected := Vector2(point.x, point.z * ISO_VERTICAL_RATIO - point.y * 0.8216446921)
+	return get_global_transform_with_canvas() * (_world_to_screen(origin) + projected * zoom_level)
+
+func _oxide39_draw_calibration(cave: Dictionary, biome: int) -> void:
+	for line in _oxide39_lines:
+		line.hide()
+	if biome != 1 or not _joined_room_wall_data.has(cave.id): return
+	var data: Dictionary = _joined_room_wall_data[cave.id]
+	var cursor := 0
+	for socket in data.get("sockets", []):
+		var axis: Vector2 = Vector2(socket.direction).normalized()
+		if axis.is_zero_approx(): continue
+		var across := Vector2(axis.y, -axis.x)
+		var width := float(socket.width)
+		var center: Vector2 = socket.center
+		_oxide39_calibration_line(PackedVector2Array([_oxide39_project_calibration(cave, center - across * width * 0.5), _oxide39_project_calibration(cave, center + across * width * 0.5)]), Color(0.20, 1.0, 0.30), cursor)
+		cursor += 1
+		var corridor := _corridor_by_id(int(socket.corridor_id))
+		if corridor.is_empty(): continue
+		var key := "campaign_full_cover_%d" % int(corridor.id)
+		var gallery: Dictionary = _joined_room_wall_data.get(key, {})
+		if not gallery.has("oxide46_old_rings") or not gallery.has("inner_rings"): continue
+		var endpoint := 0 if int(corridor.a) == int(cave.id) else 1
+		var previous: PackedVector3Array = gallery.oxide46_old_rings[endpoint]
+		var current: PackedVector3Array = gallery.inner_rings[0 if endpoint == 0 else gallery.inner_rings.size() - 1]
+		var origin: Vector2 = gallery.origin
+		for sample in [0, 1]:
+			var ring: PackedVector3Array = previous if sample == 0 else current
+			if ring.size() < 2: continue
+			var tint := Color(1.0, 0.58, 0.08) if sample == 0 else Color(0.15, 0.70, 1.0)
+			# Draw the actual arch and its ground chord, not the room perimeter.
+			var arch := PackedVector2Array()
+			for vertex in ring: arch.append(_oxide46_ring_screen(origin, vertex))
+			arch.append(arch[0])
+			_oxide39_calibration_line(arch, tint, cursor)
+			cursor += 1
+
+# OXIDAT_30: visual-only ground decals, no world mutation.
+const OXIDE30_DECALS := [
+	preload("res://assets/biomes/oxidized/textures/decals30/detail_01.png"),
+	preload("res://assets/biomes/oxidized/textures/decals30/detail_02.png"),
+	preload("res://assets/biomes/oxidized/textures/decals30/detail_03.png"),
+	preload("res://assets/biomes/oxidized/textures/decals30/detail_04.png"),
+	preload("res://assets/biomes/oxidized/textures/decals30/detail_05.png"),
+	preload("res://assets/biomes/oxidized/textures/decals30/detail_06.png"),
+]
+var _oxide30_cache: Dictionary = {}
+var _oxide30_context: int = -1
+func _draw_oxide30_decals(cave: Dictionary) -> void:
+	var context := hash([world.seed, current_level])
+	if _oxide30_context != context:
+		_oxide30_cache.clear()
+		_oxide30_context = context
+	if not _oxide30_cache.has(cave.id):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([world.seed, current_level, cave.id, "oxide34_decals"])
+		var contour: PackedVector2Array = cave.contour
+		var bounds := Rect2(contour[0], Vector2.ZERO)
+		for vertex in contour:
+			bounds = bounds.expand(vertex)
+		var reserved := _room_site_reservations(cave.id)
+		var details: Array[Dictionary] = []
+		var target := clampi(roundi(bounds.get_area() / 1600.0), 3, 10)
+		for attempt in range(target * 48):
+			if details.size() >= target:
+				break
+			var slot := rng.randi_range(0, 5)
+			var width := rng.randf_range(22.0, 34.0) if slot < 2 else rng.randf_range(12.0, 20.0) if slot < 4 else rng.randf_range(12.0, 22.0)
+			var point: Vector2 = cave.position + Vector2(rng.randf_range(bounds.position.x, bounds.end.x), rng.randf_range(bounds.position.y, bounds.end.y))
+			if not _point_inside_cave_id(point, cave.id):
+				continue
+			var edge := _distance_to_cave_boundary(point, cave)
+			if edge < maxf(5.0, width * 0.30) or edge > maxf(14.0, minf(bounds.size.x, bounds.size.y) * 0.22):
+				continue
+			# Decorative decals do not require the solid-prop clearance policy.
+			if _access_overlaps_object(point, int(cave.id), width * 0.25):
+				continue
+			var blocked := false
+			if _is_biome_workshop(cave.id):
+				var footprint := _biome_base_footprint(cave)
+				if footprint.size() >= 3:
+					if Geometry2D.is_point_in_polygon(point, footprint):
+						blocked = true
+					for k in range(footprint.size()):
+						if point.distance_to(Geometry2D.get_closest_point_to_segment(point, footprint[k], footprint[(k + 1) % footprint.size()])) < width * 0.35:
+							blocked = true
+			for lamp in _room_lamp_locations(cave):
+				if point.distance_to(lamp) < 8.0 + width * 0.25:
+					blocked = true
+			for ravine in world.get("ravines_v1", []):
+				if int(ravine.get("cave_id", -1)) == int(cave.id) and point.distance_to(ravine.position) < 31.0 + width * 0.3:
+					blocked = true
+			for corridor in world.corridors:
+				if corridor.a == cave.id or corridor.b == cave.id:
+					var mouth: Vector2 = corridor.exit_a if corridor.a == cave.id else corridor.exit_b
+					if point.distance_to(mouth) < maxf(12.0, float(corridor.width) * 0.5) + width * 0.35:
+						blocked = true
+			for site in reserved:
+				if point.distance_to(site) < width * 0.5 + 15.0:
+					blocked = true
+			for detail in details:
+				if point.distance_to(detail.point) < (width + float(detail.width)) * 0.27:
+					blocked = true
+			if blocked:
+				continue
+			details.append({"point": point, "width": width, "slot": slot})
+		_oxide30_cache[cave.id] = details
+	_oxide32_normal_counts[cave.id] = 0
+	for detail in _oxide30_cache[cave.id]:
+		var point: Vector2 = detail.point
+		# Do not paint unrevealed ground, including the corners of the decal.
+		var radius: float = float(detail.width) * 0.5
+		if not analysis_mode:
+			if not (_is_revealed(point) and _is_revealed(point + Vector2(radius, radius)) and _is_revealed(point - Vector2(radius, radius)) and _is_revealed(point + Vector2(radius, -radius)) and _is_revealed(point + Vector2(-radius, radius))):
+				continue
+		var size := Vector2(float(detail.width), float(detail.width) * 0.667) * zoom_level
+		var center := _world_to_screen(point)
+		var art: Texture2D = OXIDE30_DECALS[int(detail.slot)]
+		draw_texture_rect(art, Rect2(center - size * 0.5, size), false, Color(1.0, 0.98, 0.95, 0.72 if int(detail.slot) < 2 else 0.93))
+		_oxide32_normal_counts[cave.id] = int(_oxide32_normal_counts[cave.id]) + 1
+
 
 # V172 EXPERIMENTAL — Revestiment visual exclusiu de les sales.
 # No desplacem boques ni parets físiques: tot es recolza en els spans originals.
@@ -6787,7 +7321,7 @@ func _prepare_pixel_mouths(rooms: Array[Dictionary]) -> void:
 		return
 	var mouths: Array[Dictionary] = []
 	for room in rooms:
-		for exit_info in _visible_exits_for_cave(int(room.id)):
+		for exit_info in _oxide55_visual_exits(int(room.id)):
 			if not _v176_should_draw_procedural_mouth(int(room.id), exit_info):
 				continue
 			var mouth_point: Vector2 = Vector2(exit_info.position)
@@ -7047,6 +7581,10 @@ func _v220_draw_natural_gallery_mouth(cave_id: int, exit_info: Dictionary, corri
 		light_anchor -= depth_offset
 	var bounds := Rect2(texture_origin, image_size)
 	if register_state:
+		# OXIDAT_49: the gallery painter is a CanvasItem above this painted mouth.
+		# Protect only the opaque sprite of the connected rear opening, never the front collar.
+		if _biome_at_depth(current_level) == 1 and not is_back and outward.y < -0.15:
+			_oxide49_rear_mouth_guards.append({"corridor_id": int(corridor.id), "sprite": sprite, "to_sprite": texture_to_screen.affine_inverse(), "origin": texture_origin, "size": image_size})
 		# La roca antiga de la boca i la paret frontal es retallen sota tot el
 		# sprite, no només sota els dorsos, perquè el marc pixel quedi al davant.
 		_back_mouth_cutaways.append({
@@ -7064,7 +7602,11 @@ func _v220_draw_natural_gallery_mouth(cave_id: int, exit_info: Dictionary, corri
 	if register_only:
 		return
 	draw_set_transform_matrix(texture_to_screen)
-	if is_back or pilot == "natural_open_09":
+	# OXIDAT_36: the PNG carries its own organic feather; the old ellipse
+	# clipped some calibrated rock silhouettes. Keep all original transforms.
+	# OXIDAT_38: use the calibrated mouth in its normal draw order. The
+	# lower room perimeter must be able to occlude the front-facing rim.
+	if _biome_at_depth(current_level) == 1 or is_back or pilot == "natural_open_09":
 		draw_texture(sprite, texture_origin)
 	else:
 		draw_mesh(_v220_mouth_rim_mesh(image_size, pilot == "natural_open_08"), sprite, Transform2D(0.0, texture_origin))
@@ -7457,6 +7999,9 @@ func _draw_isometric_room_terrain(cave: Dictionary, occupied: bool) -> void:
 		var contour_tint := Color("25323d") if floor_biome in [4,7] else Color("432e2c")
 		draw_colored_polygon(known_contour, contour_tint)
 	_draw_isometric_floor(cave, min_cell_x, max_cell_x, min_cell_y, max_cell_y, floor_tint)
+	# OXIDAT_31: active procedural renderer, immediately above the floor.
+	if floor_biome == 1:
+		_draw_oxide30_decals(cave)
 	# Les vetes del terreny es dibuixen realment, sota els objectes.
 	_draw_visible_ground_veins(cave)
 	# Relleu 3D procedural antic desactivat: el terra i les vetes es dibuixen amb textures pixel art.
@@ -8130,20 +8675,26 @@ func _tick_room_light_install(delta: float) -> void:
 		_room_light_job.clear()
 		return
 	if float(_room_light_job.elapsed) < 0.0:
-		if _cave_lighting.room_reveal_progress(current_cave_id) < ROOM_LIGHT_DRONE_LAUNCH_PROGRESS:
+		var oxide54_drone_reveal: bool = _biome_at_depth(current_level) == 1
+		if not oxide54_drone_reveal and _cave_lighting.room_reveal_progress(current_cave_id) < ROOM_LIGHT_DRONE_LAUNCH_PROGRESS:
 			return
-		_room_light_job.origin = unit_position
+		if not oxide54_drone_reveal:
+			_room_light_job.origin = unit_position
 		_room_light_job.elapsed = 0.0
 		var farthest := 0.0
 		for target in _room_light_job.targets:
-			farthest = maxf(farthest, unit_position.distance_to(Vector2(target)))
+			farthest = maxf(farthest, Vector2(_room_light_job.origin).distance_to(Vector2(target)))
 		_room_light_job.farthest = farthest
 		var front_span: float = _cave_lighting.reveal_radius + 32.0 if _cave_lighting.reveal_cave_id == current_cave_id else farthest
 		_room_light_job.front_span = front_span
 		_room_light_job.speed = maxf(1.0, front_span / preload("res://scripts/cave_lighting.gd").ROOM_REVEAL_SECONDS)
 		var front: float = _cave_lighting.room_reveal_front_progress(current_cave_id)
-		if front < 1.0:
-			_room_light_job.launch_front = front
+		if oxide54_drone_reveal:
+			# Complete the longest flight before the final fog fade.
+			_room_light_job.speed = maxf(1.0, farthest / 2.35)
+		else:
+			if front < 1.0:
+				_room_light_job.launch_front = front
 		queue_redraw()
 		return
 	if _room_light_job.has("launch_front"):
@@ -8156,6 +8707,8 @@ func _tick_room_light_install(delta: float) -> void:
 	_room_light_job.distance = _room_light_drone_distance() + float(_room_light_job.speed) * delta
 	queue_redraw()
 	if _room_light_drone_distance() >= float(_room_light_job.farthest) + float(_room_light_job.speed) * ROOM_LIGHT_DRONE_FADE:
+		if _biome_at_depth(current_level) == 1 and _cave_lighting.room_reveal_progress(current_cave_id) < 1.0:
+			return
 		var lit_rooms: Dictionary = world.get("drone_lit_rooms", {})
 		lit_rooms[current_cave_id] = true
 		world["drone_lit_rooms"] = lit_rooms
@@ -8345,6 +8898,8 @@ func _level_access_label(cave_id: int, short: bool = false) -> String:
 	if cave_id != world.entry:
 		if not _biome_exit_is_ready():
 			return "Equip pendent" if short else "DESCENS BLOQUEJAT · PREPARA L’EQUIP"
+		if CampaignRules.is_boundary(current_level) and not discovered_biomes.has(_next_biome_id()):
+			return "Descens desconegut" if short else "DESCENS DESCONEGUT"
 		var depth := -(current_level + 1)
 		if _is_unopened_shaft(cave_id):
 			return "Forat · %d" % depth if short else ("BAIXA AMB L’ESCALA · %d" % depth if _ladder_uses_left() > 0 else "ESCALA ESGOTADA")
@@ -8508,6 +9063,9 @@ func _draw_isometric_floor(cave: Dictionary, min_x: int, max_x: int, min_y: int,
 	for point in cave.contour:
 		room_shape.append(cave.position + point)
 	var texture := _get_cave_room_floor_texture(cave.id)
+	if _biome_at_depth(current_level) == 1:
+		texture = _oxide41_pixel_floor(texture)
+	var oxide_room: Dictionary = cave if _biome_at_depth(current_level) == 1 else {}
 	var previous_repeat := texture_repeat
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	for y in range(min_y, max_y + 1):
@@ -8523,10 +9081,52 @@ func _draw_isometric_floor(cave: Dictionary, min_x: int, max_x: int, min_y: int,
 				cell_center + Vector2(-half_tile, half_tile)
 			])
 			for clipped_shape in Geometry2D.intersect_polygons(world_points, room_shape):
-				_draw_textured_floor_shape(clipped_shape, texture, tint)
+				_draw_textured_floor_shape(clipped_shape, texture, tint, oxide_room)
 	texture_repeat = previous_repeat
 
-func _draw_textured_floor_shape(shape: PackedVector2Array, texture: Texture2D, tint: Color) -> void:
+# OXIDAT_29: world-space floor weathering, restricted to rooms of biome 1.
+# Cache immutable shading samples; no terrain, collision or discovery changes.
+var _oxide29_floor_samples: Dictionary = {}
+var _oxide29_floor_context: int = -1
+func _oxide29_floor_tint(point: Vector2, cave: Dictionary) -> Color:
+	var context := hash([world.seed, current_level])
+	if _oxide29_floor_context != context:
+		_oxide29_floor_samples.clear()
+		_oxide29_floor_context = context
+	var key := Vector3i(int(cave.id), roundi(point.x * 4.0), roundi(point.y * 4.0))
+	if _oxide29_floor_samples.has(key):
+		return _oxide29_floor_samples[key]
+	var q := point - Vector2(cave.position)
+	var phase := float(posmod(hash([world.seed, cave.id]), 997)) * 0.037
+	# Broad, overlapping deposits plus modest finer grain. World coordinates
+	# keep them continuous across triangulation and reveal-cell boundaries.
+	var broad := sin(q.x * 0.043 + sin(q.y * 0.031 + phase) * 1.7 + phase) * cos(q.y * 0.052 - phase * 0.7)
+	var medium := sin(q.x * 0.111 + q.y * 0.079 + phase * 2.0) * sin(q.y * 0.097 - q.x * 0.037)
+	var dust := smoothstep(-0.2, 0.72, broad * 0.78 + medium * 0.22)
+	var compact := smoothstep(0.0, 0.85, -broad * 0.7 + medium * 0.3)
+	var shade := Color(1.0, 1.0, 1.0).lerp(Color(1.11, 1.16, 1.19), dust * 0.80).lerp(Color(0.75, 0.78, 0.80), compact * 0.65)
+	var contour: PackedVector2Array = cave.contour
+	var distance := 1000000.0
+	for i in range(contour.size()):
+		var a := contour[i]
+		var b := contour[(i + 1) % contour.size()]
+		if a.distance_squared_to(b) > 0.0001:
+			distance = minf(distance, q.distance_to(Geometry2D.get_closest_point_to_segment(q, a, b)))
+	var edge_depth := maxf(12.0, float(world.cell_size) * 1.35) * (1.0 + 0.18 * medium)
+	var contact := 1.0 - smoothstep(0.0, edge_depth, distance)
+	# Keep the approach to every procedural mouth open and naturally lit.
+	for corridor in world.corridors:
+		if corridor.a == cave.id or corridor.b == cave.id:
+			var mouth: Vector2 = corridor.exit_a if corridor.a == cave.id else corridor.exit_b
+			var width := maxf(float(corridor.width), float(world.cell_size))
+			contact *= smoothstep(width * 0.55, width * 1.15 + edge_depth, point.distance_to(mouth))
+	shade = shade.lerp(Color(0.66, 0.62, 0.60), contact * 0.58)
+	if _oxide29_floor_samples.size() >= 45000:
+		_oxide29_floor_samples.clear()
+	_oxide29_floor_samples[key] = shade
+	return shade
+
+func _draw_textured_floor_shape(shape: PackedVector2Array, texture: Texture2D, tint: Color, oxide_room: Dictionary = {}) -> void:
 	var triangles := Geometry2D.triangulate_polygon(shape)
 	for index in range(0, triangles.size(), 3):
 		var triangle := PackedVector2Array()
@@ -8536,12 +9136,14 @@ func _draw_textured_floor_shape(shape: PackedVector2Array, texture: Texture2D, t
 			var world_point: Vector2 = shape[triangles[index + vertex_index]]
 			triangle.append(_world_to_screen(world_point))
 			uvs.append(_floor_material_uv(world_point, texture))
-			colors.append(tint)
+			colors.append(tint * _oxide29_floor_tint(world_point, oxide_room) if not oxide_room.is_empty() else tint)
 		draw_polygon(triangle, colors, uvs, texture)
 
 var _floor_mesh_cache := {}
 func _draw_textured_cave_floor(cave: Dictionary, tint: Color) -> void:
 	var texture := _get_cave_room_floor_texture(cave.id)
+	if _biome_at_depth(current_level) == 1:
+		texture = _oxide41_pixel_floor(texture)
 	var key := hash([world.seed,current_level,cave.id,cave.contour,texture,_procedural_test_floor_shapes])
 	if not _floor_mesh_cache.has(key):
 		if _floor_mesh_cache.size()>80: _floor_mesh_cache.clear()
@@ -8549,13 +9151,41 @@ func _draw_textured_cave_floor(cave: Dictionary, tint: Color) -> void:
 		arrays.resize(Mesh.ARRAY_MAX)
 		var vertices := PackedVector3Array()
 		var uvs := PackedVector2Array()
-		for point in cave.contour:
-			var local := _render_project_relative(cave.position+point,cave.position)
-			vertices.append(Vector3(local.x,local.y,0))
-			uvs.append(_floor_material_uv(cave.position+point,texture))
+		if _biome_at_depth(current_level) == 1:
+			var contour: PackedVector2Array = cave.contour
+			var bounds := Rect2(contour[0], Vector2.ZERO)
+			for point in contour:
+				bounds = bounds.expand(point)
+			var step := maxf(8.0, float(world.cell_size))
+			var colors := PackedColorArray()
+			var indices := PackedInt32Array()
+			for iy in range(floori(bounds.position.y / step), ceili(bounds.end.y / step)):
+				for ix in range(floori(bounds.position.x / step), ceili(bounds.end.x / step)):
+					var a := Vector2(ix * step, iy * step)
+					var cell := PackedVector2Array([a, a + Vector2(step, 0), a + Vector2(step, step), a + Vector2(0, step)])
+					for shape in Geometry2D.intersect_polygons(cell, contour):
+						var tris := Geometry2D.triangulate_polygon(shape)
+						if tris.is_empty():
+							continue
+						var offset := vertices.size()
+						for point in shape:
+							var wp: Vector2 = cave.position + point
+							var local := _render_project_relative(wp, cave.position)
+							vertices.append(Vector3(local.x, local.y, 0))
+							uvs.append(_floor_material_uv(wp, texture))
+							colors.append(_oxide29_floor_tint(wp, cave))
+						for tri in tris:
+							indices.append(offset + tri)
+			arrays[Mesh.ARRAY_COLOR] = colors
+			arrays[Mesh.ARRAY_INDEX] = indices
+		else:
+			for point in cave.contour:
+				var local := _render_project_relative(cave.position+point,cave.position)
+				vertices.append(Vector3(local.x,local.y,0))
+				uvs.append(_floor_material_uv(cave.position+point,texture))
+			arrays[Mesh.ARRAY_INDEX]=Geometry2D.triangulate_polygon(cave.contour)
 		arrays[Mesh.ARRAY_VERTEX]=vertices
 		arrays[Mesh.ARRAY_TEX_UV]=uvs
-		arrays[Mesh.ARRAY_INDEX]=Geometry2D.triangulate_polygon(cave.contour)
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 		_floor_mesh_cache[key]=mesh
@@ -8607,7 +9237,45 @@ func _get_cave_room_floor_texture(cave_id: int) -> Texture2D:
 		return biome_material_textures[profile]
 	return _get_cave_floor_texture(cave_id)
 
+# OXIDAT_43: fine material-space pixels with restrained local definition.
+# Gallery and object textures keep their original material and filtering.
+var _oxide41_floor_cache: Dictionary = {}
+var _oxide41_floor_periods: Dictionary = {}
+func _oxide41_pixel_floor(source: Texture2D) -> Texture2D:
+	if source == null:
+		return source
+	if _oxide41_floor_cache.has(source):
+		return _oxide41_floor_cache[source]
+	var image := source.get_image()
+	if image == null or image.is_empty():
+		return source
+	if image.is_compressed() and image.decompress() != OK:
+		return source
+	image.convert(Image.FORMAT_RGBA8)
+	var period := 1.0 / _floor_material_uv(Vector2(1.0, 0.0), source).x
+	var cells := clampi(roundi(period / 0.345), 8, 768)
+	image.resize(cells, cells, Image.INTERPOLATE_LANCZOS)
+	var reference := image.duplicate() as Image
+	for y in range(cells):
+		for x in range(cells):
+			var color := reference.get_pixel(x, y)
+			# Periodic neighbours avoid sharpening seams at the material tile edges.
+			var average := (reference.get_pixel(posmod(x - 1, cells), y) + reference.get_pixel(posmod(x + 1, cells), y) + reference.get_pixel(x, posmod(y - 1, cells)) + reference.get_pixel(x, posmod(y + 1, cells))) * 0.25
+			color.r = clampf(color.r + (color.r - average.r) * 0.22, 0.0, 1.0)
+			color.g = clampf(color.g + (color.g - average.g) * 0.22, 0.0, 1.0)
+			color.b = clampf(color.b + (color.b - average.b) * 0.22, 0.0, 1.0)
+			color.r = roundf(color.r * 31.0) / 31.0
+			color.g = roundf(color.g * 31.0) / 31.0
+			color.b = roundf(color.b * 31.0) / 31.0
+			image.set_pixel(x, y, color)
+	var result := ImageTexture.create_from_image(image)
+	_oxide41_floor_cache[source] = result
+	_oxide41_floor_periods[result] = period
+	return result
+
 func _floor_material_uv(point: Vector2, texture: Texture2D) -> Vector2:
+	if _oxide41_floor_periods.has(texture):
+		return point / float(_oxide41_floor_periods[texture])
 	# UVs are normalized: one complete material tile covers a fixed world area.
 	var period := OXIDIZED_FLOOR_WORLD_PERIOD if texture in [OXIDIZED_FLOOR_TEXTURE, CRYSTALLINE_FLOOR_TEXTURE, _v151_oxidized_gallery_floor, _crystal_preview_floor, _glacial_floor] or texture in biome_material_textures.values() or texture in _gardens_floor_cache.values() or texture in OXIDIZED_FLOORS or texture in CRYSTALLINE_FLOORS or texture in GLACIAL_FLOORS or BIOME_ART.is_material(texture) else 256.0
 	return point / period
@@ -8725,6 +9393,96 @@ func _ensure_access_clearance() -> void:
 # generacio o en carregar una partida, pero no a cada fotograma.
 var _v31_prepared_world: Dictionary = {}
 
+
+# GRAPHICS 07: reserve the whole entrance approach and the projected mouth,
+# not just the centre of its floor socket. Independent of zoom and discovery.
+func _v07_prop_hits_entrance(point: Vector2, cave: Dictionary, width: float, height: float) -> bool:
+	var radius: float = width * 0.5
+	for corridor in world.corridors:
+		if int(corridor.a) != int(cave.id) and int(corridor.b) != int(cave.id): continue
+		var first: bool = int(corridor.a) == int(cave.id)
+		var mouth: Vector2 = corridor.exit_a if first else corridor.exit_b
+		var door: Dictionary = corridor.get("door_a" if first else "door_b", {})
+		var axis: Vector2 = Vector2(door.get("direction", mouth - Vector2(cave.position))).normalized()
+		if axis.length_squared() < 0.001: axis = (mouth - Vector2(cave.position)).normalized()
+		var passage: float = Generator.gallery_width_at(corridor, mouth)
+		var inward_end: Vector2 = mouth - axis * maxf(36.0, passage * 1.15)
+		if point.distance_to(Geometry2D.get_closest_point_to_segment(point, mouth + axis * 8.0, inward_end)) < radius + passage * 0.5 + 8.0:
+			return true
+		var art_width: float = clampf(passage * 1.30, 42.0, 118.0)
+		var relative: Vector2 = _render_project_relative(point, mouth)
+		var prop_box := Rect2(relative - Vector2(radius, height * 0.93), Vector2(width, height))
+		var mouth_box := Rect2(Vector2(-art_width * 0.60, -art_width * 1.05), Vector2(art_width * 1.20, art_width * 1.32))
+		if prop_box.intersects(mouth_box): return true
+	return false
+
+
+func _v07_entrance_prop_width(item: Dictionary, collection: String) -> float:
+	var width: float = float(item.get("rock_visible_width_v3", 0.0))
+	if bool(item.get("landmark", false)):
+		return width if width > 0.0 else 46.0 * float(item.get("rock_visual_scale_v1", 1.0))
+	if width > 0.0: return width
+	if collection == "ambience_v1":
+		return (17.0 if int(item.get("kind", 0)) == 0 else 23.0) * float(item.get("rock_visual_scale_v1", 1.0))
+	return maxf(12.0, float(item.get("visual_radius", item.get("radius", 6.0))) * 1.75)
+
+
+func _v07_clear_entrance_props() -> void:
+	if _biome_at_depth(current_level) != 1 or bool(world.get("entrance_prop_clearance_v07", false)): return
+	var released: Dictionary = {}
+	var grid: Vector2i = world.grid_size
+	var step: float = float(world.cell_size)
+	var removed: int = 0
+	for collection in ["solid_room_rocks_v1", "ambience_v1"]:
+		var kept: Array[Dictionary] = []
+		for item in world.get(collection, []):
+			var room_id: int = int(item.get("cave_id", -1))
+			var width: float = _v07_entrance_prop_width(item, collection)
+			var cells: Array = item.get("blocked_cells", [])
+			var eligible: bool = (bool(item.get("landmark", false)) or width >= 32.0) and not cells.is_empty()
+			if collection == "ambience_v1" and int(item.get("kind", -1)) not in [0, 1] and not bool(item.get("landmark", false)): eligible = false
+			if not eligible or room_id < 0 or room_id >= world.caves.size():
+				kept.append(item)
+				continue
+			var height: float = width * 1.25
+			var path: String = str(item.get("oxide_art_v4", ""))
+			if not path.is_empty():
+				var art: Texture2D = _environment_verified_texture(path)
+				if art != null:
+					var src: Rect2 = _oxidized_visible_source(art)
+					if src.size.x > 0.0: height = width * src.size.y / src.size.x
+			if not _v07_prop_hits_entrance(Vector2(item.position), world.caves[room_id], width, height):
+				kept.append(item)
+				continue
+			for raw_cell in cells:
+				var c: Vector2i = raw_cell
+				if c.x >= 0 and c.y >= 0 and c.x < grid.x and c.y < grid.y:
+					released[c] = true
+			if bool(item.get("landmark", false)):
+				world["unique_landmark_v1"] = {}
+			removed += 1
+		world[collection] = kept
+	if not released.is_empty():
+		var mask: PackedByteArray = world.walkable_mask.duplicate()
+		var terrain: PackedByteArray = world.terrain_mask
+		for raw_cell in released:
+			var c: Vector2i = raw_cell
+			var idx: int = c.y * grid.x + c.x
+			if terrain[idx] == 0 or world.get("base_solid_cells_v1", []).has(c): continue
+			var sample: Vector2 = (Vector2(c) + Vector2.ONE * 0.5) * step
+			var occupied: bool = false
+			for group in ["solid_room_rocks_v1", "ambience_v1", "ancient_ruins_v1", "obstacles", "ravines_v1", "martian_relics_v1"]:
+				for other in world.get(group, []):
+					if other.get("blocked_cells", []).has(c): occupied = true
+					if group == "obstacles" and sample.distance_to(Vector2(other.position)) <= float(other.radius): occupied = true
+					if group == "ravines_v1" and Geometry2D.is_point_in_polygon(sample, other.polygon): occupied = true
+			if not occupied: mask[idx] = 1
+		world.walkable_mask = mask
+		fauna_safe_paths.clear()
+	world["entrance_prop_clearance_v07"] = true
+	if removed > 0: print("[SUBTERRA] Entrance decorations removed: ", removed)
+
+
 func _ensure_solid_room_rocks() -> void:
 	preload("res://scripts/room_profile_distribution.gd").ensure(world, current_level)
 	if not surface_mode and not world.is_empty() and is_same(_v31_prepared_world, world):
@@ -8739,6 +9497,7 @@ func _ensure_solid_room_rocks() -> void:
 			_ensure_scaled_rock_footprints()
 			_ensure_oxide_atlas_room_rocks_v5()
 			_ensure_oxide_room_details()
+			_v07_clear_entrance_props()
 			render_lamp_locations.clear()
 			render_room_lights.clear()
 			fauna_safe_paths.clear()
@@ -8825,6 +9584,7 @@ func _ensure_solid_room_rocks() -> void:
 	_ensure_scaled_rock_footprints()
 	_ensure_oxide_atlas_room_rocks_v5()
 	_ensure_oxide_room_details()
+	_v07_clear_entrance_props()
 	render_lamp_locations.clear()
 	render_room_lights.clear()
 	fauna_safe_paths.clear()
@@ -9239,6 +9999,7 @@ func _ensure_oxide_atlas_room_rocks_v5() -> void:
 					if point.distance_to(cave.position) < radius + 8.0: continue
 					if _behind_front_room_wall(point,cave): continue
 					if not _fixture_point_is_clear(point, cave, radius + 2.0): continue
+					if _v07_prop_hits_entrance(point, cave, width, height): continue
 					if point.distance_to(unit_position) < radius + step * 1.5: continue
 					var safe: bool = true
 					# A full open ring ensures the new blocker cannot sever a route.
@@ -9304,14 +10065,61 @@ func _ensure_oxide_atlas_room_rocks_v5() -> void:
 	fauna_safe_paths.clear()
 	print("[SUBTERRA ROCK V5] atlas formations=",added," distribution=",usage," reference height=",_oxide_explorer_reference_height_v5())
 
+# OXIDAT_49: cache a robust contact point from the lower opaque silhouette.
+# Sampling central columns avoids transparent padding, feathered shadows and isolated fragments.
+var _oxide49_foot_cache: Dictionary = {}
+func _oxide49_foot_uv(texture: Texture2D, source: Rect2, fallback: float) -> Vector2:
+	var key: Array = [texture.get_instance_id(), source, fallback]
+	if _oxide49_foot_cache.has(key): return _oxide49_foot_cache[key]
+	var foot := Vector2(0.5, fallback)
+	var image: Image = texture.get_image()
+	if image == null or image.is_empty(): return foot
+	if image.is_compressed():
+		if image.decompress() != OK: return foot
+	var area := Rect2i(source).intersection(Rect2i(Vector2i.ZERO, image.get_size()))
+	if area.size.x < 2 or area.size.y < 2: return foot
+	var bottom_rows: Array[float] = []
+	for column in range(25):
+		var t: float = lerpf(0.18, 0.82, float(column) / 24.0)
+		var x: int = area.position.x + clampi(int(float(area.size.x - 1) * t), 0, area.size.x - 1)
+		for y in range(area.end.y - 1, area.position.y - 1, -1):
+			if image.get_pixel(x, y).a >= 0.68:
+				bottom_rows.append((float(y - area.position.y) + 0.5) / float(area.size.y))
+				break
+	if bottom_rows.size() >= 5:
+		bottom_rows.sort()
+		foot.y = clampf(bottom_rows[int(float(bottom_rows.size() - 1) * 0.66)], 0.45, 0.995)
+	_oxide49_foot_cache[key] = foot
+	return foot
+
+# A single tight contact shadow avoids the detached double shadow of atlas rocks.
+func _oxide49_rock_contact(foot: Vector2, width_px: float, strength: float = 1.0) -> void:
+	var radius: float = maxf(0.5, width_px * 0.43)
+	if not get_viewport_rect().grow(radius * 2.0).has_point(foot): return
+	var fan: ArrayMesh = preload("res://scripts/cave_visual_style.gd").contact_mesh()
+	var center: Vector2 = foot - Vector2(0.0, radius * 0.10)
+	var extent := Vector2(radius, maxf(0.5, radius * 0.22))
+	draw_mesh(fan, null, Transform2D(Vector2(extent.x, 0), Vector2(0, extent.y), center), Color(0.075, 0.035, 0.018, 0.45 * strength))
+
 func _draw_oxide_atlas_formation_v5(item: Dictionary) -> void:
 	var variant: int = int(item.oxide_atlas_variant_v5)
 	var width: float = float(item.rock_visible_width_v3)
 	var anchor: Vector2 = _world_to_screen(item.position)
 	var stone: Dictionary = {"variant":variant,"width":width,"tint":1.0}
-	preload("res://scripts/cave_rubble.gd").draw(self,stone,anchor,zoom_level,1)
+	var rubble = preload("res://scripts/cave_rubble.gd")
+	var source: Rect2 = rubble.regions()[variant]
+	var box: Rect2 = rubble.sprite_rect(stone, anchor, zoom_level)
+	if _biome_at_depth(current_level) == 1 and _oxide47_mode == 0:
+		var art: Texture2D = rubble.ATLAS
+		var foot_uv: Vector2 = _oxide49_foot_uv(art, source, 0.89)
+		box.position = (anchor - box.size * foot_uv).round()
+		_oxide49_rock_contact(box.position + box.size * foot_uv, box.size.x)
+		draw_texture_rect_region(art, box, source, Color(0.90, 0.86, 0.82))
+	else:
+		_oxidat35_contact(anchor, width * zoom_level, 1.0)
+		rubble.draw(self, stone, anchor, zoom_level, 1)
 	if _rock_scale_diagnostic_v5:
-		_record_rock_scale_v5("atlas %02d" % (variant+1),OXIDE_ATLAS_V5_PATH,preload("res://scripts/cave_rubble.gd").regions()[variant],preload("res://scripts/cave_rubble.gd").sprite_rect(stone,anchor,zoom_level),item.position)
+		_record_rock_scale_v5("atlas %02d" % (variant+1), OXIDE_ATLAS_V5_PATH, source, box, item.position)
 
 var _rock_scale_diagnostic_v5: bool = false
 var _rock_scale_diag_seen_v5: Dictionary = {}
@@ -9375,7 +10183,15 @@ func _oxidized_visible_source(texture: Texture2D) -> Rect2:
 func _draw_oxidized_rock_visible(texture: Texture2D, point: Vector2, width: float, pivot: float, diagnostic_path: String = "", family: String = "rock") -> void:
 	var source: Rect2 = _oxidized_visible_source(texture)
 	var extent: Vector2 = Vector2(width, width * source.size.y / source.size.x) * zoom_level
-	var box: Rect2 = Rect2((_world_to_screen(point) - extent * Vector2(0.5, pivot)).round(), extent)
+	var anchor: Vector2 = _world_to_screen(point)
+	var foot_uv := Vector2(0.5, pivot)
+	var corrected: bool = _biome_at_depth(current_level) == 1 and _oxide47_mode == 0
+	if corrected: foot_uv = _oxide49_foot_uv(texture, source, pivot)
+	var box: Rect2 = Rect2((anchor - extent * foot_uv).round(), extent)
+	if corrected:
+		_oxide49_rock_contact(box.position + box.size * foot_uv, extent.x, 0.92 if family.begins_with("ambient") else 1.0)
+	elif _biome_at_depth(current_level) == 1:
+		_oxidat35_contact(anchor, extent.x, 0.92 if family.begins_with("ambient") else 1.0)
 	draw_texture_rect_region(texture, box, source, Color.WHITE)
 	if _rock_scale_diagnostic_v5: _record_rock_scale_v5(family,diagnostic_path,source,box,point)
 
@@ -9471,6 +10287,7 @@ func _ensure_scaled_rock_footprints() -> void:
 					var anchor := Vector2i((raw/step).floor())
 					var point: Vector2 = (Vector2(anchor)+Vector2.ONE*0.5)*step
 					if not _point_inside_cave_id(point,target_id) or _distance_to_cave_boundary(point,cave)<clearance or _access_overlaps_object(point,target_id,clearance): continue
+					if _v07_prop_hits_entrance(point, cave, target_width, target_width * 1.25): continue
 					var safe: bool = true
 					for corridor in world.corridors:
 						if corridor.a == target_id and point.distance_to(corridor.exit_a)<clearance+24.0: safe = false
@@ -9630,7 +10447,7 @@ func _room_exit_uses_full_gallery(corridor_id: int) -> bool:
 
 func _room_wall_openings(cave: Dictionary, exits: Array[Dictionary]) -> Array[PackedVector2Array]:
 	var openings: Array[PackedVector2Array] = []
-	if _procedural_gallery_test:
+	if _procedural_gallery_test and not _lab73:
 		return openings # Continuous perimeter: no passage cuts in this diagnostic.
 	for exit_info in exits:
 		var corridor := _corridor_by_id(exit_info.corridor_id)
@@ -9834,11 +10651,9 @@ func _draw_scenery_image(view: SubViewport, origin: Vector2, reveal_player: bool
 			# They should already carry the index; fail closed if an old cache does not.
 			view.set_meta("occlusion_geometry", {"faces": [], "bins": {}, "target_cache": {}})
 	var masks: Array = helper.masks(view.get_meta("occlusion_geometry"),_scenery_occlusion_targets,_procedural_test_floor_point(origin))
-	var camera: Camera3D = view.get_meta("camera")
-	var scale := camera.size / float(view.size.x) * zoom_level
-	var anchor := _world_to_screen(origin) - camera.unproject_position(Vector3.ZERO) * scale
-	var size := Vector2(view.size) * scale
-	var local_offset := camera.unproject_position(Vector3.ZERO) * scale
+	var projection := _oxide57_view_projection(view)
+	var local_offset := Vector2(projection.offset) * zoom_level
+	var anchor := _world_to_screen(origin) - local_offset
 	for mask in masks:
 		mask.center = (Vector2(mask.center) * zoom_level + local_offset).round()
 		mask.radius *= zoom_level
@@ -9859,12 +10674,19 @@ func _draw_scenery_image(view: SubViewport, origin: Vector2, reveal_player: bool
 	painter.visible=true
 	painter.texture=view.get_meta("prepared_texture", view.get_texture())
 	painter.position=anchor
-	var image_clip:=PackedVector2Array()
-	for point in clip: image_clip.append(point*zoom_level+local_offset)
-	var geometry_key:=hash([size,image_clip])
+	# OXIDAT_51: mesh in projected world units. Zoom only changes the CanvasItem transform.
+	var mesh_size := Vector2(projection.extent)
+	var mesh_offset := Vector2(projection.offset)
+	var image_clip := PackedVector2Array()
+	for point in clip: image_clip.append(point + mesh_offset)
+	var geometry_key := hash([mesh_size, image_clip])
 	if painter.get_meta("geometry_key",0)!=geometry_key:
-		painter.mesh=helper.mask_mesh(size,[],image_clip)
+		var mesh_start := Time.get_ticks_usec()
+		painter.mesh = helper.mask_mesh(mesh_size, [], image_clip)
 		painter.set_meta("geometry_key",geometry_key)
+		_oxidat51_note("mesh-2d", Time.get_ticks_usec() - mesh_start)
+	painter.scale = Vector2.ONE * zoom_level
+	(painter.material as ShaderMaterial).set_shader_parameter("oxide51_mesh_scale", zoom_level)
 	var bounds:=PackedVector4Array()
 	var opacity:=PackedFloat32Array()
 	for mouth in back_mouths:
@@ -9884,6 +10706,9 @@ func _draw_scenery_image(view: SubViewport, origin: Vector2, reveal_player: bool
 	opacity.resize(32)
 	shader.set_shader_parameter("mask_bounds",bounds)
 	shader.set_shader_parameter("mask_opacity",opacity)
+	shader.set_shader_parameter("oxide49_mouth_guard_count", 0)
+	# OXIDAT_69: default to unchanged RGB for rooms and other scenery.
+	shader.set_shader_parameter("oxide69_roof_grade", false)
 
 func _gallery_clip_room_mask(room_id: int) -> Dictionary:
 	var data: Dictionary = _joined_room_wall_data.get(room_id, {})
@@ -9922,13 +10747,109 @@ func _release_inactive_gallery_masks() -> void:
 		shader.set_shader_parameter("room_exclusion_mask", null)
 		painter.remove_meta("gallery_room_clip_signature")
 
-func _apply_gallery_room_clip(view: SubViewport, origin: Vector2) -> void:
+# OXIDAT_49: an alpha-accurate guard on the gallery painter, not a hole in a wall.
+# Map the painter's local pixels back to each of its own rear mouth sprites.
+func _oxide49_apply_rear_mouth_guards(view: SubViewport, corridor_id: int) -> void:
+	var painter: MeshInstance2D = view.get_meta("scenery_image")
+	var material := painter.material as ShaderMaterial
+	var count: int = 0
+	if _biome_at_depth(current_level) == 1 and _oxide47_mode == 0:
+		for guard in _oxide49_rear_mouth_guards:
+			if count >= 2: break
+			if int(guard.corridor_id) != corridor_id: continue
+			var inverse: Transform2D = guard.to_sprite
+			var extent: Vector2 = guard.size
+			if extent.x <= 0.0 or extent.y <= 0.0: continue
+			var uv_origin: Vector2 = (inverse * painter.position - Vector2(guard.origin)) / extent
+			var uv_dx: Vector2 = inverse.x / extent
+			var uv_dy: Vector2 = inverse.y / extent
+			var suffix: String = "a" if count == 0 else "b"
+			material.set_shader_parameter("oxide49_guard_" + suffix, guard.sprite)
+			material.set_shader_parameter("oxide49_guard_" + suffix + "_u", Vector3(uv_dx.x, uv_dy.x, uv_origin.x))
+			material.set_shader_parameter("oxide49_guard_" + suffix + "_v", Vector3(uv_dx.y, uv_dy.y, uv_origin.y))
+			count += 1
+	material.set_shader_parameter("oxide49_mouth_guard_count", count)
+
+# OXIDAT_48: cut a small window in the connected room's exclusion mask,
+# not in the wall mesh. The 3D depth proxy and explored-route clip remain active.
+func _oxide48_portal_windows(corridor: Dictionary, full: Dictionary, start: float, finish: float, test_endpoint: int = -1) -> Dictionary:
+	var result: Dictionary = {}
+	var rings: Array = full.get("outer_rings", [])
+	if rings.size() < 2: return result
+	for endpoint in range(2):
+		var distance: float = absf(start - float(full.route_start)) if endpoint == 0 else absf(finish - float(full.route_finish))
+		var room_id: int = int(corridor.a if endpoint == 0 else corridor.b)
+		var mouth: Vector2 = corridor.exit_a if endpoint == 0 else corridor.exit_b
+		var local_known := _is_revealed(mouth) or completed_gallery_traces.has(corridor.id)
+		if not local_known and _gallery_clip_room_ids.has(room_id):
+			for exit_info in _oxide55_visual_exits(room_id):
+				if int(exit_info.corridor_id) == int(corridor.id) and not _oxide56_join_stub(world.caves[room_id], exit_info, corridor).is_empty():
+					local_known = true
+					break
+		var tolerance := maxf(1.0, float(world.cell_size) * 1.5) if local_known else 1.0
+		if distance > tolerance: continue # Never uncover a remote, unvisited endpoint.
+		var wall: Dictionary = _joined_room_wall_data.get(room_id, {})
+		for socket in wall.get("sockets", []):
+			if int(socket.corridor_id) != int(corridor.id): continue
+			var axis: Vector2 = Vector2(socket.direction).normalized()
+			if axis.is_zero_approx(): continue
+			var rear_join: bool = axis.y < -0.30
+			var local_test: bool = endpoint == test_endpoint and rear_join and completed_gallery_traces.has(corridor.id)
+			if rear_join and not local_test: continue # Preserve 63 everywhere except the selected endpoint.
+			var across := Vector2(axis.y, -axis.x)
+			var center: Vector2 = socket.center
+			var width: float = float(socket.width)
+			var thickness: float = float(wall.get("wall_thickness", 5.0))
+			var ring: PackedVector3Array = rings[0 if endpoint == 0 else rings.size() - 1]
+			var height: float = 0.0
+			for vertex in ring: height = maxf(height, vertex.y)
+			var points := PackedVector2Array()
+			# The sill is fixed. Clear the projected short exterior collar, with
+			# only a small overlap behind the sill; preserve the rest of the room.
+			var inner_depth: float = -minf(thickness * 0.45, width * 0.10)
+			var outer_depth: float = maxf(thickness * 2.0, width * (1.25 if absf(axis.x) > 0.75 else 0.90))
+			var side_scale: float = 0.60
+			if local_test:
+				inner_depth = maxf(thickness * 0.55, width * 0.12)
+				side_scale = 0.52
+			for depth in [inner_depth, outer_depth]:
+				for side in [-1.0, 1.0]:
+					var foot: Vector2 = center + axis * float(depth) + across * float(side) * width * side_scale
+					for y in [0.0, height]:
+						points.append(preload("res://scripts/scenery_occlusion.gd").project(Vector3(foot.x, float(y), foot.y)))
+			var polygon := Geometry2D.convex_hull(points)
+			if polygon.size() >= 3: result[room_id] = polygon
+			break
+	return result
+
+func _oxide48_clear_portal_window(source: Image, mask_origin: Vector2i, polygon: PackedVector2Array) -> Image:
+	# Duplicate only on the composition cache miss. Never mutate the shared
+	# room mask or clear the masks of neighboring, unconnected rooms.
+	var polygons: Array[PackedVector2Array] = [polygon]
+	var window := GALLERY_ROOM_OCCLUSION.make_mask(polygons)
+	if window.is_empty(): return source
+	var cut: Image = window.image
+	var offset: Vector2i = Vector2i(window.origin) - mask_origin
+	var overlap := Rect2i(offset, cut.get_size()).intersection(Rect2i(Vector2i.ZERO, source.get_size()))
+	if not overlap.has_area(): return source
+	var copy: Image = source.duplicate()
+	for y in range(overlap.position.y, overlap.end.y):
+		var run: int = -1
+		for x in range(overlap.position.x, overlap.end.x):
+			var clear_pixel: bool = cut.get_pixel(x - offset.x, y - offset.y).a > 0.5
+			if clear_pixel and run < 0: run = x
+			if not clear_pixel and run >= 0:
+				copy.fill_rect(Rect2i(run, y, x - run, 1), Color.TRANSPARENT)
+				run = -1
+		if run >= 0: copy.fill_rect(Rect2i(run, y, overlap.end.x - run, 1), Color.TRANSPARENT)
+	return copy
+
+func _apply_gallery_room_clip(view: SubViewport, origin: Vector2, portal_windows: Dictionary = {}) -> void:
 	var painter: MeshInstance2D = view.get_meta("scenery_image")
 	var shader := painter.material as ShaderMaterial
-	var camera: Camera3D = view.get_meta("camera")
-	var units_per_pixel := camera.size / float(view.size.x)
-	var world_size := Vector2(view.size) * units_per_pixel
-	var camera_offset_world := camera.unproject_position(Vector3.ZERO) * units_per_pixel
+	var projection := _oxide57_view_projection(view)
+	var world_size := Vector2(projection.extent)
+	var camera_offset_world := Vector2(projection.offset)
 	var density: float = GALLERY_ROOM_OCCLUSION.PIXELS_PER_UNIT
 	var mask_size := Vector2i(maxi(1, ceili(world_size.x * density)), maxi(1, ceili(world_size.y * density)))
 	var bounds := Rect2i(Vector2i.ZERO, mask_size)
@@ -9947,8 +10868,9 @@ func _apply_gallery_room_clip(view: SubViewport, origin: Vector2) -> void:
 		var image: Image = mask.image
 		var destination := GALLERY_ROOM_OCCLUSION.placement(mask, projected_origin)
 		if not bounds.intersects(Rect2i(destination, image.get_size())): continue
-		entries.append({"image": image, "position": destination})
-		signatures.append([room_id, destination, image.get_instance_id()])
+		var window: PackedVector2Array = portal_windows.get(room_id, PackedVector2Array())
+		entries.append({"image": image, "position": destination, "portal_window": window, "mask_origin": mask.origin})
+		signatures.append([room_id, destination, image.get_instance_id(), window])
 	if entries.is_empty():
 		shader.set_shader_parameter("room_exclusion_enabled", false)
 		# Release obsolete textures when no visible room meets the roof.
@@ -9958,15 +10880,20 @@ func _apply_gallery_room_clip(view: SubViewport, origin: Vector2) -> void:
 		return
 	var signature := hash([mask_size, signatures])
 	if painter.get_meta("gallery_room_clip_signature", -1) != signature:
+		var compose_start := Time.get_ticks_usec()
+		for entry in entries:
+			if not entry.portal_window.is_empty():
+				entry.image = _oxide48_clear_portal_window(entry.image, entry.mask_origin, entry.portal_window)
 		shader.set_shader_parameter("room_exclusion_mask", GALLERY_ROOM_OCCLUSION.compose(mask_size, entries))
 		painter.set_meta("gallery_room_clip_signature", signature)
+		_oxidat51_note("mask-compose", Time.get_ticks_usec() - compose_start)
 	# UV is in the image's full rectangular coordinates. Compensate for rounding
 	# the mask dimensions to whole texels, not for camera pan/zoom.
 	shader.set_shader_parameter("room_exclusion_uv_scale", world_size * density / Vector2(mask_size))
 	shader.set_shader_parameter("room_exclusion_enabled", true)
 
 func _draw_covered_galleries() -> void:
-	if not _procedural_gallery_test:
+	if not _procedural_gallery_test or _lab73:
 		_draw_campaign_gallery_cover()
 		return
 	if _procedural_test_room_order.is_empty(): return
@@ -10073,6 +11000,31 @@ func _match_gallery_opening(socket: Dictionary, wall: Dictionary, corridor_id: i
 		socket["profile"] = profile
 		socket["collar_center"] = socket.center+axis*(depth/float(samples.size()))
 
+func _oxide45_anchor_gallery_socket(socket: Dictionary, wall: Dictionary, room_id: int, corridor_id: int, gallery_origin: Vector2) -> void:
+	# Presentation only: use the same local aperture as the room mesh. The
+	# cover generator embeds its first ring another 3.75 units into the wall.
+	# Give front-facing exits extra overlap behind the sill, where the visual
+	# separation is most obvious. Do not change the route or room geometry.
+	for opening in wall.get("sockets", []):
+		if int(opening.corridor_id) != corridor_id:
+			continue
+		var axis: Vector2 = Vector2(opening.direction).normalized()
+		if axis.length_squared() < 0.001:
+			return
+		var width: float = float(opening.width)
+		var thickness: float = float(wall.get("wall_thickness", 5.0))
+		var room_origin: Vector2 = _procedural_test_floor_point(world.caves[room_id].position)
+		var aperture_center: Vector2 = room_origin + Vector2(opening.center) - gallery_origin
+		var overlap: float = maxf(1.0, width * lerpf(0.06, 0.24, maxf(0.0, axis.y)))
+		var previous_center: Vector2 = socket.center
+		var shift: Vector2 = aperture_center - axis * (thickness + overlap - 3.75) - previous_center
+		socket["center"] = previous_center + shift
+		socket["direction"] = axis
+		socket["oxide45_width"] = width
+		if socket.has("collar_center"):
+			socket["collar_center"] = Vector2(socket.collar_center) + shift
+		return
+
 func _draw_campaign_gallery_cover(prepare_corridor: int = -1) -> void:
 	# Known roofs remain visible from rooms too. Never build an unknown route.
 	_campaign_visible_gallery_covers.clear()
@@ -10085,11 +11037,18 @@ func _draw_campaign_gallery_cover(prepare_corridor: int = -1) -> void:
 	var cover_signatures := PackedInt64Array()
 	var visible_views: Array[Vector2i] = []
 	for corridor in world.corridors:
+		if _lab73 and int(corridor.id) != _lab73_corridor_id: continue
 		if prepare_corridor >= 0 and int(corridor.id) != prepare_corridor: continue
-		var spans: Array[PackedVector2Array] = _drawn_gallery_spans(corridor)
-		if prepare_corridor >= 0: spans = [corridor.points]
-		# Cover the same short entrance floor that is visible before exploration.
-		if spans.is_empty():
+		var spans: Array[PackedVector2Array] = []
+		if prepare_corridor >= 0 or completed_gallery_traces.has(corridor.id):
+			spans = [corridor.points]
+		else:
+			spans = _drawn_gallery_spans(corridor)
+		# Include collars even when another portion of this route is already known.
+		if biome_profile == 1 and prepare_corridor < 0:
+			spans = _oxide58_gallery_spans(corridor)
+		# Other biomes retain the original entrance fallback.
+		if spans.is_empty() and biome_profile != 1:
 			for endpoint in [int(corridor.a), int(corridor.b)]:
 				if not _campaign_visible_room_ids.has(endpoint): continue
 				var stub := _isometric_exit_stub({"position": corridor.exit_a if endpoint == int(corridor.a) else corridor.exit_b, "direction": corridor.direction_a if endpoint == int(corridor.a) else corridor.direction_b}, corridor, world.caves[endpoint])
@@ -10097,7 +11056,7 @@ func _draw_campaign_gallery_cover(prepare_corridor: int = -1) -> void:
 				if stub.size() >= 2: spans.append(stub)
 
 		# Older saves may retain completion without a separate walked trace.
-		if completed_gallery_traces.has(corridor.id): spans=[corridor.points]
+		if completed_gallery_traces.has(corridor.id) and (biome_profile != 1 or prepare_corridor >= 0): spans=[corridor.points]
 		var in_tunnel := _cave_at_position(unit_position)<0 and _point_inside_corridor(unit_position,corridor)
 		for span_index in range(spans.size()):
 			var span: PackedVector2Array = spans[span_index]
@@ -10135,10 +11094,13 @@ func _draw_campaign_gallery_cover(prepare_corridor: int = -1) -> void:
 			# Lighting and camera-visible neighboring rooms do not change the shell.
 			var endpoint_geometry := []
 			for endpoint in [int(corridor.a), int(corridor.b)]:
+				if biome_profile == 1:
+					_ensure_joined_room_wall(world.caves[endpoint])
 				endpoint_geometry.append(_joined_room_wall_data.get(endpoint, {}).get("cache_signature", 0))
-			var signature := hash([world.seed,current_level,corridor.id,endpoint_geometry])
+			var signature := hash([world.seed,current_level,corridor.id,endpoint_geometry,"oxide_gallery_join_66" if biome_profile == 1 else "oxide_gallery_join_48"])
 			var view_key := Vector2i(int(corridor.id)+300000,span_index)
 			if _joined_room_wall_data.get(full_key,{}).get("signature",0)!=signature:
+				var oxide53_cold_started := Time.get_ticks_usec()
 				span=PackedVector2Array([_v56_sample_polyline(route,along[2]).point])
 				for i in range(1,route.size()-1):
 					if route_lengths[i]>along[2] and route_lengths[i]<along[3]: span.append(route[i])
@@ -10166,12 +11128,44 @@ func _draw_campaign_gallery_cover(prepare_corridor: int = -1) -> void:
 					sockets.append({"center":center-origin,"direction":(_procedural_test_floor_point(end_point+direction*8.0)-center).normalized(),"known_light":_mouth_light_is_known(int(corridor.id),endpoint_id)})
 				for end_index in range(2):
 					var attached_id: int=corridor.a if end_index==0 else corridor.b
-					_match_gallery_opening(sockets[end_index],_joined_room_wall_data.get(attached_id,{}),int(corridor.id))
+					var attached_wall: Dictionary = _joined_room_wall_data.get(attached_id,{})
+					_match_gallery_opening(sockets[end_index],attached_wall,int(corridor.id))
+					if biome_profile == 1:
+						_oxide45_anchor_gallery_socket(sockets[end_index], attached_wall, attached_id, int(corridor.id), origin)
 				var widths := Vector2(Generator.gallery_width_at(corridor,span[0]),Generator.gallery_width_at(corridor,span[-1]))*0.65
+				if biome_profile == 1:
+					widths.x = float(sockets[0].get("oxide45_width", widths.x))
+					widths.y = float(sockets[1].get("oxide45_width", widths.y))
 				var data := preload("res://scripts/covered_gallery.gd").geometry(left,right,5.0,hash([world.seed,corridor.id]),partial,widths,sockets)
+				if biome_profile == 1:
+					var old_rings: Array = [data.inner_rings[0].duplicate(), data.inner_rings[-1].duplicate()]
+					# Extend the entire hollow cross-section inward, with a smooth
+					# blend into the existing roof. Do not edit the logical route.
+					var ring_count: int = data.inner_rings.size()
+					for ring_index in range(ring_count):
+						var shift := Vector2.ZERO
+						for end_index in range(2):
+							var socket: Dictionary = sockets[end_index]
+							var axis: Vector2 = Vector2(socket.direction).normalized()
+							var w: float = widths.x if end_index == 0 else widths.y
+							var distance: float = float(ring_index if end_index == 0 else ring_count - 1 - ring_index) * float(data.length) / float(maxi(1, ring_count - 1))
+							var reach := maxf(4.0, w * 1.6)
+							var extension := w * lerpf(0.15, 0.55, maxf(0.0, axis.y))
+							shift -= axis * extension * (1.0 - smoothstep(0.0, reach, distance))
+						if shift.is_zero_approx(): continue
+						for key in ["inner_rings", "outer_rings"]:
+							var ring: PackedVector3Array = data[key][ring_index]
+							for vertex_index in range(ring.size()):
+								ring[vertex_index] += Vector3(shift.x, 0.0, shift.y)
+							data[key][ring_index] = ring
+					data["oxide46_old_rings"] = old_rings
 				data.base["oxide_polish"]=biome_profile==1
 				data.base["biome_profile"]=biome_profile
 				var unified_cover := BIOME_ART.material_texture(biome_profile,"coberta",1+posmod(hash([world.seed,current_level,int(corridor.id),"roof"]),3))
+				if biome_profile == 1:
+					# Use the actual wall texture of the A-side room for the continuous roof.
+					var source_wall: Dictionary = _ensure_joined_room_wall(world.caves[int(corridor.a)])
+					unified_cover = source_wall.get("rock_material_texture", OXIDIZED_WALLS[0])
 				if unified_cover != null:
 					data.base["rock_material_texture"] = unified_cover
 				elif biome_profile == 1:
@@ -10182,6 +11176,7 @@ func _draw_campaign_gallery_cover(prepare_corridor: int = -1) -> void:
 					data.base["rock_material_texture"] = GLACIAL_COVERS[posmod(hash([world.seed,current_level,int(corridor.id),"roof"]),3)]
 				data["occluders"]=[]
 				for room_id in cover_room_ids:
+					if biome_profile == 1: continue # 63: compose room depth in 2D, never bake it into the roof.
 					var depth_key := "campaign_room_depth_%d" % room_id
 					if not _joined_room_wall_data.has(depth_key):
 						_joined_room_wall_data[depth_key] = preload("res://scripts/scenery_occlusion.gd").room_depth_proxy(_ensure_joined_room_wall(world.caves[room_id]))
@@ -10191,6 +11186,7 @@ func _draw_campaign_gallery_cover(prepare_corridor: int = -1) -> void:
 				data["route_start"]=along[2]
 				data["route_finish"]=along[3]
 				_joined_room_wall_data[full_key]=data
+				_oxidat51_note("cover-cold", Time.get_ticks_usec() - oxide53_cold_started)
 				if _joined_room_wall_views.has(view_key):
 					var old_cover: Variant = _joined_room_wall_views[view_key]
 					if is_instance_valid(old_cover): old_cover.queue_free()
@@ -10198,17 +11194,27 @@ func _draw_campaign_gallery_cover(prepare_corridor: int = -1) -> void:
 			var full_data: Dictionary = _joined_room_wall_data[full_key]
 			var known_signature := hash([signature,start,finish])
 			if _joined_room_wall_data.get(cache_key,{}).get("signature",0)!=known_signature:
+				var oxide53_clip_started := Time.get_ticks_usec()
 				_joined_room_wall_data[cache_key]=_known_gallery_cover(full_data,start,finish,known_signature)
+				_oxidat51_note("cover-clip", Time.get_ticks_usec() - oxide53_clip_started)
 			var data: Dictionary = _joined_room_wall_data[cache_key]
 			# A redraw can finish after a viewport was queued for deletion. Drop
 			# that dead dictionary entry before accessing or replacing its painter.
 			if _joined_room_wall_views.has(view_key) and not is_instance_valid(_joined_room_wall_views[view_key]):
 				_joined_room_wall_views.erase(view_key)
 			if not _joined_room_wall_views.has(view_key):
-				if not full_data.has("baked_shell_mesh"): full_data["baked_shell_mesh"]=preload("res://scripts/covered_gallery.gd").mesh(full_data)
-				var cover := preload("res://scripts/covered_gallery.gd").create(full_data,full_data.baked_shell_mesh)
+				var cover_start := Time.get_ticks_usec()
+				var cover: SubViewport
+				var base_view: Variant = _joined_room_wall_views.get(Vector2i(view_key.x, 0))
+				if is_instance_valid(base_view) and base_view.has_meta("oxide57_projection") and base_view.has_meta("prepared_texture"):
+					cover = _oxide57_empty_view(base_view.get_meta("oxide57_projection"), base_view.get_meta("prepared_texture"), {"faces": [], "bins": {}, "target_cache": {}})
+				else:
+					if not full_data.has("baked_shell_mesh"): full_data["baked_shell_mesh"]=preload("res://scripts/covered_gallery.gd").mesh(full_data)
+					cover = preload("res://scripts/covered_gallery.gd").create(full_data,full_data.baked_shell_mesh)
+					if biome_profile == 1: _oxide66_wall_roof_material(cover, full_data)
 				add_child(cover)
 				_joined_room_wall_views[view_key]=cover
+				_oxidat51_note("gallery-view", Time.get_ticks_usec() - cover_start)
 				if not RenderingServer.frame_post_draw.is_connected(queue_redraw):
 					RenderingServer.frame_post_draw.connect(queue_redraw,CONNECT_ONE_SHOT)
 			if prepare_corridor >= 0: continue
@@ -10221,21 +11227,70 @@ func _draw_campaign_gallery_cover(prepare_corridor: int = -1) -> void:
 			# Gallery roofs only need the explicit player and mouth masks; room
 			# props are handled by room walls. Avoid indexing the whole roof mesh.
 			_joined_room_wall_views[view_key].set_meta("occlusion_geometry", {"faces": [], "bins": {}, "target_cache": {}})
-			_draw_scenery_image(_joined_room_wall_views[view_key],data.origin,in_tunnel,data.get("clip",PackedVector2Array()),[])
-			_apply_gallery_room_clip(_joined_room_wall_views[view_key], data.origin)
+			var gallery_view: SubViewport = _joined_room_wall_views[view_key]
+			gallery_view.set_meta("oxide51_last_visible_ms", Time.get_ticks_msec())
+			var visible_clip: PackedVector2Array = data.get("clip", PackedVector2Array())
+			# 63: mode 6 composition for Oxidized. Keep partial-route visibility
+			# even in diagnostics; never reveal an unexplored section.
+			var diagnostic_selected: bool = biome_profile == 1 and int(corridor.id) == _oxide59_id and _oxide59_mode > 0
+			# Optional legacy depth comparison, built only for the selected roof.
+			if diagnostic_selected and _oxide59_mode == 5 and spans.size() == 1 and completed_gallery_traces.has(corridor.id):
+				if not is_instance_valid(_oxide61_raw_view):
+					var legacy_data: Dictionary = full_data.duplicate(false)
+					var proxies: Array = []
+					for room_id in [int(corridor.a), int(corridor.b)]:
+						var depth_key := "campaign_room_depth_%d" % room_id
+						if not _joined_room_wall_data.has(depth_key):
+							_joined_room_wall_data[depth_key] = preload("res://scripts/scenery_occlusion.gd").room_depth_proxy(_ensure_joined_room_wall(world.caves[room_id]))
+						proxies.append({"mesh": _joined_room_wall_data[depth_key], "offset": _procedural_test_floor_point(world.caves[room_id].position) - _procedural_test_floor_point(full_data.origin), "room_id": room_id})
+					legacy_data["occluders"] = proxies
+					var shell: ArrayMesh = full_data.get("baked_shell_mesh")
+					if shell == null: shell = preload("res://scripts/covered_gallery.gd").mesh(legacy_data)
+					_oxide61_raw_view = preload("res://scripts/covered_gallery.gd").create(legacy_data, shell)
+					_oxide66_wall_roof_material(_oxide61_raw_view, legacy_data)
+					_oxide61_raw_view.set_meta("occlusion_geometry", {"faces": [], "bins": {}, "target_cache": {}})
+					add_child(_oxide61_raw_view)
+					if not RenderingServer.frame_post_draw.is_connected(queue_redraw):
+						RenderingServer.frame_post_draw.connect(queue_redraw, CONNECT_ONE_SHOT)
+				gallery_view = _oxide61_raw_view
+			_draw_scenery_image(gallery_view,data.origin,in_tunnel,visible_clip,[])
+			# OXIDAT_69: colour only, after baking; preserve alpha and all portal masks.
+			var roof_painter69: MeshInstance2D = gallery_view.get_meta("scenery_image")
+			(roof_painter69.material as ShaderMaterial).set_shader_parameter("oxide69_roof_grade", biome_profile == 1)
+			if _lab73 and _lab73_z2:
+				roof_painter69.z_index = 2
+			var portal_windows: Dictionary = {}
+			if biome_profile == 1 and _oxide47_mode != 1:
+				var test_endpoint: int = _oxide59_mode - 1 if diagnostic_selected and _oxide59_mode in [1, 2] else -1
+				portal_windows = _oxide48_portal_windows(corridor, full_data, start, finish, test_endpoint)
+			if diagnostic_selected and _oxide59_mode == 4:
+				var diagnostic_painter: MeshInstance2D = gallery_view.get_meta("scenery_image")
+				(diagnostic_painter.material as ShaderMaterial).set_shader_parameter("room_exclusion_enabled", false)
+			else:
+				_apply_gallery_room_clip(gallery_view, data.origin, portal_windows)
+			# Mode 6 had no sprite guard. Keep that baseline and offer a guard
+			# comparison separately to diagnose any remaining black mouth pixels.
+			if biome_profile != 1 or (diagnostic_selected and _oxide59_mode in [3, 5]):
+				_oxide49_apply_rear_mouth_guards(gallery_view, int(corridor.id))
 
 	_campaign_gallery_cover_visibility_key=hash(cover_signatures)
-	# Bound GPU memory to roofs visible on screen; the static mesh data is
-	# retained so returning to a known route doesn't reconstruct geometry.
+	# OXIDAT_51: a small hot cache avoids destroying/recreating roofs while zooming.
+	# Hidden views remain invisible; only unbaked, off-screen views count toward the cap.
+	if prepare_corridor >= 0: return
+	var idle: Array[Vector2i] = []
 	for view_key: Vector2i in _joined_room_wall_views.keys():
-		if prepare_corridor >= 0: break
 		if not is_instance_valid(_joined_room_wall_views[view_key]):
 			_joined_room_wall_views.erase(view_key)
 			continue
-		if view_key.x>=300000 and view_key.x<400000 and view_key not in visible_views:
+		if view_key.x >= 300000 and view_key.x < 400000 and view_key not in visible_views:
 			if _joined_room_wall_views[view_key].has_meta("prepared_texture"): continue
-			_joined_room_wall_views[view_key].queue_free()
-			_joined_room_wall_views.erase(view_key)
+			idle.append(view_key)
+	idle.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return int(_joined_room_wall_views[a].get_meta("oxide51_last_visible_ms", 0)) > int(_joined_room_wall_views[b].get_meta("oxide51_last_visible_ms", 0)))
+	for index in range(4, idle.size()):
+		var stale: Vector2i = idle[index]
+		_joined_room_wall_views[stale].queue_free()
+		_joined_room_wall_views.erase(stale)
+
 
 func _known_gallery_cover(full: Dictionary, start: float, finish: float, signature: int) -> Dictionary:
 	var data := full.duplicate(false)
@@ -10244,6 +11299,11 @@ func _known_gallery_cover(full: Dictionary, start: float, finish: float, signatu
 	var rings: Array=full.outer_rings
 	var first := clampf((start-full.route_start)/route_length,0.0,1.0)*float(rings.size()-1)
 	var last := clampf((finish-full.route_start)/route_length,0.0,1.0)*float(rings.size()-1)
+	# Fully revealed route: the original rings already have the required shape.
+	if first == 0.0 and last == float(rings.size()-1):
+		data["clip"] = PackedVector2Array()
+		data["length"] = full.length * (finish-start) / route_length
+		return data
 	var visible_rings: Array[PackedVector3Array]=[]
 	var positions: Array[float]=[first]
 	for i in range(ceili(first),ceili(last)):
@@ -10289,21 +11349,67 @@ func _merge_gallery_ring_pair(outline: PackedVector2Array, first: PackedVector3A
 	var merged:=Geometry2D.merge_polygons(outline,polygon)
 	return merged[0] if merged.size()==1 else outline
 
+# OXIDAT_10: the floor is painted over the rear wall at the original
+# room outline, not at the inset inner ring of the wall mesh.
+func _oxide_snap_wall_rubble(stones: Array, contour: PackedVector2Array, data: Dictionary) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if contour.size() < 3:
+		return result
+	var rubble = preload("res://scripts/cave_rubble.gd")
+	var thickness: float = data.wall_thickness
+	for original in stones:
+		var center: Vector2 = original.center
+		var nearest := center
+		var best := INF
+		for i in range(contour.size()):
+			var edge := Geometry2D.get_closest_point_to_segment(center, contour[i], contour[(i + 1) % contour.size()])
+			var distance := center.distance_squared_to(edge)
+			if distance < best:
+				best = distance
+				nearest = edge
+		if best > pow(maxf(15.0, thickness * 3.0), 2.0):
+			continue
+		var inward := (center - nearest).normalized()
+		var width: float = original.width
+		# Retain a tiny footprint on the floor; the visible rock overlaps
+		# the contact line instead of following a second parallel contour.
+		var depth := clampf(width * 0.12, 0.10, 0.40)
+		if width < 1.85:
+			depth += 0.65 * (0.5 + 0.5 * sin(nearest.x * 1.17 + nearest.y * 0.83))
+		# OXIDAT_28: break the decorative seam into clusters and bare rock.
+		# Preserve the original placement of mouth-specific fragments.
+		if int(original.get("mouth", -1)) < 0 and int(data.get("biome_profile", 1)) == 1:
+			var cluster := 0.5 + 0.30 * sin(nearest.x * 0.19 + nearest.y * 0.13) + 0.20 * sin(nearest.x * 0.31 - nearest.y * 0.23)
+			if cluster < 0.26 and width > 1.4:
+				continue
+			if cluster < 0.13:
+				continue
+			var scatter := 0.5 + 0.5 * sin(center.x * 1.73 - center.y * 2.19)
+			depth += smoothstep(0.40, 0.83, cluster) * scatter * minf(2.6, thickness * 0.42)
+		var point := nearest + inward * depth
+		if not Geometry2D.is_point_in_polygon(point, contour):
+			continue
+		if not rubble.clear_passage(point, width * 0.5, data.sockets, thickness * 3.0):
+			continue
+		var stone: Dictionary = original.duplicate()
+		stone.center = point
+		stone["oxide_visible_seam"] = true
+		result.append(stone)
+	return result
+
 func _ensure_joined_room_wall(cave: Dictionary) -> Dictionary:
 	# World changes invalidate everything; discovery only invalidates this room.
 	var light_signature := hash([world.get("seed",0),current_level])
 	if light_signature != _joined_mouth_light_signature:
+		_oxide57_release_stratum_art()
 		_joined_mouth_light_signature = light_signature
-		_joined_room_wall_data.clear()
-		for cached_view in _joined_room_wall_views.values():
-			if is_instance_valid(cached_view): cached_view.queue_free()
-		_joined_room_wall_views.clear()
-	var exits := _visible_exits_for_cave(int(cave.id))
-	if not _procedural_gallery_test:
+	var exits: Array[Dictionary] = []
+	if _procedural_gallery_test:
+		exits = _visible_exits_for_cave(int(cave.id))
+	else:
 		# Physical openings do not appear/disappear when their UI marker is
 		# discovered. Fog still gates observation; unknown gallery images are
 		# never submitted. This keeps a room's static shell stable on arrival.
-		exits=[]
 		for corridor in world.corridors:
 			for end in ["a","b"]:
 				if int(corridor[end])==int(cave.id):
@@ -10350,7 +11456,7 @@ func _ensure_joined_room_wall(cave: Dictionary) -> Dictionary:
 			data=preload("res://scripts/crystal_geology.gd").shape(data,int(world.seed)+int(cave.id))
 		else:
 			data = preload("res://scripts/portal_wall_pilot.gd").round_oxide_shoulders(data)
-		if data.oxide_polish and not _procedural_gallery_test:
+		if data.oxide_polish and (not _procedural_gallery_test or _lab73):
 			data=preload("res://scripts/room_presentation_clearance.gd").fit(data,cave.position,world.caves)
 		data["roof"] = preload("res://scripts/portal_wall_pilot.gd").room_overhang(data,0.32)
 		data["biome_profile"] = _biome_at_depth(current_level)
@@ -10374,7 +11480,10 @@ func _ensure_joined_room_wall(cave: Dictionary) -> Dictionary:
 			var single := data.duplicate(false)
 			single.sockets = [socket]
 			data.entrance_glows.append(preload("res://scripts/cave_entrance_shadow.gd").mesh(single,true))
-		data["rubble"] = [] if _biome_at_depth(current_level) == 1 else preload("res://scripts/cave_rubble.gd").layout(data, hash([int(world.seed), int(cave.id)]))
+		data["rubble"] = preload("res://scripts/cave_rubble.gd").layout(data, hash([int(world.seed), int(cave.id)]))
+		if data.oxide_polish:
+			data.rubble = _oxide_snap_wall_rubble(data.rubble, contour, data)
+			data["visible_floor_contour"] = contour
 		var rubble_exclusions: Array = [{"center": Vector2.ZERO, "radius": 7.0}]
 		for sites in [flora_sites, fauna_sites, material_sites]:
 			if sites.has(cave.id): rubble_exclusions.append({"center": _procedural_test_floor_point(sites[cave.id]) - origin, "radius": 10.0})
@@ -10403,6 +11512,7 @@ func _ensure_joined_room_wall(cave: Dictionary) -> Dictionary:
 		_joined_room_visual_fog_revision+=1
 		stone_view.free()
 		data.rubble = data.rubble.filter(func(stone):
+			if bool(stone.get("oxide_visible_seam", false)): return true
 			var source: Rect2 = preload("res://scripts/cave_rubble.gd").regions()[int(stone.variant)]
 			var size := Vector2(stone.width,float(stone.width)*source.size.y/source.size.x)
 			var foot := Vector2(stone.center.x,stone.center.y*0.57)
@@ -10448,12 +11558,12 @@ func _mouth_light_is_known(corridor_id: int, cave_id: int = -1) -> bool:
 		if (cave_id < 0 or endpoint_id == cave_id) and explored_caves.has(endpoint_id) and _is_revealed(corridor["exit_"+end]): return true
 	return false
 
-func _draw_portal_floor_shadows(data: Dictionary, anchor: Vector2, cave_id: int) -> void:
+func _draw_portal_floor_shadows(data: Dictionary, anchor: Vector2, cave_id: int, strength: float = 1.0) -> void:
 	# One cached mesh beneath fixtures/units, darkening with throat depth.
 	pass # The painted aperture supplies its own darkness; no exterior black strip.
 	for i in range(data.sockets.size()):
 		if _mouth_light_is_known(int(data.sockets[i].get("corridor_id",-1)), cave_id):
-			draw_mesh(data.entrance_glows[i],null,Transform2D(Vector2(zoom_level,0),Vector2(0,zoom_level),anchor))
+			draw_mesh(data.entrance_glows[i],null,Transform2D(Vector2(zoom_level,0),Vector2(0,zoom_level),anchor),Color(1.0,1.0,1.0,strength))
 			if data.get("oxide_polish",false):
 				var socket: Dictionary = data.sockets[i]
 				var axis: Vector2 = socket.direction
@@ -10466,7 +11576,7 @@ func _draw_portal_floor_shadows(data: Dictionary, anchor: Vector2, cave_id: int)
 					var side := sin(phase*TAU*3.0+clock*0.18)*float(socket.width)*(0.10+t*0.18)
 					var point: Vector2 = socket.center-axis*(float(data.wall_thickness)+depth)+across*side
 					if not Geometry2D.is_point_in_polygon(point,data.inner): continue
-					var opacity := sin(PI*t)*0.25
+					var opacity := sin(PI*t)*0.25*strength
 					var screen := anchor+_render_project_delta(point)*zoom_level-Vector2(0,1.0+phase*2.0)*zoom_level
 					draw_rect(Rect2(screen.round(),Vector2.ONE*maxf(1.0,zoom_level*0.18)),Color(1.0,0.75,0.39,opacity))
 
@@ -10510,7 +11620,7 @@ func _build_wall_ground_contact(data: Dictionary, origin: Vector2, painter) -> v
 				var p := center + Vector2(cos(angle) * (radius + float(caster.length) * 0.18), sin(angle) * radius)
 				polygon.append(_render_project_delta(p))
 			painter.draw_colored_polygon(polygon, Color(0.025,0.04,0.05,0.07*float(caster.get("opacity",1.0))) if floor_biome in [4,7] else Color(0.10, 0.045, 0.025, 0.07 * float(caster.get("opacity", 1.0))))
-	for apron in data.get("contact", {}).get("aprons", []):
+	for apron in ([] if floor_biome == 1 else data.get("contact", {}).get("aprons", [])):
 		var points: PackedVector2Array = apron.points
 		var tint: Color = Color("8cabb6") if floor_biome in [4,7] else data.contact.get("dust_tint", Color(1.0, 0.9, 0.8))
 		for quad in [[0, 3, 4], [0, 4, 1], [1, 4, 5], [1, 5, 2]]:
@@ -10528,6 +11638,38 @@ func _build_wall_ground_contact(data: Dictionary, origin: Vector2, painter) -> v
 			if absf((polygon[1] - polygon[0]).cross(polygon[2] - polygon[0])) < 0.05: continue
 			painter.draw_polygon(polygon, colors, uv, texture)
 
+
+	# OXIDAT_10: put contact shading on the very same visible seam.
+	if floor_biome == 1:
+		var ring: PackedVector2Array = data.get("visible_floor_contour", data.inner)
+		var winding := 0.0
+		for i in range(ring.size()):
+			winding += ring[i].cross(ring[(i + 1) % ring.size()])
+		var rubble = preload("res://scripts/cave_rubble.gd")
+		for i in range(ring.size()):
+			var a: Vector2 = ring[i]
+			var b: Vector2 = ring[(i + 1) % ring.size()]
+			var edge := b - a
+			if edge.length_squared() < 0.0001: continue
+			var inward := Vector2(-edge.y, edge.x).normalized() * (1.0 if winding > 0.0 else -1.0)
+			if inward.y < -0.15: continue
+			var count := maxi(1, ceili(edge.length() / 2.0))
+			for j in range(count):
+				var root_a := a.lerp(b, float(j) / float(count))
+				var root_b := a.lerp(b, float(j + 1) / float(count))
+				if not rubble.clear_passage(root_a, 1.0, data.sockets, float(data.wall_thickness) * 3.0): continue
+				if not rubble.clear_passage(root_b, 1.0, data.sockets, float(data.wall_thickness) * 3.0): continue
+				var wa := 0.9 + 1.0 * (0.5 + 0.5 * sin(root_a.x * 0.41 + root_a.y * 0.29))
+				var wb := 0.9 + 1.0 * (0.5 + 0.5 * sin(root_b.x * 0.41 + root_b.y * 0.29))
+				var far_a := root_a + inward * wa
+				var far_b := root_b + inward * wb
+				if not Geometry2D.is_point_in_polygon(far_a, ring) or not Geometry2D.is_point_in_polygon(far_b, ring): continue
+				var ink := Color(0.045, 0.019, 0.010, 0.49)
+				var fade := Color(0.045, 0.019, 0.010, 0.0)
+				var points := PackedVector2Array([_render_project_delta(root_a), _render_project_delta(root_b), _render_project_delta(far_b), _render_project_delta(far_a)])
+				if absf((points[1] - points[0]).cross(points[2] - points[0])) < 0.001: continue
+				painter.draw_polygon(points, PackedColorArray([ink, ink, fade, fade]), PackedVector2Array(), null)
+
 func _draw_wall_floor_pool(painter, center: Vector2, radius: Vector2, color: Color) -> void:
 	for layer in range(8):
 		var scale := 1.0 - float(layer) * 0.1
@@ -10538,66 +11680,288 @@ func _draw_wall_floor_pool(painter, center: Vector2, radius: Vector2, color: Col
 			polygon.append(_render_project_delta(p))
 		painter.draw_colored_polygon(polygon, color)
 
+# OXIDAT_57: persistent visual-only cache. No save-game fields are written.
+const OXIDE57_CACHE_SCHEMA := "art_v1"
+const OXIDE57_CACHE_ROOT := "user://subterra_art_cache/"
+const OXIDE57_CACHE_RECORD = preload("res://scripts/stratum_art_cache_record.gd")
+var _oxide57_cache_dir := ""
+var _oxide57_cache_hits := 0
+var _oxide57_disk_hits := 0
+var _oxide57_cache_misses := 0
+var _oxide57_cache_write_errors := 0
+var _oxide89_read_missing := 0
+var _oxide89_read_invalid := 0
+var _oxide57_shaft_load_progress := -1.0
+var _oxide57_shaft_load_text := ""
+
+func _oxide57_release_stratum_art() -> void:
+	# View exit also queues its 2D painter. Hide immediately before releasing.
+	for cached_view in _joined_room_wall_views.values():
+		if not is_instance_valid(cached_view): continue
+		var painter: Variant = cached_view.get_meta("scenery_image", null)
+		if is_instance_valid(painter): painter.hide()
+		cached_view.queue_free()
+	_oxide59_discard_backup()
+	_joined_room_wall_views.clear()
+	_joined_room_wall_data.clear()
+	_campaign_visible_gallery_covers.clear()
+	_floor_mesh_cache.clear()
+	_joined_room_visual_fog_revision += 1
+	_oxide57_cache_dir = ""
+
+func _oxide57_open_cache() -> void:
+	if _lab73:
+		_oxide57_cache_dir = ""
+		return
+	# Identity depends on physical layout, not scan %, progress or inventory.
+	# Include inputs that affect static decoration and room occlusion.
+	var rooms: Array = []
+	for cave in world.caves:
+		rooms.append([cave.id, cave.position, cave.contour, cave.radius])
+	var routes: Array = []
+	for corridor in world.corridors:
+		routes.append([corridor.id, corridor.a, corridor.b, corridor.points, corridor.exit_a, corridor.exit_b, corridor.direction_a, corridor.direction_b, corridor.width])
+	var identity := [OXIDE57_CACHE_SCHEMA, world.seed, current_level, _biome_at_depth(current_level), world.cell_size, world.grid_size, rooms, routes]
+	if _biome_at_depth(current_level) == 1:
+		# Oxidized has no interior rubble exclusions (interior_rubble is empty).
+		# Do not fingerprint mutable entity state or dictionary insertion order.
+		identity.append("oxide_static_key_v2")
+	else:
+		identity.append_array([world.get("solid_room_rocks_v1", []), world.get("ambience_v1", []), world.get("ancient_ruins_v1", []), flora_sites, fauna_sites, material_sites, descent_access])
+	# Invalidate on changes to the main visual authoring helpers. Bump schema
+	# when static geometry inputs or art assets change in a later patch.
+	for path in ["res://scripts/portal_wall_pilot.gd", "res://scripts/covered_gallery.gd", "res://scripts/gallery_room_occlusion.gd", "res://scripts/scenery_occlusion.gd", "res://shaders/cave_oxidized_rock.gdshader", "res://scripts/room_presentation_clearance.gd", "res://scripts/crystal_geology.gd", "res://scripts/projected_rock_fog.gd", "res://scripts/cave_rubble.gd", "res://scripts/cave_entrance_shadow.gd"]:
+		identity.append(FileAccess.get_sha256(path) if FileAccess.file_exists(path) else "")
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	digest.update(var_to_bytes(identity))
+	var key := digest.finish().hex_encode()
+	var directory := OXIDE57_CACHE_ROOT.path_join(OXIDE57_CACHE_SCHEMA).path_join("%d_%d_%s" % [current_level, _biome_at_depth(current_level), key])
+	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory)) == OK:
+		_oxide57_cache_dir = directory
+	else:
+		_oxide57_cache_dir = ""
+	_oxide57_cache_hits = 0
+	_oxide57_disk_hits = 0
+	_oxide57_cache_misses = 0
+	_oxide57_cache_write_errors = 0
+	_oxide89_read_missing = 0
+	_oxide89_read_invalid = 0
+	print("[OXIDAT_89 2D CACHE] directory=", _oxide57_cache_dir)
+
+func _oxide57_read_art(name: String) -> Dictionary:
+	if _oxide57_cache_dir.is_empty(): return {}
+	var path := _oxide57_cache_dir.path_join(name + ".res")
+	if not FileAccess.file_exists(path):
+		_oxide89_read_missing += 1
+		return {}
+	var record := ResourceLoader.load(path, "Resource", ResourceLoader.CACHE_MODE_IGNORE)
+	if record == null or record.get_script() != OXIDE57_CACHE_RECORD:
+		_oxide89_read_invalid += 1
+		push_warning("[OXIDAT_89 2D CACHE] invalid record " + path)
+		return {}
+	var value: Variant = record.get("payload")
+	if not value is Dictionary: return {}
+	var payload: Dictionary = value
+	if payload.get("schema", "") != OXIDE57_CACHE_SCHEMA or payload.get("name", "") != name: return {}
+	return payload
+
+func _oxide57_write_art(name: String, data: Dictionary, views: Array) -> void:
+	if _oxide57_cache_dir.is_empty(): return
+	var record = OXIDE57_CACHE_RECORD.new()
+	var stored := data.duplicate(false)
+	stored.erase("floor_contact_batches")
+	stored.erase("clip_core_cache")
+	stored.erase("baked_shell_mesh")
+	record.set("payload", {"schema": OXIDE57_CACHE_SCHEMA, "name": name, "data": stored, "views": views})
+	var path := _oxide57_cache_dir.path_join(name + ".res")
+	var temporary := _oxide57_cache_dir.path_join(name + ".pending.res")
+	var error := ResourceSaver.save(record, temporary, ResourceSaver.FLAG_COMPRESS)
+	if error == OK:
+		# Publish only complete records; a failed write cannot damage a save.
+		var absolute_path := ProjectSettings.globalize_path(path)
+		var absolute_temp := ProjectSettings.globalize_path(temporary)
+		error = DirAccess.rename_absolute(absolute_temp, absolute_path)
+	if error != OK:
+		_oxide57_cache_write_errors += 1
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temporary))
+		push_warning("OXIDAT_57: cache write failed " + name + " " + str(error))
+
+func _oxide57_view_projection(view: SubViewport) -> Dictionary:
+	if view.has_meta("oxide57_projection"): return view.get_meta("oxide57_projection")
+	var camera: Camera3D = view.get_meta("camera")
+	var units := camera.size / float(view.size.x)
+	return {"extent": Vector2(view.size) * units, "offset": camera.unproject_position(Vector3.ZERO) * units}
+
+func _oxide57_empty_view(projection: Dictionary, texture: Texture2D, geometry: Dictionary) -> SubViewport:
+	var view := SubViewport.new()
+	view.size = Vector2i(2, 2)
+	view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	view.set_meta("oxide57_projection", projection)
+	view.set_meta("prepared_texture", texture)
+	view.set_meta("occlusion_geometry", geometry)
+	return view
+
+func _oxide57_bake_view(view: SubViewport, image: Image, geometry: Dictionary) -> Dictionary:
+	var projection := _oxide57_view_projection(view)
+	view.set_meta("oxide57_projection", projection)
+	view.set_meta("prepared_texture", ImageTexture.create_from_image(image))
+	view.set_meta("occlusion_geometry", geometry)
+	view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	# The original projection is retained in world units, so no large 3D target
+	# or live camera/mesh/light is needed once the bitmap is ready.
+	for child in view.get_children(): child.queue_free()
+	view.remove_meta("camera")
+	view.size = Vector2i(2, 2)
+	return {"image": image, "projection": projection, "geometry": geometry}
+
+func _oxide57_valid_view(record: Variant) -> bool:
+	if not record is Dictionary: return false
+	var image: Variant = record.get("image")
+	var projection: Variant = record.get("projection")
+	var geometry: Variant = record.get("geometry")
+	if not image is Image or image.is_empty(): return false
+	if not projection is Dictionary or not geometry is Dictionary: return false
+	if not projection.get("extent") is Vector2 or not projection.get("offset") is Vector2: return false
+	return Vector2(projection.extent).x > 0.0 and Vector2(projection.extent).y > 0.0 and geometry.has("faces") and geometry.has("bins")
+
+func _oxide57_install_view(key: Vector2i, record: Dictionary) -> void:
+	var geometry: Dictionary = record.geometry
+	geometry["target_cache"] = {}
+	var view := _oxide57_empty_view(record.projection, ImageTexture.create_from_image(record.image), geometry)
+	add_child(view)
+	_joined_room_wall_views[key] = view
+
+func _oxide57_load_room(cave: Dictionary) -> bool:
+	var id := int(cave.id)
+	var name := "room_%d" % id
+	var record := _oxide57_read_art(name)
+	var data: Dictionary = record.get("data", {})
+	var views: Array = record.get("views", [])
+	if data.is_empty() or not data.has("inner") or not data.has("gallery_room_mask") or not data.has("cache_signature") or views.size() != 2: return false
+	for item in views:
+		if not _oxide57_valid_view(item): return false
+	_joined_room_wall_data[id] = data
+	# Run existing geometry signature check; do not attach stale images.
+	var checked := _ensure_joined_room_wall(cave)
+	if checked.is_empty() or not is_same(checked, data): return false
+	for wall_pass in range(2):
+		_oxide57_install_view(Vector2i(id, wall_pass), views[wall_pass])
+	_joined_room_visual_fog_revision += 1
+	return true
+
+func _oxide63_gallery_cache_name(id: int) -> String:
+	return ("gallery66_%d" if _biome_at_depth(current_level) == 1 else "gallery_%d") % id
+
+func _oxide57_load_gallery(corridor: Dictionary) -> bool:
+	var id := int(corridor.id)
+	var record := _oxide57_read_art(_oxide63_gallery_cache_name(id))
+	var data: Dictionary = record.get("data", {})
+	var views: Array = record.get("views", [])
+	if data.is_empty() or not data.has("outer_rings") or not data.has("inner_rings") or not data.has("base") or not data.has("signature") or views.size() != 1: return false
+	if not _oxide57_valid_view(views[0]): return false
+	var endpoint_geometry: Array = []
+	for endpoint in [int(corridor.a), int(corridor.b)]:
+		endpoint_geometry.append(_joined_room_wall_data.get(endpoint, {}).get("cache_signature", 0))
+	if int(data.signature) != hash([world.seed, current_level, corridor.id, endpoint_geometry, "oxide_gallery_join_66" if _biome_at_depth(current_level) == 1 else "oxide_gallery_join_48"]): return false
+	_joined_room_wall_data["campaign_full_cover_%d" % id] = data
+	_oxide57_install_view(Vector2i(id + 300000, 0), views[0])
+	return true
+
 func _prepare_stratum_room_art(arrival_cave: int = -1) -> void:
 	if not V169_PROCEDURAL_ROOMS_TEST or _isolated_campaign_preview or world.is_empty(): return
+	# Same full-preparation strategy as 53/56 for Oxidized. Extend persistent
+	# caching to the existing preparation path of other biomes, without changing
+	# their artwork or forcing an untested full render of all other biomes.
+	if _biome_at_depth(current_level) == 1:
+		arrival_cave = -1
+	var light_signature := hash([world.get("seed", 0), current_level])
+	if light_signature != _joined_mouth_light_signature:
+		_oxide57_release_stratum_art()
+		_joined_mouth_light_signature = light_signature
+	_oxide57_open_cache()
 	_generation_progress_open()
-	_generation_heading.text = "PREPARANT ESTRAT %d" % current_level
+	_generation_heading.text = "PREPARANT ESTRAT %d · CAU 2D · 89" % current_level
 	_generation_connections_bar.hide()
 	_generation_connections_label.hide()
-	_generation_update(0.0, "Estrat %d · preparant sales" % current_level)
+	_generation_update(0.0, "Estrat %d · comprovant memoria cau" % current_level)
 	await get_tree().process_frame
 	var rooms: Array = world.caves if arrival_cave < 0 else [world.caves[arrival_cave]]
-	for index in range(rooms.size()):
-		_generation_update(70.0 * float(index) / maxf(1.0, rooms.size()), "Estrat %d · preparant sala %d/%d" % [current_level, index + 1, rooms.size()])
-		var cave: Dictionary = rooms[index]
-		var data := _ensure_joined_room_wall(cave)
-		if not data.is_empty():
-			for wall_pass in range(2):
-				var key := Vector2i(int(cave.id), wall_pass)
-				if _joined_room_wall_views.has(key): continue
-				var view := preload("res://scripts/portal_wall_pilot.gd").create(data, wall_pass)
-				add_child(view)
-				_joined_room_wall_views[key] = view
-				# Finish one authoring render before starting the next. Store a
-				# standalone image so room entry never depends on a pending viewport.
+	var corridors: Array = world.corridors if arrival_cave < 0 else []
+	var total := maxi(1, rooms.size() + corridors.size())
+	var done := 0
+	for cave in rooms:
+		var room_id := int(cave.id)
+		var hit := _joined_room_wall_views.has(Vector2i(room_id, 0)) and _joined_room_wall_views.has(Vector2i(room_id, 1))
+		if not hit and not _joined_room_wall_views.has(Vector2i(room_id, 0)) and not _joined_room_wall_views.has(Vector2i(room_id, 1)):
+			hit = _oxide57_load_room(cave)
+			if hit: _oxide57_disk_hits += 1
+		if hit:
+			_oxide57_cache_hits += 1
+		else:
+			_oxide57_cache_misses += 1
+			_generation_update(100.0 * float(done) / float(total), "Generant sala %d" % [room_id + 1])
+			var data := _ensure_joined_room_wall(cave)
+			var records: Array = []
+			if not data.is_empty():
+				for wall_pass in range(2):
+					var key := Vector2i(room_id, wall_pass)
+					if _joined_room_wall_views.has(key):
+						# Mixed live/prepared rooms remain usable, but are not written
+						# as a complete disk record unless both images were baked here.
+						continue
+					var view := preload("res://scripts/portal_wall_pilot.gd").create(data, wall_pass)
+					add_child(view)
+					_joined_room_wall_views[key] = view
+					await get_tree().process_frame
+					await RenderingServer.frame_post_draw
+					var image: Image = view.get_texture().get_image()
+					if image == null or image.is_empty(): continue
+					var source_mesh: ArrayMesh = (view.get_child(0) as MeshInstance3D).mesh
+					var geometry := preload("res://scripts/scenery_occlusion.gd").index(source_mesh)
+					records.append(_oxide57_bake_view(view, image, geometry))
+				if records.size() == 2: _oxide57_write_art("room_%d" % room_id, data, records)
+		done += 1
+		_generation_update(100.0 * float(done) / float(total), "Sala %d/%d · disc %d · cau %d · noves %d · errors %d" % [done, rooms.size(), _oxide57_disk_hits, _oxide57_cache_hits, _oxide57_cache_misses, _oxide57_cache_write_errors])
+		await get_tree().process_frame
+	for corridor in corridors:
+		var id := int(corridor.id)
+		var cover_key := Vector2i(id + 300000, 0)
+		var cover_value: Variant = _joined_room_wall_views.get(cover_key)
+		var hit: bool = is_instance_valid(cover_value) and cover_value.has_meta("prepared_texture")
+		if not hit and not is_instance_valid(cover_value):
+			hit = _oxide57_load_gallery(corridor)
+			if hit: _oxide57_disk_hits += 1
+		if hit:
+			_oxide57_cache_hits += 1
+		else:
+			_oxide57_cache_misses += 1
+			_generation_update(100.0 * float(done) / float(total), "Generant galeria %d" % [id + 1])
+			_draw_campaign_gallery_cover(id)
+			for attempt in range(3):
+				cover_value = _joined_room_wall_views.get(cover_key)
+				if not is_instance_valid(cover_value) or not cover_value is SubViewport:
+					_joined_room_wall_views.erase(cover_key)
+					_draw_campaign_gallery_cover(id)
+					cover_value = _joined_room_wall_views.get(cover_key)
+				if not is_instance_valid(cover_value) or not cover_value is SubViewport: continue
+				var cover: SubViewport = cover_value
+				if cover.has_meta("prepared_texture"): break
 				await get_tree().process_frame
 				await RenderingServer.frame_post_draw
-				var baked := ImageTexture.create_from_image(view.get_texture().get_image())
-				view.set_meta("prepared_texture", baked)
-				var source_mesh: ArrayMesh = (view.get_child(0) as MeshInstance3D).mesh
-				view.set_meta("occlusion_geometry", preload("res://scripts/scenery_occlusion.gd").index(source_mesh))
-				# Keep camera metadata for the unchanged 2D projection, release
-				# authoring meshes/lights and the large rendering target.
-				for child in view.get_children():
-					if child != view.get_meta("camera"): child.queue_free()
-				view.set_meta("prepared_size", view.size)
-				view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+				if not is_instance_valid(cover) or _joined_room_wall_views.get(cover_key) != cover: continue
+				var image: Image = cover.get_texture().get_image()
+				if image == null or image.is_empty(): continue
+				var geometry := {"faces": [], "bins": {}, "target_cache": {}}
+				var record := _oxide57_bake_view(cover, image, geometry)
+				var full: Dictionary = _joined_room_wall_data.get("campaign_full_cover_%d" % id, {})
+				if not full.is_empty(): _oxide57_write_art(_oxide63_gallery_cache_name(id), full, [record])
+				break
+		done += 1
+		_generation_update(100.0 * float(done) / float(total), "Galeria %d · cau %d · noves %d" % [id + 1, _oxide57_cache_hits, _oxide57_cache_misses])
 		await get_tree().process_frame
-	var corridors: Array = world.corridors if arrival_cave < 0 else []
-	for corridor in corridors:
-		_generation_update(95.0, "Estrat %d · preparant galeria %d" % [current_level, int(corridor.id) + 1])
-		_draw_campaign_gallery_cover(int(corridor.id))
-		var cover_key := Vector2i(int(corridor.id) + 300000, 0)
-		for attempt in range(3):
-			var cover_value: Variant = _joined_room_wall_views.get(cover_key)
-			if not is_instance_valid(cover_value) or not cover_value is SubViewport:
-				_joined_room_wall_views.erase(cover_key)
-				_draw_campaign_gallery_cover(int(corridor.id))
-				cover_value = _joined_room_wall_views.get(cover_key)
-			if not is_instance_valid(cover_value) or not cover_value is SubViewport: continue
-			var cover: SubViewport = cover_value
-			await get_tree().process_frame
-			await RenderingServer.frame_post_draw
-			if not is_instance_valid(cover) or _joined_room_wall_views.get(cover_key) != cover: continue
-			var cover_texture: ViewportTexture = cover.get_texture()
-			if not is_instance_valid(cover_texture): continue
-			var cover_image: Image = cover_texture.get_image()
-			if cover_image == null or cover_image.is_empty(): continue
-			cover.set_meta("prepared_texture", ImageTexture.create_from_image(cover_image))
-			cover.render_target_update_mode = SubViewport.UPDATE_DISABLED
-			break
-		await get_tree().process_frame
-	_generation_update(100.0, "Estrat %d preparat · %d sales" % [current_level, rooms.size()])
+	_generation_update(100.0, "Estrat %d preparat · cau %d · noves %d · errors %d" % [current_level, _oxide57_cache_hits, _oxide57_cache_misses, _oxide57_cache_write_errors])
+	print("OXIDAT_57 CACHE | ", _oxide57_cache_dir, " | hits=", _oxide57_cache_hits, " disk=", _oxide57_disk_hits, " misses=", _oxide57_cache_misses, " missing_files=", _oxide89_read_missing, " invalid_files=", _oxide89_read_invalid, " errors=", _oxide57_cache_write_errors)
 	_generation_progress_close()
 func _draw_joined_room_wall(cave: Dictionary, wall_pass: int) -> void:
 	var data := _ensure_joined_room_wall(cave)
@@ -10626,10 +11990,6 @@ func _draw_joined_room_wall(cave: Dictionary, wall_pass: int) -> void:
 	# shader can fade its newly discovered portion progressively.
 	scenery_painter.z_index = -1
 	return
-	var camera: Camera3D = view.get_meta("camera")
-	var scale := camera.size / float(view.size.x) * zoom_level
-	var anchor := _world_to_screen(cave.position) - camera.unproject_position(Vector3.ZERO) * scale
-	draw_texture_rect(view.get_meta("prepared_texture", view.get_texture()), Rect2(anchor, Vector2(view.get_meta("prepared_size", view.size)) * scale), false)
 
 func _draw_pilot_rock_wall(cave: Dictionary, wall_pass: int) -> void:
 	var key := Vector2i(int(cave.id), wall_pass)
@@ -11355,6 +12715,26 @@ func _draw_isometric_contour(cave: Dictionary, ink: Color) -> void:
 		if screen.size() >= 2:
 			draw_polyline(screen, ink, maxf(1.2, zoom_level * 0.3), true)
 
+func _oxide46_draw_gallery_floor_joins(cave: Dictionary) -> void:
+	var wall: Dictionary = _ensure_joined_room_wall(cave)
+	for exit_info in _visible_exits_for_cave(int(cave.id)):
+		var corridor := _corridor_by_id(int(exit_info.corridor_id))
+		if corridor.is_empty(): continue
+		for socket in wall.get("sockets", []):
+			if int(socket.corridor_id) != int(corridor.id): continue
+			var axis: Vector2 = Vector2(socket.direction).normalized()
+			if axis.is_zero_approx(): continue
+			var across := Vector2(axis.y, -axis.x)
+			var width: float = float(socket.width)
+			var center: Vector2 = Vector2(cave.position) + Vector2(socket.center)
+			var inside := center - axis * (float(wall.get("wall_thickness", 5.0)) + width * 0.2)
+			var outside: Vector2 = Vector2(exit_info.position) + axis * width * 0.6
+			var outer_width := _gallery_floor_width(corridor)
+			var left := PackedVector2Array([inside - across * width * 0.5, center - across * width * 0.5, outside - across * outer_width * 0.5])
+			var right := PackedVector2Array([inside + across * width * 0.5, center + across * width * 0.5, outside + across * outer_width * 0.5])
+			_draw_world_textured_corridor({"left": left, "right": right}, int(cave.id), false)
+			break
+
 func _draw_isometric_corridors(cave: Dictionary, passage_id: int) -> void:
 	# Draw each gallery as a coplanar textured floor strip. The same world-space
 	# UVs as the room make the overlapping mouth blend without polygon booleans.
@@ -11437,7 +12817,9 @@ func _begin_gallery_light_install(stop: Dictionary) -> void:
 	if not corridor.is_empty():
 		var lamps := _gallery_light_sites(corridor)
 		var toward_b: bool = explorer_facing.dot(Vector2(stop.direction)) >= 0.0
-		var last_index: int = lamps.size() - 1 if toward_b else 0
+		var last_index: int = -1
+		if not lamps.is_empty():
+			last_index = int(lamps[-1].index) if toward_b else int(lamps[0].index)
 		var destination: int = int(corridor.b) if toward_b else int(corridor.a)
 		if int(stop.index) == last_index and not visited_caves.has(destination) and not explored_caves.has(destination):
 			# Reveal only the remaining approach and entrance, preserving room scan.
@@ -11478,7 +12860,7 @@ func _begin_gallery_light_install(stop: Dictionary) -> void:
 
 func _tick_gallery_light_install(delta: float) -> bool:
 	if _gallery_light_job.is_empty(): return false
-	if not moving or surface_mode or unit_position.distance_to(_gallery_light_job.stop)>8.0:
+	if surface_mode:
 		_gallery_light_job.clear()
 		if is_instance_valid(_gallery_light_panel): _gallery_light_panel.hide()
 		return false
@@ -11842,7 +13224,9 @@ func _isometric_corridor_edges(centerline: PackedVector2Array, width: float) -> 
 	var left_edge := PackedVector2Array()
 	var right_edge := PackedVector2Array()
 	var tapered: Dictionary = {}
-	if _procedural_gallery_test and centerline.size() >= 2:
+	if _lab73:
+		tapered = _corridor_by_id(_lab73_corridor_id)
+	elif _procedural_gallery_test and centerline.size() >= 2:
 		var best := INF
 		for corridor in world.corridors:
 			var distance := _distance_to_polyline(centerline[centerline.size()/2],corridor.points)
@@ -12063,6 +13447,12 @@ func _build_profiles_dialog() -> void:
 	create_button.custom_minimum_size.y = 34
 	create_button.pressed.connect(_create_local_profile)
 	contents.add_child(create_button)
+	var achievements_button := _button("FITES DE JOC", Vector2.ZERO, Vector2(0, 34), true)
+	achievements_button.custom_minimum_size.y = 34
+	achievements_button.pressed.connect(func() -> void:
+		profiles_dialog.hide()
+		_show_achievements_catalog())
+	contents.add_child(achievements_button)
 	var history_button := _button("HISTORIAL D’EXPEDICIONS", Vector2.ZERO, Vector2(0, 34), true)
 	history_button.custom_minimum_size.y = 34
 	history_button.pressed.connect(func() -> void:
@@ -12524,13 +13914,14 @@ func _restore_saved_game(game: Dictionary) -> void:
 	biological_photo_taken_at = game.get("biological_photo_taken_at", {}).duplicate(true)
 	catalog_photo_cache.clear()
 	deepest_reached = clampi(int(game.get("deepest_reached", 0)), 0, CAMPAIGN_DEPTH)
-	deepest_reached = maxi(deepest_reached, current_level)
+	deepest_reached = clampi(maxi(deepest_reached, maxi(current_level, int(run_statistics.get("deepest", 0)))), 0, CAMPAIGN_DEPTH)
 	run_statistics.deepest = maxi(int(run_statistics.get("deepest",0)),deepest_reached)
 	run_statistics.caves_scanned = maxi(int(run_statistics.get("caves_scanned",0)), current_visited.size() + _profile_scanned_cave_count())
 	if current_level>0: discovered_biomes[_biome_at_depth(current_level)] = true
 	for depth in inactive_levels:
 		if not inactive_levels[depth].get("visited_caves", {}).is_empty():
 			deepest_reached = maxi(deepest_reached, clampi(int(depth), 0, CAMPAIGN_DEPTH))
+	run_statistics.deepest = deepest_reached
 	if not game.has("discovered_biomes"):
 		for start: int in CampaignRules.STARTS:
 			if start<=deepest_reached: discovered_biomes[_biome_at_depth(start)] = true
@@ -12799,17 +14190,34 @@ func _build_ui() -> void:
 	rewards_dialog = AcceptDialog.new()
 	rewards_dialog.title = "Fites de profunditat"
 	rewards_dialog.ok_button_text = "TANCA"
-	rewards_dialog.dialog_autowrap = true
 	rewards_dialog.exclusive = true
 	add_child(rewards_dialog)
+	var rewards_body := VBoxContainer.new()
+	rewards_body.add_theme_constant_override("separation", 10)
+	rewards_dialog.add_child(rewards_body)
+	depth_reward_record = _add_equipment_label(rewards_body, "", 20, Color("e1edf0"))
+	depth_reward_record.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var rewards_note := _add_equipment_label(rewards_body, "Els desbloquejos s’acumulen i s’apliquen\na la pròxima expedició.", 16, Color("c8dde3"))
+	rewards_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	depth_reward_scroll = ScrollContainer.new()
+	depth_reward_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	depth_reward_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rewards_body.add_child(depth_reward_scroll)
+	depth_reward_cards = VBoxContainer.new()
+	depth_reward_cards.add_theme_constant_override("separation", 14)
+	depth_reward_cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	depth_reward_scroll.add_child(depth_reward_cards)
+	rewards_body.add_child(HSeparator.new())
+	depth_reward_footer = _add_equipment_label(rewards_body, "", 16, CYAN)
+	rewards_body.add_child(HSeparator.new())
 	_build_martian_relic_catalog()
 	_build_depth_selector(left)
 	var inventory_button := _button("INVENTARI", Vector2(12, 30), Vector2(256, 27), true)
 	inventory_button.pressed.connect(_open_inventory.bind(false))
 	catalogs_panel.add_child(inventory_button)
-	var relic_button := _button("RELÍQUIES", Vector2(12, 64), Vector2(256, 27), true)
-	relic_button.pressed.connect(_show_martian_relic_catalog)
-	catalogs_panel.add_child(relic_button)
+	relic_catalog_button = _button("RELÍQUIES", Vector2(12, 64), Vector2(256, 27), true)
+	relic_catalog_button.pressed.connect(_show_martian_relic_catalog)
+	catalogs_panel.add_child(relic_catalog_button)
 	var equipment_catalog_button := _button("EQUIP I MILLORES", Vector2(12, 132), Vector2(256, 27), true)
 	equipment_catalog_button.pressed.connect(_open_inventory_tab.bind(3))
 	catalogs_panel.add_child(equipment_catalog_button)
@@ -12893,7 +14301,7 @@ func _build_ui() -> void:
 	sound_toggle.toggled.connect(game_audio.set_enabled)
 	map_options_content.add_child(sound_toggle)
 	var music_toggle := CheckButton.new()
-	music_toggle.text="Música de fons"
+	music_toggle.text="Música durant la partida"
 	music_toggle.position=Vector2(12,334)
 	music_toggle.button_pressed=game_audio.music_enabled
 	music_toggle.toggled.connect(game_audio.set_music_enabled)
@@ -12937,6 +14345,7 @@ func _build_ui() -> void:
 	ui_root.add_child(surface_options_button)
 	surface_options_button.hide()
 	var legend_icons := Control.new()
+	discovery_legend_icons = legend_icons
 	legend_icons.position = Vector2(16, 12)
 	legend_icons.size = Vector2(20, 446)
 	legend_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -12971,8 +14380,13 @@ func _build_ui() -> void:
 						legend_icons.draw_texture_rect(OXIDIZED_BASE_TEXTURE, Rect2(center - Vector2(12, 9), Vector2(24, 18)), false)
 					else:
 						_draw_workshop_badge(legend_icons, center)
-				15: legend_icons.draw_texture_rect(MartianRelics.ICON, Rect2(center - Vector2(9, 9), Vector2(18, 18)), false)
-				16: legend_icons.draw_texture_rect(DEAD_EXPLORER_SPRITE, Rect2(center - Vector2(11, 7), Vector2(22, 14)), false, Color("f0c99d"))
+				15:
+					if discovery_legend_labels[0].visible:
+						legend_icons.draw_texture_rect(MartianRelics.ICON, Rect2(center - Vector2(9, 9), Vector2(18, 18)), false)
+				16:
+					if discovery_legend_labels[1].visible:
+						var marker := center - Vector2(0, 23 if not discovery_legend_labels[0].visible else 0)
+						legend_icons.draw_texture_rect(DEAD_EXPLORER_SPRITE, Rect2(marker - Vector2(11, 7), Vector2(22, 14)), false, Color("f0c99d"))
 		legend_icons.draw_set_transform(Vector2.ZERO))
 	legend_content.add_child(legend_icons)
 	var legend_labels := [
@@ -12985,7 +14399,10 @@ func _build_ui() -> void:
 	]
 	var legend_row_centers := [9, 32, 55, 78, 101, 136, 159, 194, 217, 240, 263, 286, 309, 344, 367, 390, 413]
 	for index in range(legend_labels.size()):
-		_add_label(legend_content, legend_labels[index], 12, Color("dcecf0"), Vector2(43, legend_row_centers[index] + 2), Vector2(221, 20))
+		var legend_label := _add_label(legend_content, legend_labels[index], 12, Color("dcecf0"), Vector2(43, legend_row_centers[index] + 2), Vector2(221, 20))
+		if index >= 15:
+			discovery_legend_labels.append(legend_label)
+			legend_label.hide()
 	_build_level_progress_strip()
 
 	equipment_bar = PanelContainer.new()
@@ -13098,6 +14515,8 @@ func _build_ui() -> void:
 	lower_level_button.pressed.connect(func() -> void:
 		if _is_final_room(selected_cave):
 			_complete_final_research()
+			return
+		if _room_exit_waiting_for_fog(selected_cave):
 			return
 		var destination: int = current_level - 1 if selected_cave == world.entry else current_level + 1
 		_confirm_depth_action(destination, _use_selected_level_access))
@@ -13332,9 +14751,9 @@ func _build_inventory_and_workshop() -> void:
 	inventory_tabs.tab_changed.connect(_focus_required_modifier_page)
 	inventory_tabs.tab_changed.connect(_on_inventory_section_changed)
 	# Conserva els índexs de les pestanyes que obren els accessos directes.
-	var pack := Control.new()
+	var pack := MarginContainer.new()
+	pack.name = "Inventari"
 	inventory_tabs.add_child(pack)
-	inventory_tabs.set_tab_hidden(0, true)
 	# Pestanya 2: relíquies en una graella completa de 5 columnes i 4 files.
 	var relic_tab := MarginContainer.new()
 	relic_tab.name = "Relíquies"
@@ -13614,6 +15033,7 @@ func _build_inventory_and_workshop() -> void:
 		button.add_theme_constant_override("icon_max_width", 25)
 		button.add_theme_stylebox_override("pressed", preload("res://scripts/interface_theme.gd").flat(Color("153941"), CYAN))
 		if index < icons.size() and not icons[index].is_empty():
+			button.set_meta("equipment_id", icons[index])
 			button.icon = _technology_equipment_icon(icons[index])
 		equipment_sidebar.add_child(button)
 		equipment_sidebar_buttons.append(button)
@@ -13621,10 +15041,13 @@ func _build_inventory_and_workshop() -> void:
 	equipment_tabs.tab_changed.connect(func(_index: int) -> void: _refresh_equipment_sidebar())
 	_refresh_equipment_sidebar()
 	_build_permanent_technology_tab()
+	_build_inventory_overview(pack)
 	inventory_tabs.current_tab = 3
 
 func _on_inventory_section_changed(tab: int) -> void:
-	if tab == 1:
+	if tab == 0:
+		_refresh_inventory_overview()
+	elif tab == 1:
 		_refresh_martian_relic_catalog()
 	elif tab == 2:
 		_refresh_biological_catalog()
@@ -13997,6 +15420,44 @@ func _workshop_equipment_condition() -> Dictionary:
 		"backpack": backpack_integrity, "supply_drone": supply_drone_integrity,
 	}
 
+func _tint_max_level_button(button: Button, maxed: bool, final_level: bool = false) -> void:
+	var tint_state := 2 if final_level else int(maxed)
+	var previous_state := int(button.get_meta("max_level_tint", 0))
+	if previous_state == tint_state:
+		return
+	button.set_meta("max_level_tint", tint_state)
+	if maxed:
+		var previous: Dictionary = button.get_meta("max_level_previous_styles", {})
+		for state in ["normal", "hover", "pressed"]:
+			if previous_state == 0 and button.has_theme_stylebox_override(state):
+				previous[state] = button.get_theme_stylebox(state)
+			var fill := Color("123a2e") if state == "normal" else Color("1d513e")
+			var edge := Color("68dca1")
+			if final_level:
+				fill = Color("43341e") if state == "normal" else Color("614823")
+				edge = Color("ffc477")
+			button.add_theme_stylebox_override(state, preload("res://scripts/interface_theme.gd").flat(fill, edge))
+		button.set_meta("max_level_previous_styles", previous)
+	else:
+		var previous: Dictionary = button.get_meta("max_level_previous_styles", {})
+		for state in ["normal", "hover", "pressed"]:
+			if previous.has(state):
+				button.add_theme_stylebox_override(state, previous[state])
+			else:
+				button.remove_theme_stylebox_override(state)
+		button.remove_meta("max_level_previous_styles")
+
+func _inventory_equipment_tiers() -> Dictionary:
+	return {
+		"shield": int(defence_state.get("shield_tier", 0)), "weapon": int(defence_state.get("weapon_tier", 0)),
+		"suit": suit_tier, "boots": equipped_boots, "mining": mining_tool, "bio_scanner": bio_scanner_tier,
+		"helmet_light": _supply_tier("helmet_light"), "oxygen_tank": _supply_tier("oxygen_tank"),
+		"backpack": _supply_tier("backpack"), "supply_drone": _supply_tier("supply_drone"),
+		"storage": _base_facility_level("storage"), "refinery": _base_facility_level("refinery"),
+		"beacon": _supply_tier("beacon"), "ladder": _supply_tier("ladder"),
+		"repair_kit": _supply_tier("repair_kit"), "medkit": _supply_tier("medkit"),
+	}
+
 func _refresh_equipment_sidebar() -> void:
 	if not is_instance_valid(equipment_tabs):
 		return
@@ -14005,10 +15466,15 @@ func _refresh_equipment_sidebar() -> void:
 	for slot in pending_modifier_slots:
 		if equipment_modifier_pages.has(slot):
 			pending.append(int(equipment_modifier_pages[slot]))
+	var tiers := _inventory_equipment_tiers()
+	tiers.storage = mini(tiers.storage, tiers.refinery)
+	var max_tier := _technology_max_level() - 1
 	for index in range(equipment_sidebar_buttons.size()):
 		var button := equipment_sidebar_buttons[index]
 		button.set_pressed_no_signal(index == equipment_tabs.current_tab)
-		var tint := Color("ff7770") if index in damaged else (Color("ffc377") if index in pending else Color("def2f5"))
+		var maxed := int(tiers.get(button.get_meta("equipment_id", ""), -1)) >= max_tier
+		_tint_max_level_button(button, maxed)
+		var tint := Color("ff7770") if index in damaged else (Color("ffc377") if index in pending else (Color("b1f4ce") if maxed else Color("def2f5")))
 		button.add_theme_color_override("font_color", tint)
 		button.add_theme_color_override("font_pressed_color", tint)
 		button.text = ("!  " if index in damaged else "") + equipment_tabs.get_tab_title(index)
@@ -14867,6 +16333,8 @@ func _add_inventory_strip_group(groups: HBoxContainer, title: String, slots: Arr
 	section.add_theme_stylebox_override("panel", style)
 	_install_inventory_frame(section, true)
 	groups.add_child(section)
+	if title == "RECURSOS":
+		hud_resources_section = section
 	var group := VBoxContainer.new()
 	section.add_child(group)
 	var heading := _add_equipment_label(group, title, 12, CYAN)
@@ -14920,9 +16388,17 @@ func _add_inventory_strip_group(groups: HBoxContainer, title: String, slots: Arr
 		if index in [STRIP_OXYGEN_SLOT, 5, STRIP_LADDER_SLOT, 10, STRIP_MEDKIT_SLOT, 1, STRIP_BIO_SCANNER_SLOT]:
 			footer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		if index == 19:
-			pulse_battery_supply_display = footer
-			footer.draw.connect(func() -> void:
-				_draw_supply_instances(footer, int(defence_state.get("weapon_batteries", 0)), -1, PULSE_SPARE_ICON))
+			var pulse_reserve := _button("", Vector2.ZERO, Vector2.ZERO, true)
+			pulse_reserve.custom_minimum_size = Vector2(64, SUPPLY_ICON_BUTTON_HEIGHT)
+			pulse_reserve.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			pulse_reserve.size_flags_vertical = Control.SIZE_SHRINK_END
+			pulse_reserve.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			pulse_reserve.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			pulse_reserve.pressed.connect(_replace_pulse_battery)
+			footer.add_child(pulse_reserve)
+			pulse_battery_supply_display = pulse_reserve
+			pulse_reserve.draw.connect(func() -> void:
+				_draw_supply_instances(pulse_reserve, int(defence_state.get("weapon_batteries", 0)), -1, PULSE_SPARE_ICON))
 		if index in [1, STRIP_LADDER_SLOT, 10, STRIP_MEDKIT_SLOT]:
 			footer.draw.connect(_draw_supply_footer_panel.bind(footer, index))
 		var modifier_slots := {9: "botes", 4: "vestit", STRIP_MINING_SLOT: "mineria", STRIP_BIO_SCANNER_SLOT: "escaner", STRIP_OXYGEN_SLOT: "oxigen", 5: "casc",19:"arma",20:"escut"}
@@ -15132,9 +16608,19 @@ func _add_hud_percent_meter(body: VBoxContainer, color: Color) -> Dictionary:
 	amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	return {"meter": meter, "amount": amount}
 
+func _replace_pulse_battery() -> void:
+	defence_system.reload_weapon(self, false)
+
 func _update_pulse_battery_supply() -> void:
 	if is_instance_valid(pulse_battery_supply_display):
+		var reserve_button := pulse_battery_supply_display as Button
+		if reserve_button != null:
+			reserve_button.disabled = not defence_system.can_reload_weapon(self, false)
+			var percent := roundi(100.0 * float(defence_state.get("energy", 0.0)) / defence_system.weapon_capacity(int(defence_state.get("weapon_tier", 0))))
+			reserve_button.tooltip_text = "Bateria de polsos · %d%% · %d recanvis · Clic per recarregar (10%% o menys) · Recàrrega automàtica si no permet disparar" % [percent, int(defence_state.get("weapon_batteries", 0))]
 		pulse_battery_supply_display.queue_redraw()
+	if inventory_warning_cards.has(19) and is_instance_valid(inventory_warning_cards[19]):
+		inventory_warning_cards[19].queue_redraw()
 
 func _add_resource_action_card(cards: GridContainer, title: String, facility_id: String, description: String, action: Callable) -> Dictionary:
 	var contents := _add_equipment_card(cards, Vector2(108 if facility_id == "storage" else 78, HUD_INVENTORY_CARD_HEIGHT))
@@ -15740,15 +17226,126 @@ func _rest_at_base() -> void:
 	rest_health_tween.tween_callback(rest_health_highlight.hide)
 	_save_active_profile()
 
+func _build_inventory_overview(pack: MarginContainer) -> void:
+	for side in ["left", "right", "top", "bottom"]:
+		pack.add_theme_constant_override("margin_" + side, 12)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 10)
+	pack.add_child(body)
+	inventory_overview_resources = _add_equipment_label(body, "", 14, CYAN)
+	inventory_overview_resources.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	inventory_overview_resources.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(scroll)
+	inventory_overview_grid = GridContainer.new()
+	inventory_overview_grid.columns = 4
+	inventory_overview_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inventory_overview_grid.add_theme_constant_override("h_separation", 8)
+	inventory_overview_grid.add_theme_constant_override("v_separation", 8)
+	scroll.add_child(inventory_overview_grid)
+	var order := ["shield", "weapon", "helmet_light", "suit", "backpack", "oxygen_tank", "boots",
+		"mining", "bio_scanner", "beacon", "ladder", "repair_kit", "medkit", "supply_drone", "refinery", "storage"]
+	for id in order:
+		var title: String = TECHNOLOGY_EQUIPMENT[id]
+		var button := _button("", Vector2.ZERO, Vector2.ZERO, true)
+		button.custom_minimum_size = Vector2(0, 115)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.tooltip_text = "Obre %s a Equip i millores" % title
+		button.pressed.connect(_open_inventory_equipment.bind(id))
+		inventory_overview_grid.add_child(button)
+		var contents := VBoxContainer.new()
+		contents.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(contents)
+		contents.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+		var header := HBoxContainer.new()
+		header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		contents.add_child(header)
+		var icon := TextureRect.new()
+		icon.texture = _technology_equipment_icon(id)
+		icon.custom_minimum_size = Vector2(36, 36)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		header.add_child(icon)
+		var name_label := _add_equipment_label(header, title, 13, Color("dcecf0"))
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var status := _add_equipment_label(contents, "", 13, CYAN)
+		status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var meter := _new_resource_meter(100.0, Color("65d9ad"))
+		meter.show_percentage = false
+		meter.custom_minimum_size.y = 7
+		meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		contents.add_child(meter)
+		var detail := _add_equipment_label(contents, "", 12, Color("a9cbd0"))
+		detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inventory_overview_cards[id] = {"status": status, "meter": meter, "detail": detail}
+
+func _open_inventory_equipment(id: String) -> void:
+	var page := -1
+	for index in range(equipment_sidebar_buttons.size()):
+		if str(equipment_sidebar_buttons[index].get_meta("equipment_id", "")) == id:
+			page = index
+			break
+	if page < 0:
+		var group := "Edificis" if id == "refinery" else "Subministraments"
+		page = equipment_tabs.get_node(NodePath(group)).get_index()
+	inventory_tabs.current_tab = 3
+	equipment_tabs.current_tab = page
+	_refresh_equipment_sidebar()
+
+func _refresh_inventory_overview() -> void:
+	if not is_instance_valid(inventory_overview_resources):
+		return
+	inventory_overview_resources.text = "Motxilla %d/%d · Ferro %d · Quars %d · Magnetita %d · Recerca %d" % [
+		_backpack_load(), _backpack_capacity(), materials_in_pack, quartz_in_pack, magnetite_in_pack, _research_points()]
+	if surface_mode:
+		inventory_overview_resources.text += "\nMagatzem %d/%d · Ferro %d · Quars %d · Magnetita %d · Recerca %d" % [
+			_storage_used(), _storage_capacity(), profile_storage.x, profile_storage.y, profile_storage.z, profile_storage.w]
+	var tiers := _inventory_equipment_tiers()
+	var condition := _workshop_equipment_condition()
+	var condition_keys := {"shield": "escut", "weapon": "arma", "helmet_light": "casc", "suit": "vestit",
+		"oxygen_tank": "oxigen", "boots": "botes", "mining": "mineria", "bio_scanner": "escaner"}
+	var details := {
+		"helmet_light": "Bateria %d%% · %d recanvis" % [_flashlight_charge_percent(), flashlight_spares],
+		"oxygen_tank": "Oxigen %d%% · %d reserves" % [ceili(oxygen_seconds * 100.0 / _oxygen_capacity()), oxygen_cartridges],
+		"weapon": "Bateria %d%% · %d recanvis" % [
+			roundi(100.0 * float(defence_state.get("energy", 0.0)) / defence_system.weapon_capacity(tiers.weapon)),
+			int(defence_state.get("weapon_batteries", 0))],
+		"shield": "Escut actiu" if defence_state.get("enabled", true) else "Escut inactiu",
+		"backpack": "%d/%d espais ocupats" % [_backpack_load(), _backpack_capacity()],
+		"beacon": "%d balises disponibles" % _beacons_remaining(),
+		"ladder": "%d escales disponibles" % _ladder_uses_left(),
+		"repair_kit": "%d reparacions disponibles" % _repair_kit_uses_left(),
+		"medkit": "%d dosis disponibles" % medkits,
+		"supply_drone": "Càrrega %d/%d · Abast %d u" % [_supply_drone_cargo, _supply_drone_capacity(), _supply_drone_range()],
+		"storage": "%d/%d espais ocupats" % [_storage_used(), _storage_capacity()],
+		"refinery": "%d operacions per lot" % _refinery_batch_capacity(),
+	}
+	for id in inventory_overview_cards:
+		var card: Dictionary = inventory_overview_cards[id]
+		var condition_key: String = condition_keys.get(id, id)
+		var integrity := float(condition.get(condition_key, -1.0))
+		card.status.text = "Nivell %d / %d" % [int(tiers[id]) + 1, _technology_max_level(id)]
+		if integrity >= 0.0:
+			card.status.text += " · %s %d%%" % ["Protecció" if id == "shield" else "Integritat", floori(integrity)]
+		card.meter.visible = integrity >= 0.0
+		card.meter.value = integrity
+		var fill := card.meter.get_theme_stylebox("fill") as StyleBoxFlat
+		fill.bg_color = Color("ef775f") if integrity < 20.0 else (Color("e9be68") if integrity < 55.0 else Color("65d9ad"))
+		card.detail.text = details.get(id, "")
+		card.detail.visible = not card.detail.text.is_empty()
+
 func _open_inventory(workshop: bool) -> void:
-	_open_inventory_tab(3)
-	if not workshop:
-		equipment_tabs.current_tab = equipment_tabs.get_node("Motxilla").get_index()
+	_open_inventory_tab(3 if workshop else 0)
 
 func _open_inventory_tab(tab: int) -> void:
-	if tab == 0:
-		_open_inventory(false)
-		return
 	_update_research_panel()
 	if tab == 3 and is_instance_valid(equipment_tabs):
 		for id in _modifiers_needed_in_discovered_rooms().keys():
@@ -15777,6 +17374,8 @@ func _resize_inventory_tab(tab: int) -> void:
 		return
 	inventory_window.size = _inventory_tab_size(tab)
 	var viewport_size := Vector2i(get_viewport_rect().size)
+	if tab == 0 and is_instance_valid(inventory_overview_grid):
+		inventory_overview_grid.columns = clampi(floori((inventory_window.size.x - 42.0) / 230.0), 1, 5)
 	var top := maxi(40, (floori(equipment_bar.position.y) - inventory_window.size.y) / 2)
 	inventory_window.position = Vector2i((viewport_size.x - inventory_window.size.x) / 2, top)
 	if tab == 1:
@@ -15792,6 +17391,8 @@ func _update_inventory_screen() -> void:
 	ladder_uses_spent = mini(ladder_uses_spent, _ladder_capacity())
 	if not is_instance_valid(inventory_tabs):
 		return
+	if inventory_window.visible and inventory_tabs.current_tab == 0:
+		_refresh_inventory_overview()
 	if is_instance_valid(profile_storage_card):
 		profile_storage_card.visible = true
 	if is_instance_valid(profile_storage_button):
@@ -15974,8 +17575,7 @@ func _equipment_next_zone_hint() -> String:
 	var zone_index := CampaignRules.zone_index_at_depth(maxi(deepest_reached, current_level)) + 1
 	if zone_index >= CampaignRules.STARTS.size():
 		return ""
-	return "Arriba a l’estrat −%d per ampliar el límit al nivell %d." % [
-		CampaignRules.STARTS[zone_index], CampaignRules.EQUIPMENT_LEVEL_CAPS[zone_index]]
+	return "Avança més endins per desbloquejar nous nivells."
 
 func _equipment_preview_tier(tier: int) -> int:
 	return tier + 1 if tier + 2 <= _technology_max_level() else tier
@@ -16157,6 +17757,10 @@ func _technology_invest_and_notify(equipment_id: String, resource: String) -> vo
 		feedback.show()
 
 func _technology_equipment_icon(equipment_id: String) -> Texture2D:
+	if equipment_id == "helmet_spare":
+		return HELMET_SPARE_ICON
+	if equipment_id == "oxygen_spare":
+		return OXYGEN_SPARE_ICON
 	if equipment_id == "supply_drone":
 		return _get_supply_drone_texture()
 	if equipment_id in ["refinery", "storage"]:
@@ -16379,7 +17983,7 @@ func _build_permanent_technology_tab() -> void:
 		var feedback := _technology_ui_label("", 11, Color("6ee3b0"))
 		feedback.hide()
 		body.add_child(feedback)
-		technology_research_rows[equipment_id] = {"level": level_label, "selector_level": selector_level, "cap_legend": cap_legend, "strip": strip,
+		technology_research_rows[equipment_id] = {"level": level_label, "selector_button": select_button, "selector_level": selector_level, "cap_legend": cap_legend, "strip": strip,
 			"status": status, "resources": resources, "feedback": feedback}
 	var limit_panel := PanelContainer.new()
 	limit_panel.add_theme_stylebox_override("panel", card_style)
@@ -16458,10 +18062,14 @@ func _refresh_permanent_technology_tab() -> void:
 		var level_label: Label = row["level"]
 		level_label.text = "NIVELL %d / %d" % [unlocked_level, max_level]
 		row.selector_level.text = "%d / %d" % [unlocked_level, max_level]
+		var maxed := unlocked_level >= max_level
+		var final_level := unlocked_level >= MAX_EQUIPMENT_LEVEL
+		_tint_max_level_button(row.selector_button, maxed, final_level)
+		row.selector_level.add_theme_color_override("font_color", Color("ffc477") if final_level else (Color("b1f4ce") if maxed else CYAN))
 		var cap_legend: Label = row["cap_legend"]
 		var next_zone_index := CampaignRules.zone_index_at_depth(maxi(deepest_reached, current_level)) + 1
 		if max_level < MAX_EQUIPMENT_LEVEL and next_zone_index < CampaignRules.STARTS.size():
-			cap_legend.text = "Límit Nv. %d · arriba al bioma %d per ampliar-lo" % [max_level, next_zone_index + 1]
+			cap_legend.text = "Límit Nv. %d · avança més endins per ampliar-lo" % max_level
 		else:
 			cap_legend.text = "Límit màxim desbloquejat" if max_level >= MAX_EQUIPMENT_LEVEL else "Límit Nv. %d" % max_level
 		if is_instance_valid(technology_biome_limit_legend):
@@ -16787,6 +18395,8 @@ func _show_entry_explorer() -> bool:
 		return false
 	if _cave_lighting.is_revealing_room():
 		return true
+	if _biome_at_depth(current_level) == 1 and (room_entry_camera_transition_active or _room_has_active_drones(current_cave_id)):
+		return true
 	if _cave_at_position(unit_position) >= 0:
 		return false
 	if rockfall_clear_remaining > 0.0:
@@ -16799,7 +18409,9 @@ func _show_entry_explorer() -> bool:
 	var destination := inspection_destination_cave_id
 	if destination < 0:
 		destination = int(gallery.b if int(gallery.a) == current_cave_id else gallery.a)
-	if destination < 0 or destination >= world.caves.size() or visited_caves.has(destination) or explored_caves.has(destination):
+	if destination < 0 or destination >= world.caves.size():
+		return false
+	if _biome_at_depth(current_level) != 1 and (visited_caves.has(destination) or explored_caves.has(destination)):
 		return false
 	return _distance_to_cave_boundary(unit_position, world.caves[destination]) <= 96.0
 
@@ -16911,7 +18523,11 @@ func _add_supply_drone_hud_card(cards: GridContainer) -> void:
 	supply_drone_hud_button = _button("ENVIA", Vector2.ZERO, Vector2.ZERO, true)
 	supply_drone_hud_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	supply_drone_hud_button.size_flags_vertical = Control.SIZE_FILL
-	supply_drone_hud_button.pressed.connect(_open_supply_drone_orders)
+	supply_drone_hud_button.pressed.connect(func() -> void:
+		if _supply_drone_base_distance() > _supply_drone_range():
+			_navigate_to_supply_drone_range()
+		else:
+			_open_supply_drone_orders())
 	footer.add_child(supply_drone_hud_button)
 
 func _refresh_supply_drone_hud() -> void:
@@ -16926,9 +18542,6 @@ func _refresh_supply_drone_hud() -> void:
 	supply_drone_hud_wear.value = supply_drone_integrity
 	supply_drone_hud_wear.tooltip_text = "Integritat del dron · %d%%" % ceili(supply_drone_integrity)
 	supply_drone_hud_load.text = "%d / %d" % [_supply_drone_cargo, capacity]
-	supply_drone_hud_button.text = "EN VOL" if _supply_drone_pending else "ENVIA"
-	supply_drone_hud_button.disabled = surface_mode or _supply_drone_pending or supply_drone_integrity <= 0.0
-	supply_drone_hud_button.tooltip_text = "Abast màxim: %d u fins a la base exterior" % _supply_drone_range()
 	_refresh_supply_drone_distances()
 	if is_instance_valid(supply_drone_repair):
 		supply_drone_repair.disabled = not _can_use_workshop() or supply_drone_integrity >= 100.0 or _mineral_available_for_base_action(0) < 2
@@ -16954,56 +18567,231 @@ func _refresh_supply_drone_distances() -> void:
 	var reach := _supply_drone_range()
 	supply_drone_hud_distance.text = "%s\nAbast: %d u" % [_supply_drone_distance_text(distance), reach]
 	var range_color := Color("73dc9c") if distance <= reach else Color("ff7272")
+	var out_of_range := not surface_mode and distance > reach
+	var navigating := drone_range_trip and depth_trip_target == 1
+	supply_drone_hud_button.text = "EN VOL" if _supply_drone_pending else ("ACOSTA’T" if out_of_range else "ENVIA")
+	supply_drone_hud_button.disabled = surface_mode or _supply_drone_pending or navigating or _shaft_transition_active or supply_drone_integrity <= 0.0
+	supply_drone_hud_button.tooltip_text = "Arriba a l’abast del dron per la ruta coneguda cap a la base." if out_of_range else "Obre les comandes del dron"
 	supply_drone_hud_distance.add_theme_color_override("font_color", range_color)
 	if _supply_drone_range_color != range_color:
 		_supply_drone_range_color = range_color
 		supply_drone_hud_card.queue_redraw()
 
 func _open_supply_drone_orders() -> void:
-	var orders := PopupMenu.new()
-	var distance := _supply_drone_base_distance()
-	var reach := _supply_drone_range()
-	orders.add_separator("%s · Abast: %d u" % [_supply_drone_distance_text(distance), reach])
-	orders.add_separator("Càrrega màxima · %d     Ferro a la motxilla · %d" % [_supply_drone_capacity(), materials_in_pack])
-	for kind in SUPPLY_DRONE_ORDERS:
-		var supply: Array = SUPPLY_DRONE_ORDERS[kind]
-		var choices := PopupMenu.new()
-		choices.name = "Comanda_" + kind
-		orders.add_child(choices)
-		orders.add_submenu_item(supply[0], choices.name)
-		var free := _supply_drone_free_space(kind)
-		for quantity in range(1, _supply_drone_capacity() + 1):
-			var cost: int = quantity * int(supply[1])
-			var reason := "Fora d’abast" if distance > reach else ("Sense espai" if quantity > free else ("Falta ferro" if materials_in_pack < cost else ""))
-			var caption := "%d × %s · %d ferro" % [quantity, supply[0], cost]
-			choices.add_item(caption if reason.is_empty() else caption + " · " + reason, quantity)
-			choices.set_item_disabled(choices.item_count - 1, not reason.is_empty())
-		choices.id_pressed.connect(_dispatch_supply_drone_quantity.bind(kind))
-	_add_drone_storage_orders(orders, distance <= reach)
-	orders.popup_hide.connect(orders.queue_free)
-	add_child(orders)
-	orders.popup_centered()
-
-func _add_drone_storage_orders(orders: PopupMenu, in_range: bool) -> void:
-	if _supply_tier("supply_drone") < 1:
-		orders.add_item("Recull del magatzem · nivell 2")
-		orders.set_item_disabled(orders.item_count - 1, true)
+	if surface_mode or _supply_drone_pending or _shaft_transition_active:
 		return
-	var storage := PopupMenu.new()
-	storage.name = "RecollidaMagatzem"
-	orders.add_child(storage)
-	orders.add_submenu_item("Recull del magatzem", storage.name)
-	for index in range(STORAGE_RESOURCES.size()):
-		var choices := PopupMenu.new()
-		choices.name = "Recurs%d" % index
-		storage.add_child(choices)
-		storage.add_submenu_item("%s · %d desats" % [STORAGE_RESOURCES[index], profile_storage[index]], choices.name)
-		for quantity in range(1, _supply_drone_capacity() + 1):
-			var reason := "Fora d’abast" if not in_range else _drone_storage_blocker(index, quantity)
-			var label := "%d × %s" % [quantity, STORAGE_RESOURCES[index]]
-			choices.add_item(label if reason.is_empty() else label + " · " + reason, quantity)
-			choices.set_item_disabled(choices.item_count - 1, not reason.is_empty())
-		choices.id_pressed.connect(_dispatch_supply_drone_quantity.bind("", index))
+	var dialog := AcceptDialog.new()
+	dialog.title = "DRON DE SUBMINISTRAMENTS"
+	dialog.ok_button_text = "TANCA"
+	dialog.exclusive = true
+	add_child(dialog)
+	dialog.visibility_changed.connect(func() -> void:
+		if not dialog.visible:
+			dialog.queue_free())
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 10)
+	dialog.add_child(body)
+	var summary := HBoxContainer.new()
+	summary.add_theme_constant_override("separation", 12)
+	body.add_child(summary)
+	summary.add_child(_drone_order_icon(_get_supply_drone_texture(), 56.0))
+	var status := VBoxContainer.new()
+	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	summary.add_child(status)
+	var distance_label := _add_equipment_label(status, "", 17, CYAN)
+	var cargo_label := _add_equipment_label(status, "", 14, Color("c8dde3"))
+	for label in [distance_label, cargo_label]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(scroll)
+	var columns := GridContainer.new()
+	var viewport := Vector2i(get_viewport_rect().size)
+	columns.columns = 2 if viewport.x >= 850 else 1
+	columns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_theme_constant_override("h_separation", 12)
+	columns.add_theme_constant_override("v_separation", 12)
+	scroll.add_child(columns)
+	var supplies := _drone_order_section(columns, "DEMANAR SUBMINISTRAMENTS")
+	var storage := _drone_order_section(columns, "RECOLLIR DEL MAGATZEM")
+	var icons := {"oxygen": "oxygen_spare", "battery": "helmet_spare", "beacon": "beacon",
+		"ladder": "ladder", "repair_kit": "repair_kit", "medkit": "medkit"}
+	var supply_rows: Array[Dictionary] = []
+	var storage_rows: Array[Dictionary] = []
+	for kind: String in SUPPLY_DRONE_ORDERS:
+		supply_rows.append(_add_drone_order_row(supplies, kind, -1, _technology_equipment_icon(icons[kind])))
+	if _supply_tier("supply_drone") < 1:
+		_add_equipment_label(storage, "Disponible amb el dron de nivell 2", 14, Color("ffc477"))
+	else:
+		var resources := ["iron", "quartz", "magnetite", "points"]
+		for index in range(STORAGE_RESOURCES.size()):
+			var icon := _technology_resource_icon(resources[index])
+			storage_rows.append(_add_drone_order_row(storage, "", index, icon.texture))
+			icon.free()
+	var supply_footer := _add_drone_order_footer(dialog, supplies, supply_rows, false)
+	var storage_footer := _add_drone_order_footer(dialog, storage, storage_rows, true) if not storage_rows.is_empty() else {}
+	var refresh := func() -> void:
+		var distance := _supply_drone_base_distance()
+		var reach := _supply_drone_range()
+		var available := distance <= reach
+		var capacity := _supply_drone_capacity()
+		distance_label.text = "%s · Abast %d u · %s" % [_supply_drone_distance_text(distance), reach, "A l’abast" if available else "Fora d’abast"]
+		distance_label.add_theme_color_override("font_color", CYAN if available else ORANGE)
+		cargo_label.text = "Càrrega màxima %d · Integritat %d%% · Ferro a la motxilla %d" % [capacity, ceili(supply_drone_integrity), materials_in_pack]
+		var unavailable := ""
+		if not available:
+			unavailable = "Fora d’abast"
+		elif supply_drone_integrity <= 0.0:
+			unavailable = "Dron avariat"
+		elif _supply_drone_pending or _shaft_transition_active or surface_mode:
+			unavailable = "Enviament no disponible"
+		_refresh_drone_order_section(supply_rows, supply_footer, false, unavailable)
+		if not storage_rows.is_empty():
+			_refresh_drone_order_section(storage_rows, storage_footer, true, unavailable)
+	for row in supply_rows + storage_rows:
+		row.quantity.value_changed.connect(refresh.unbind(1))
+	var updates := Timer.new()
+	updates.wait_time = 0.6
+	updates.timeout.connect(refresh)
+	dialog.add_child(updates)
+	refresh.call()
+	dialog.popup_centered(Vector2i(mini(940, viewport.x - 36), mini(650, viewport.y - 72)))
+	updates.start()
+
+func _drone_order_section(parent: Container, title: String) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var frame := _section_style()
+	frame.set_content_margin_all(10)
+	panel.add_theme_stylebox_override("panel", frame)
+	parent.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 7)
+	panel.add_child(column)
+	_add_equipment_label(column, title, 14, CYAN)
+	return column
+
+func _drone_order_icon(texture: Texture2D, extent: float) -> TextureRect:
+	var icon := TextureRect.new()
+	icon.texture = texture
+	icon.custom_minimum_size = Vector2.ONE * extent
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	return icon
+
+func _add_drone_order_row(parent: VBoxContainer, kind: String, storage_index: int, texture: Texture2D) -> Dictionary:
+	var panel := PanelContainer.new()
+	var frame := _section_style()
+	frame.set_content_margin_all(6)
+	panel.add_theme_stylebox_override("panel", frame)
+	parent.add_child(panel)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	panel.add_child(row)
+	row.add_child(_drone_order_icon(texture, 36.0))
+	var text_column := VBoxContainer.new()
+	text_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(text_column)
+	var collecting := storage_index >= 0
+	var title: String = STORAGE_RESOURCES[storage_index] if collecting else SUPPLY_DRONE_ORDERS[kind][0]
+	var name_label := _add_equipment_label(text_column, title, 14, Color("dcecf0"))
+	var detail := _add_equipment_label(text_column, "", 12, Color("a9cbd0"))
+	for label in [name_label, detail]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var quantity := SpinBox.new()
+	quantity.min_value = 0
+	quantity.max_value = _supply_drone_capacity()
+	quantity.step = 1
+	quantity.custom_minimum_size.x = 67
+	quantity.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(quantity)
+	return {"key": storage_index if collecting else kind, "quantity": quantity, "detail": detail}
+
+func _add_drone_order_footer(dialog: AcceptDialog, parent: VBoxContainer, rows: Array[Dictionary], collecting: bool) -> Dictionary:
+	var summary := _add_equipment_label(parent, "", 13, CYAN)
+	var send := _button("RECULL LA CÀRREGA" if collecting else "ENVIA LA COMANDA", Vector2.ZERO, Vector2.ZERO, true)
+	send.custom_minimum_size.y = 39
+	parent.add_child(send)
+	send.pressed.connect(func() -> void:
+		_dispatch_supply_drone_manifest(_drone_order_selection(rows), collecting)
+		if _supply_drone_pending:
+			dialog.hide())
+	return {"summary": summary, "button": send}
+
+func _drone_order_selection(rows: Array[Dictionary]) -> Dictionary:
+	var manifest := {}
+	for row in rows:
+		var quantity := int(row.quantity.value)
+		if quantity > 0:
+			manifest[row.key] = quantity
+	return manifest
+
+func _drone_manifest_total(manifest: Dictionary) -> int:
+	var total := 0
+	for quantity: int in manifest.values():
+		total += quantity
+	return total
+
+func _drone_manifest_cost(manifest: Dictionary) -> int:
+	var cost := 0
+	for kind in manifest:
+		cost += int(manifest[kind]) * int(SUPPLY_DRONE_ORDERS[kind][1])
+	return cost
+
+func _drone_manifest_blocker(manifest: Dictionary, collecting: bool) -> String:
+	var total := _drone_manifest_total(manifest)
+	if total <= 0:
+		return "Tria almenys un objecte"
+	if total > _supply_drone_capacity():
+		return "No hi cap tota la càrrega"
+	if collecting:
+		for index: int in manifest:
+			var blocker := _drone_storage_blocker(index, int(manifest[index]))
+			if not blocker.is_empty():
+				return blocker
+		if total > _backpack_free_space():
+			return "No hi cap tota la càrrega a la motxilla"
+	else:
+		for kind: String in manifest:
+			if int(manifest[kind]) > _supply_drone_free_space(kind):
+				return "No hi ha espai per a %s" % SUPPLY_DRONE_ORDERS[kind][0].to_lower()
+		if _drone_manifest_cost(manifest) > materials_in_pack:
+			return "Falta ferro a la motxilla"
+	return ""
+
+func _refresh_drone_order_section(rows: Array[Dictionary], footer: Dictionary, collecting: bool, unavailable: String) -> void:
+	var manifest := _drone_order_selection(rows)
+	var total := _drone_manifest_total(manifest)
+	var capacity := _supply_drone_capacity()
+	var cost := 0 if collecting else _drone_manifest_cost(manifest)
+	for row in rows:
+		var picker: SpinBox = row.quantity
+		var selected := int(picker.value)
+		var other_items := total - selected
+		var available: int
+		var unit_cost := 0
+		if collecting:
+			available = mini(profile_storage[row.key], _backpack_free_space() - other_items)
+			row.detail.text = "%d al magatzem" % profile_storage[row.key]
+		else:
+			unit_cost = int(SUPPLY_DRONE_ORDERS[row.key][1])
+			var iron_left := materials_in_pack - (cost - selected * unit_cost)
+			available = mini(_supply_drone_free_space(row.key), floori(float(iron_left) / unit_cost))
+			row.detail.text = "%d ferro/u" % unit_cost
+		var limit := maxi(0, mini(capacity - other_items, available))
+		picker.max_value = maxi(selected, limit)
+		picker.editable = selected > 0 or limit > 0
+		row.detail.text += " · Màxim %d" % limit if limit > 0 else " · No hi cap"
+		picker.tooltip_text = "Quantitat · %d com a màxim amb la càrrega actual" % limit
+	var blocker := unavailable if not unavailable.is_empty() else _drone_manifest_blocker(manifest, collecting)
+	var summary := "Càrrega %d/%d" % [total, capacity]
+	if not collecting:
+		summary += " · %d ferro" % cost
+	footer.summary.text = summary + (" · " + blocker if not blocker.is_empty() else " · Hi cap")
+	footer.button.disabled = not blocker.is_empty()
 
 func _drone_storage_blocker(index: int, quantity: int) -> String:
 	if _supply_tier("supply_drone") < 1:
@@ -17125,7 +18913,7 @@ func _supply_drone_free_space(kind: String) -> int:
 		"medkit": return 5 - medkits
 	return 0
 
-func _dispatch_supply_drone_quantity(quantity: int, kind: String, storage_index: int = -1) -> void:
+func _dispatch_supply_drone_manifest(manifest: Dictionary, collecting: bool) -> void:
 	if surface_mode or _supply_drone_pending or _shaft_transition_active:
 		return
 	if supply_drone_integrity <= 0.0:
@@ -17135,24 +18923,12 @@ func _dispatch_supply_drone_quantity(quantity: int, kind: String, storage_index:
 	if distance > _supply_drone_range():
 		_action_notice("DRON FORA D’ABAST · APROPA’T A LA BASE O MILLORA’L", true)
 		return
-	if quantity < 1 or quantity > _supply_drone_capacity():
+	var blocker := _drone_manifest_blocker(manifest, collecting)
+	if not blocker.is_empty():
+		_action_notice("DRON · " + blocker.to_upper(), true)
 		return
-	var collecting := storage_index >= 0 and storage_index < STORAGE_RESOURCES.size()
-	var cargo_name: String
-	var cost := 0
-	if collecting:
-		var blocker := _drone_storage_blocker(storage_index, quantity)
-		if not blocker.is_empty():
-			_action_notice("DRON · " + blocker.to_upper(), true)
-			return
-		cargo_name = STORAGE_RESOURCES[storage_index]
-	else:
-		var supply: Array = SUPPLY_DRONE_ORDERS[kind]
-		cargo_name = supply[0]
-		cost = quantity * int(supply[1])
-		if materials_in_pack < cost or quantity > _supply_drone_free_space(kind):
-			_action_notice("DRON · CAL FERRO A LA MOTXILLA I ESPAI PER AL RECANVI", true)
-			return
+	var quantity := _drone_manifest_total(manifest)
+	var cargo_name := "recursos del magatzem" if collecting else "subministraments"
 	var origin_world := world
 	_supply_drone_pending = true
 	_supply_drone_cargo = quantity
@@ -17181,22 +18957,20 @@ func _dispatch_supply_drone_quantity(quantity: int, kind: String, storage_index:
 	if surface_mode or death_dialog.visible or not is_same(world, origin_world):
 		_action_notice("LLIURAMENT DEL DRON CANCEL·LAT")
 		return
+	# Validate the complete load before touching either inventory.
+	blocker = _drone_manifest_blocker(manifest, collecting)
+	if not blocker.is_empty():
+		_action_notice("DRON · " + blocker.to_upper(), true)
+		return
 	if collecting:
-		var blocker := _drone_storage_blocker(storage_index, quantity)
-		if not blocker.is_empty():
-			_action_notice("DRON · " + blocker.to_upper())
-			return
-		profile_storage[storage_index] -= quantity
-		_change_storage_carried_count(storage_index, quantity)
+		for index: int in manifest:
+			var amount := int(manifest[index])
+			profile_storage[index] -= amount
+			_change_storage_carried_count(index, amount)
 	else:
-		if materials_in_pack < cost:
-			_action_notice("DRON · FALTA FERRO A LA MOTXILLA PER AL LLIURAMENT")
-			return
-		if quantity > _supply_drone_free_space(kind):
-			_action_notice("DRON · NO HI HA ESPAI PER AL RECANVI")
-			return
-		materials_in_pack -= cost
-		_receive_supply_drone_cargo(kind, quantity)
+		materials_in_pack -= _drone_manifest_cost(manifest)
+		for kind: String in manifest:
+			_receive_supply_drone_cargo(kind, int(manifest[kind]))
 	_update_equipment_display()
 	_update_research_panel()
 	_save_active_profile()
@@ -17401,16 +19175,13 @@ func _build_depth_selector(parent: Control) -> void:
 	# Una sola columna compacta: tots els estrats, sense cap ScrollContainer ni segona columna.
 	depth_diagram = VBoxContainer.new()
 	depth_diagram.position = Vector2(16, 116)
-	depth_diagram.size = Vector2(248, 700)
-	depth_diagram.custom_minimum_size = Vector2(248, 700)
+	depth_diagram.size.x = 248
+	depth_diagram.custom_minimum_size.x = 248
 	depth_diagram.add_theme_constant_override("separation", 1)
 	parent.add_child(depth_diagram)
+	depth_diagram.minimum_size_changed.connect(_layout_depth_stack, CONNECT_DEFERRED)
 	for level in range(CAMPAIGN_DEPTH + 1):
 		if DEPTH_ZONE_NAMES.has(level):
-			if level > 1:
-				var separator := HSeparator.new()
-				separator.custom_minimum_size.y = 2
-				depth_diagram.add_child(separator)
 			var heading := _add_equipment_label(depth_diagram, _profile_biome_name(level), 11, Color("abbeff"))
 			heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			depth_zone_headings[level] = heading
@@ -17451,14 +19222,14 @@ func _build_depth_selector(parent: Control) -> void:
 		row.add_child(relic_counter)
 		relic_row_counts.append(relic_counter)
 	# Sempre sota l'últim estrat. Sense scroll ni segona columna.
-	depth_minimap_panel = _panel(Rect2(16, 830, 248, 170))
+	depth_minimap_panel = _panel(Rect2(Vector2.ZERO, Vector2(280, 150)))
 	depth_minimap_panel.mouse_filter = Control.MOUSE_FILTER_PASS
-	parent.add_child(depth_minimap_panel)
+	ui_root.add_child(depth_minimap_panel)
 	depth_minimap_heading = _add_label(depth_minimap_panel, "MINIMAPA · ESTRAT −1", 11, CYAN, Vector2(8, 4), Vector2(230, 20))
 	depth_minimap_view = Control.new()
 	depth_minimap_view.name = "Minimapa de l'estrat"
 	depth_minimap_view.position = Vector2(8, 27)
-	depth_minimap_view.size = Vector2(232, 134)
+	depth_minimap_view.size = Vector2(264, 115)
 	depth_minimap_view.clip_contents = true
 	depth_minimap_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	depth_minimap_view.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -17466,6 +19237,13 @@ func _build_depth_selector(parent: Control) -> void:
 	depth_minimap_panel.add_child(depth_minimap_view)
 	depth_minimap_view.draw.connect(_draw_depth_minimap.bind(depth_minimap_view))
 	depth_minimap_view.gui_input.connect(_on_depth_minimap_input)
+	proximity_radar = Control.new()
+	proximity_radar.name = "Radar de proximitat"
+	proximity_radar.size = CORPSE_NOTICE_SIZE
+	proximity_radar.mouse_filter = Control.MOUSE_FILTER_STOP
+	proximity_radar.draw.connect(func() -> void: defence_system.draw_radar(self, proximity_radar))
+	proximity_radar.hide()
+	ui_root.add_child(proximity_radar)
 	biome_requirement_dialog = AcceptDialog.new()
 	biome_requirement_dialog.title = "Requisit per baixar de bioma"
 	biome_requirement_dialog.ok_button_text = "ENTÈS"
@@ -17606,13 +19384,86 @@ func _depth_state(level: int) -> Dictionary:
 	return inactive_levels.get(level, {})
 
 func _show_depth_rewards() -> void:
-	var lines := PackedStringArray(["Millor profunditat: %d" % -deepest_reached,
-		"Els desbloquejos s’acumulen i s’apliquen a la pròxima expedició."])
-	for depth in DEPTH_REWARDS:
-		var state := "Activa" if starting_rewards_depth >= depth else ("Desbloquejada" if deepest_reached >= depth else "Pendent")
-		lines.append("%s −%d · %s · %s" % ["★" if deepest_reached >= depth else "☆", depth, DEPTH_REWARDS[depth], state])
-	rewards_dialog.dialog_text = "\n\n".join(lines)
-	rewards_dialog.popup_centered(Vector2i(480, 0))
+	depth_reward_record.text = "Millor profunditat: %d" % -deepest_reached
+	for child in depth_reward_cards.get_children():
+		depth_reward_cards.remove_child(child)
+		child.queue_free()
+	var pending := []
+	for depth: int in DEPTH_REWARDS:
+		if deepest_reached >= depth:
+			_add_depth_reward_card(depth, true)
+		else:
+			pending.append(depth)
+	if not pending.is_empty():
+		_add_depth_reward_card(pending[0], false)
+	if pending.size() > 1:
+		_add_depth_reward_card(-1, false)
+	depth_reward_footer.text = "Totes les fites de profunditat assolides" if pending.is_empty() else "Més fites per descobrir\na mesura que aprofundeixis"
+	depth_reward_scroll.set_deferred("scroll_vertical", 0)
+	# Les targetes ajusten el text quan la finestra ja té amplada.
+	var preferred_height := mini(580, 150 + 128 * depth_reward_cards.get_child_count())
+	var viewport_size := Vector2i(get_viewport_rect().size)
+	rewards_dialog.popup_centered(Vector2i(mini(530, viewport_size.x - 32), mini(preferred_height, viewport_size.y - 72)))
+
+func _add_depth_reward_card(depth: int, achieved: bool) -> void:
+	var unknown := depth < 0
+	var accent := MUTED if unknown else (Color("72e3ae") if achieved else CYAN)
+	var card := VBoxContainer.new()
+	card.add_theme_constant_override("separation", -1)
+	depth_reward_cards.add_child(card)
+	var status := "FITA DESCONEGUDA" if unknown else ("✓ FITA ASSOLIDA" if achieved else "PROPERA FITA")
+	var tab := _add_equipment_label(card, status, 13, accent)
+	tab.custom_minimum_size = Vector2(158, 23)
+	tab.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	tab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var tab_art := Control.new()
+	tab_art.show_behind_parent = true
+	tab_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tab.add_child(tab_art)
+	tab.resized.connect(tab_art.queue_redraw)
+	tab_art.draw.connect(func() -> void:
+		var shape := PackedVector2Array([Vector2(0, 7), Vector2(7, 0), Vector2(tab.size.x - 12, 0), Vector2(tab.size.x, 12), tab.size, Vector2(0, tab.size.y)])
+		tab_art.draw_colored_polygon(shape, Color("0d252f"))
+		shape.append(shape[0])
+		tab_art.draw_polyline(shape, accent, 1.0, true))
+	var panel := PanelContainer.new()
+	var frame := _section_style()
+	frame.bg_color = Color("0b1922").lerp(accent, 0.06)
+	frame.border_color = accent
+	frame.set_content_margin_all(12)
+	panel.add_theme_stylebox_override("panel", frame)
+	card.add_child(panel)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	panel.add_child(row)
+	if unknown:
+		var mystery := _add_equipment_label(row, "?", 32, accent)
+		mystery.custom_minimum_size = Vector2(80, 68)
+		mystery.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var mystery_art := Control.new()
+		mystery_art.show_behind_parent = true
+		mystery_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mystery.add_child(mystery_art)
+		mystery_art.draw.connect(func() -> void:
+			var outline := _inventory_frame_outline(Rect2(15, 9, 50, 50), 8.0)
+			mystery_art.draw_colored_polygon(outline, Color("102b35"))
+			outline.append(outline[0])
+			mystery_art.draw_polyline(outline, accent, 1.0, true))
+	else:
+		var icon := TextureRect.new()
+		icon.texture = _technology_equipment_icon(DEPTH_REWARD_ICONS[depth])
+		icon.custom_minimum_size = Vector2(80, 68)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		row.add_child(icon)
+	row.add_child(VSeparator.new())
+	var caption := "☆  ???" if unknown else ("%s  −%d · %s" % ["✓" if achieved else "☆", depth, DEPTH_REWARDS[depth]])
+	var reward := _add_equipment_label(row, caption, 17, Color("e1edf0"))
+	reward.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	reward.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	reward.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reward.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 func _refresh_depth_selector() -> void:
 	if is_instance_valid(depth_minimap_heading):
@@ -17621,6 +19472,7 @@ func _refresh_depth_selector() -> void:
 		depth_minimap_view.queue_redraw()
 	for depth in depth_zone_headings:
 		depth_zone_headings[depth].text = _profile_biome_name(depth)
+		depth_zone_headings[depth].visible = depth <= 1 or discovered_biomes.has(_biome_at_depth(depth))
 	if depth_rows.is_empty() or world.is_empty():
 		return
 	for level in range(CAMPAIGN_DEPTH + 1):
@@ -17629,15 +19481,12 @@ func _refresh_depth_selector() -> void:
 		var has_saved_visit: bool = not state.is_empty() and not state.get("visited_caves", {}).is_empty()
 		var discovered: bool = level == 0 or has_saved_visit or _has_teleport_portal(level)
 		var active := level == current_level
+		row.visible = active or discovered
 		var caption := "Superfície · 0" if level == 0 else "Estrat −%d" % level
-		if DEPTH_REWARDS.has(level):
-			caption += " ★" if deepest_reached >= level else " ☆"
 		if active:
 			caption += " · AQUÍ"
 		if level > 0 and _has_teleport_portal(level):
 			caption += " ◎"
-		if not active and not discovered:
-			caption += " · PENDENT"
 		if discovered and _depth_has_workshop(level):
 			caption += " · Base"
 		row.text = ("%s  " % ("●" if active else "○")) + caption
@@ -17666,8 +19515,6 @@ func _refresh_depth_selector() -> void:
 			for index in range(DEPTH_CATEGORIES.size()):
 				detail.append("%s · %s" % [DEPTH_CATEGORIES[index], _discovery_percentage(counts[index])])
 			row.tooltip_text = "\n".join(detail)
-		if DEPTH_REWARDS.has(level):
-			row.tooltip_text += "\n%s · %s" % [DEPTH_REWARDS[level], "Desbloquejada" if deepest_reached >= level else "Pendent"]
 		if level > 0 and level < 20:
 			row.tooltip_text += "\nRelíquies: %d/%d" % [MartianRelics.collected_at_depth(collected_martian_relics, level), MartianRelics.ids_at_depth(level).size()]
 		if _depth_has_workshop(level):
@@ -17789,6 +19636,7 @@ func _layout_depth_header() -> void:
 		depth_heading_label.tooltip_text = status_label.text
 	if is_instance_valid(depth_rewards_button):
 		depth_rewards_button.position.y = list_top - 24.0
+		list_top = maxf(list_top, depth_rewards_button.position.y + depth_rewards_button.size.y + 8.0)
 	depth_diagram.position.y = list_top
 
 func _layout_panels() -> void:
@@ -17814,7 +19662,9 @@ func _layout_panels() -> void:
 	if is_instance_valid(pause_button):
 		pause_button.position = Vector2(maxf(230.0, level_panel.position.x - 108.0), 14.0)
 	if is_instance_valid(surface_options_button):
-		surface_options_button.position = Vector2(extent.x - surface_options_button.size.x - 14.0, 14.0)
+		surface_options_button.scale = level_panel.scale
+		surface_options_button.size = Vector2(248, 30)
+		surface_options_button.position = level_panel.position + (map_options_section.position + Vector2(16, 28)) * level_panel.scale
 	# A Control keeps its previous size when its content minimum decreases.
 	# Fit the HUD to the current card rows before anchoring it to the bottom.
 	equipment_bar.size = equipment_bar.get_combined_minimum_size()
@@ -17822,31 +19672,33 @@ func _layout_panels() -> void:
 	equipment_bar.scale = Vector2.ONE * bar_scale
 	var bar_extent := equipment_bar.size * bar_scale
 	equipment_bar.position = Vector2((extent.x - bar_extent.x) * 0.5, extent.y - bar_extent.y - 8.0)
-	var left := depth_diagram.get_parent() as Control
-	left.size.y = maxf(290.0, (equipment_bar.position.y - left.position.y - 8.0) / SIDE_PANEL_SCALE)
-	# Reservem espai sota la columna dels 20 estrats per al minimapa.
-	var free_height: float = maxf(0.0, left.size.y - depth_diagram.position.y - 12.0)
-	var minimap_gap: float = 9.0
-	# A les pantalles molt baixes prioritzem que la llista dels estrats no es talli.
-	var has_minimap_room: bool = free_height >= 390.0
-	var desired_minimap_height: float = (174.0 if free_height >= 600.0 else 126.0) if has_minimap_room else 0.0
-	depth_diagram.size.y = 700.0
-	var list_height: float = maxf(0.0, free_height - desired_minimap_height - (minimap_gap if has_minimap_room else 0.0))
-	depth_diagram.scale = Vector2.ONE * minf(1.0, list_height / 700.0)
-	if is_instance_valid(depth_minimap_panel) and is_instance_valid(depth_minimap_view):
-		var minimap_top: float = depth_diagram.position.y + 700.0 * depth_diagram.scale.y + minimap_gap
-		var minimap_height: float = minf(174.0, left.size.y - minimap_top - 10.0)
-		depth_minimap_panel.position = Vector2(16.0, minimap_top)
-		depth_minimap_panel.size = Vector2(248.0, maxf(0.0, minimap_height))
-		depth_minimap_panel.visible = has_minimap_room and minimap_height >= 92.0
-		depth_minimap_view.size = Vector2(232.0, maxf(0.0, minimap_height - 35.0))
-		depth_minimap_view.queue_redraw()
-		depth_minimap_heading.text = "MINIMAPA · SUPERFÍCIE" if surface_mode else "MINIMAPA · ESTRAT −%d" % current_level
-	_layout_room_controls()
 	_layout_catalogs_panel()
+	_layout_room_controls()
+	_layout_depth_stack()
 	_layout_achievement_toast()
 
 	queue_redraw()
+
+func _layout_depth_stack() -> void:
+	if not is_instance_valid(equipment_bar) or not is_instance_valid(proximity_radar):
+		return
+	var left := depth_diagram.get_parent() as Control
+	var underground := not surface_mode and not world.is_empty()
+	var bottom := equipment_bar.position.y
+	if underground and depth_minimap_panel.visible:
+		bottom = depth_minimap_panel.position.y
+	var header_height := (depth_diagram.position.y + 12.0) * SIDE_PANEL_SCALE
+	var free_height := maxf(1.0, bottom - left.position.y - header_height - 8.0)
+	var list_height := depth_diagram.get_combined_minimum_size().y
+	var list_scale := minf(1.0, free_height / maxf(1.0, list_height * SIDE_PANEL_SCALE))
+	depth_diagram.size.y = list_height
+	depth_diagram.scale = Vector2.ONE * list_scale
+	left.size.y = depth_diagram.position.y + list_height * list_scale + 12.0
+	depth_minimap_panel.visible = underground
+	proximity_radar.visible = underground
+	if underground:
+		depth_minimap_view.queue_redraw()
+		proximity_radar.queue_redraw()
 
 func _layout_catalogs_panel() -> void:
 	if not is_instance_valid(equipment_bar):
@@ -18130,6 +19982,12 @@ func _field_action_reach(action: String = "") -> float:
 	return cell_size * 1.65 if action == "mine" else maxf(18.0, cell_size * 2.5)
 
 func _start_or_approach_field_action(action: String, cave_id: int, fauna: bool = false) -> void:
+	if action == "mine" and mining_tool_integrity <= 0.0:
+		_action_notice("EINA AVARIADA · REPARA-LA PER CONTINUAR")
+		return
+	if action == "scan" and bio_scanner_integrity <= 0.0:
+		_action_notice("ESCÀNER AVARIAT · REPARA’L PER CONTINUAR")
+		return
 	if surface_mode or not analysis_mode or current_cave_id != cave_id or _cave_at_position(unit_position) != cave_id:
 		_action_notice("ENTRA A LA SALA DE LA TROBALLA PER FER L’ACCIÓ")
 		return
@@ -18508,10 +20366,10 @@ func _show_depth_requirement(detail: String, heading: String = "DESCENS BLOQUEJA
 	# Avís gran i llegible quan falta algun requisit per baixar o canviar de bioma.
 	_action_notice(heading + "\n" + detail, true)
 
-func _action_notice(message: String, prominent: bool = false, equipment_id: String = "") -> void:
+func _action_notice(message: String, prominent: bool = false, equipment_id: String = "", positive: bool = false) -> void:
 	status_label.text = message.get_slice("\n", 0).get_slice(" · ", 0)
 	status_label.tooltip_text = message
-	if is_instance_valid(game_audio): game_audio.play("denied")
+	if not positive and is_instance_valid(game_audio): game_audio.play("denied")
 	if not is_instance_valid(action_notice_panel):
 		action_notice_panel = PanelContainer.new()
 		action_notice_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -18540,7 +20398,8 @@ func _action_notice(message: String, prominent: bool = false, equipment_id: Stri
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var highlight := _section_style()
-	highlight.border_color = Color("ffa95a") if prominent else Color("4a8595")
+	highlight.border_color = Color("72e3ae") if positive else (Color("ffa95a") if prominent else Color("4a8595"))
+	action_notice_label.add_theme_color_override("font_color", highlight.border_color if positive else ORANGE)
 	highlight.set_content_margin_all(12)
 	action_notice_panel.add_theme_stylebox_override("panel", highlight)
 	action_notice_icon.texture = _technology_equipment_icon(equipment_id) if not equipment_id.is_empty() else null
@@ -18744,6 +20603,10 @@ func _show_new_discovery(species_id: String, fauna: bool, point: Vector2) -> voi
 
 func _update_bio_scan(delta: float) -> void:
 	if bio_scan_room < 0:
+		return
+	if bio_scanner_integrity <= 0.0:
+		_cancel_bio_scan()
+		status_label.text = "ESCÀNER AVARIAT · REPARA’L PER CONTINUAR"
 		return
 	var cave_id := bio_scan_room
 	var species: String = (fauna_species_by_room if bio_scan_fauna else flora_species_by_room).get(cave_id, "")
@@ -18993,6 +20856,8 @@ func _refresh_biological_catalog() -> void:
 		if fauna != catalog_show_fauna:
 			continue
 		var biome: int = _catalog_biome_id(species_id, fauna)
+		if biome != _biome_at_depth(1) and not discovered_biomes.has(biome):
+			continue
 		if not groups.has(biome):
 			groups[biome] = PackedStringArray()
 		var ids: PackedStringArray = groups[biome]
@@ -19210,57 +21075,56 @@ func _layout_room_controls() -> void:
 	var primary_buttons: Array[Button] = [map_return_button, inspect_room_button, fit_map_button, center_explorer_button, biome_base_return_button, base_return_button, descend_navigation_button, lower_level_button, unstuck_navigation_button]
 	var marker_buttons: Array[Button] = [place_marker_button, return_marker_button, center_marker_button, remove_marker_button]
 	var x := 94.0
-	var row_y := 9.0
-	var max_x := 0.0
 	var view := _view_rect()
 	var left_panel: Control = depth_diagram.get_parent()
 	var left_edge := maxf(view.position.x, left_panel.get_global_rect().end.x + 8.0)
 	var right_edge := minf(view.end.x, minf(map_legend_panel.position.x, level_panel.position.x) - 8.0)
 	var available_width := maxf(180.0, right_edge - left_edge)
-	var max_content_width := minf(available_width / 0.82, 1120.0)
-	for button in primary_buttons:
+	for button: Button in primary_buttons + marker_buttons:
 		if not button.visible:
 			continue
 		var font: Font = button.get_theme_font("font")
-		var text_width: float = font.get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,button.get_theme_font_size("font_size")).x
-		var button_width := maxf(92.0,ceilf(text_width)+20.0)
-		if x + button_width > max_content_width and x > 94.0:
-			row_y = 45.0
-			x = 94.0
-		button.position = Vector2(x, row_y)
-		button.size = Vector2(button_width,30)
-		x += button_width + 4.0
-		max_x = maxf(max_x, x)
-	for button in marker_buttons:
-		if not button.visible:
-			continue
-		var font: Font = button.get_theme_font("font")
-		var text_width: float = font.get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,button.get_theme_font_size("font_size")).x
-		var button_width := maxf(48.0,ceilf(text_width)+10.0)
-		if x + button_width > max_content_width and x > 94.0:
-			row_y = 45.0
-			x = 94.0
-		button.position = Vector2(x,row_y)
-		button.size = Vector2(button_width,30)
-		x += button_width + 4.0
-		max_x = maxf(max_x,x)
-	navigation_panel.size = Vector2(max_x + 6.0, row_y + 44.0)
-	var scale := minf(1.0, available_width / navigation_panel.size.x)
+		var text_width := font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font_size")).x
+		button.position = Vector2(x, 9.0)
+		button.size = Vector2(maxf(button.get_combined_minimum_size().x, ceilf(text_width) + 14.0), 30.0)
+		x += button.size.x + 4.0
+	navigation_panel.size = Vector2(x + 6.0, 48.0)
+	var gap := 8.0
+	var bar_top := equipment_bar.position.y - gap
+	var has_corpse := is_instance_valid(dead_corpse_notice) and dead_corpse_notice.visible
+	var has_instruments := is_instance_valid(depth_minimap_panel) and is_instance_valid(proximity_radar) and not world.is_empty()
+	var row_left := maxf(gap, equipment_bar.position.x)
+	var row_right := right_edge
+	if is_instance_valid(room_details_panel) and room_details_panel.visible:
+		row_right = minf(row_right, room_details_panel.position.x - gap)
+	var row_width := maxf(1.0, row_right - row_left)
+	var mini_width := depth_minimap_panel.size.x * SIDE_PANEL_SCALE if has_instruments else 0.0
+	var radar_width := CORPSE_NOTICE_SIZE.x if has_instruments else 0.0
+	var corpse_width := CORPSE_NOTICE_SIZE.x if has_corpse else 0.0
+	var gaps := gap * float((2 if has_instruments else 0) + (1 if has_corpse else 0))
+	var wanted := mini_width + radar_width + corpse_width + navigation_panel.size.x
+	var scale := minf(1.0, maxf(1.0, row_width - gaps) / maxf(1.0, wanted))
+	var x_cursor := row_left
+	if has_instruments:
+		# Ancorem el minimapa sobre el bloc de recursos quan hi ha espai.
+		if is_instance_valid(hud_resources_section):
+			var resource_center := hud_resources_section.get_global_rect().get_center().x
+			var slack := maxf(0.0, row_width - wanted * scale - gaps)
+			x_cursor += clampf(resource_center - mini_width * scale * 0.5 - row_left, 0.0, slack)
+		depth_minimap_panel.scale = Vector2.ONE * scale * SIDE_PANEL_SCALE
+		depth_minimap_panel.position = Vector2(x_cursor, bar_top - depth_minimap_panel.size.y * scale * SIDE_PANEL_SCALE)
+		x_cursor += mini_width * scale + gap
+		proximity_radar.scale = Vector2.ONE * scale
+		proximity_radar.position = Vector2(x_cursor, bar_top - CORPSE_NOTICE_SIZE.y * scale)
+		x_cursor += radar_width * scale + gap
 	navigation_panel.scale = Vector2.ONE * scale
-	navigation_panel.position = Vector2(left_edge+(available_width - navigation_panel.size.x * scale) * 0.5,
-		equipment_bar.position.y - navigation_panel.size.y * scale - 8.0)
-	if is_instance_valid(dead_corpse_notice) and dead_corpse_notice.visible:
+	navigation_panel.position = Vector2(x_cursor, bar_top - navigation_panel.size.y * scale)
+	if has_corpse:
 		dead_corpse_notice.size = CORPSE_NOTICE_SIZE
-		var gap_left := navigation_panel.position.x + navigation_panel.size.x * scale + 8.0
-		var gap_right := level_panel.position.x - 8.0
-		var gap_width := gap_right - gap_left
-		dead_corpse_notice.scale = Vector2.ONE
-		if gap_width >= dead_corpse_notice.size.x:
-			dead_corpse_notice.position = Vector2(gap_left + (gap_width - dead_corpse_notice.size.x) * 0.5,
-				navigation_panel.position.y + navigation_panel.size.y * scale - dead_corpse_notice.size.y)
-		else:
-			dead_corpse_notice.position = Vector2(gap_right - dead_corpse_notice.size.x,
-				navigation_panel.position.y - dead_corpse_notice.size.y - 10.0)
+		dead_corpse_notice.scale = Vector2.ONE * scale
+		dead_corpse_notice.position = Vector2(x_cursor + navigation_panel.size.x * scale + gap,
+			bar_top - dead_corpse_notice.size.y * scale)
+
 	# El diagnòstic ara ocupa el bloc inferior ESTAT OPERATIU.
 	# Ja no es dibuixa el botó flotant que podia interferir amb el radar.
 	if is_instance_valid(equipment_alert_button):
@@ -19403,6 +21267,10 @@ func _cancel_mining() -> void:
 func _update_mining(delta: float) -> void:
 	if mining_cave < 0:
 		return
+	if mining_tool_integrity <= 0.0:
+		_cancel_mining()
+		status_label.text = "EINA AVARIADA · REPARA-LA PER CONTINUAR"
+		return
 	if surface_mode or moving or selected_cave != mining_cave or current_cave_id != mining_cave or not _material_is_visible(mining_cave):
 		_cancel_mining()
 		return
@@ -19531,6 +21399,10 @@ func _draw_low_supply_card(card: PanelContainer, slot: int) -> void:
 		active = active or oxygen_seconds * 100.0 / _oxygen_capacity() <= LOW_SUPPLY_PERCENT or oxygen_tank_integrity <= LOW_SUPPLY_PERCENT
 	elif slot == 5:
 		active = active or _flashlight_charge_percent() <= LOW_SUPPLY_PERCENT or helmet_integrity <= LOW_SUPPLY_PERCENT
+	elif slot == 19:
+		var capacity: float = defence_system.weapon_capacity(int(defence_state.get("weapon_tier", 0)))
+		var energy: float = float(defence_state.get("energy", 0.0))
+		active = energy <= capacity * 0.1 or energy < defence_system.weapon_shot_cost(self)
 	if not active:
 		return
 	var pulse := 0.5 + 0.5 * cos(float(Time.get_ticks_msec()) * TAU / 900.0)
@@ -20078,6 +21950,8 @@ func _change_underground_level(destination: int, arrival: int, use_ladder: bool 
 	_ensure_solid_room_rocks()
 	if not saved_destination:
 		await _prepare_stratum_room_art(current_cave_id if _shaft_transition_active else -1)
+	elif saved_destination:
+		await _prepare_stratum_room_art(current_cave_id)
 	if destination >= 4:
 		_unlock_achievement("SM_NEXT_BIOME")
 	if destination >= 4 and _depth_has_workshop(destination):
@@ -20122,8 +21996,10 @@ func _change_underground_level(destination: int, arrival: int, use_ladder: bool 
 	_update_view_mode_ui()
 	if unlocked_reward:
 		_record_expedition_milestone("Fita: %s" % DEPTH_REWARDS[destination])
-		status_label.text = "★ FITA DESBLOQUEJADA\n%s a la pròxima expedició" % DEPTH_REWARDS[destination]
-	if _technology_max_level() > previous_cap:
+		_action_notice(
+			"Nova fita de profunditat assolida!\nEstrat −%d · %s\nDisponible a partir de la pròxima expedició." % [destination, DEPTH_REWARDS[destination]],
+			true, DEPTH_REWARD_ICONS[destination], true)
+	elif _technology_max_level() > previous_cap:
 		_action_notice("INVESTIGACIÓ · JA POTS INVESTIGAR FINS AL NIVELL %d" % _technology_max_level(), true)
 	queue_redraw()
 	_save_active_profile()
@@ -20196,11 +22072,6 @@ func _new_world(value: int) -> bool:
 	teleport_research_stage = 0 # Cada expedició torna a finançar les tres fases tecnològiques.
 	teleport_relic_analysis_done = false
 	teleport_portals_installed.clear()
-	if starting_rewards_depth >= 10:
-		# Fita permanent: tres peces dels primers estrats JA recuperades.
-		# Es restaran dels llocs pendents i continuaran comptant per al portal final.
-		for relic_id in range(3):
-			collected_martian_relics[relic_id] = true
 	equipment_incident_seconds = randf_range(650.0, 920.0)
 	suit_leak_active = false
 	equipment_faults.clear()
@@ -20336,7 +22207,7 @@ func _arrive_at_level_one() -> void:
 	var first_visit := visited_caves.is_empty()
 	surface_mode = false
 	current_level = 1
-	if first_visit:
+	if first_visit or _joined_room_wall_views.is_empty():
 		await _prepare_stratum_room_art(int(world.entry) if _shaft_transition_active else -1)
 	_unlock_achievement("SM_FIRST_DESCENT")
 	expedition_record.depth = maxi(int(expedition_record.depth), 1)
@@ -20378,7 +22249,51 @@ func _on_dev_mode_toggled(value: bool) -> void:
 	_update_map_stats()
 	queue_redraw()
 
+func _hidden_surface_services() -> Array[String]:
+	var hidden: Array[String] = []
+	var collected := MartianRelics.collected_total(collected_martian_relics)
+	if collected == 0:
+		hidden.append("relics")
+	if collected == 0 and teleport_research_stage == 0:
+		hidden.append("portals")
+	return hidden
+
+func _has_map_discovery(flag: String) -> bool:
+	if bool(world.get(flag, false)):
+		return true
+	for depth in inactive_levels:
+		var saved_world: Dictionary = inactive_levels[depth].get("world", {})
+		if bool(saved_world.get(flag, false)):
+			return true
+	return false
+
+func _refresh_discovery_ui() -> void:
+	if discovery_legend_labels.size() != 2:
+		return
+	if not surface_mode and not world.is_empty():
+		for relic in world.get("martian_relics_v1", []):
+			if _is_revealed(relic.position):
+				world["legend_relic_seen"] = true
+				break
+		var corpse: Dictionary = world.get("dead_explorer_v1", {})
+		if corpse.has("position") and _is_revealed(corpse.position):
+			world["legend_corpse_seen"] = true
+	var relic_seen := not collected_martian_relics.is_empty() or _has_map_discovery("legend_relic_seen")
+	var corpse_seen := _has_map_discovery("legend_corpse_seen")
+	discovery_legend_labels[0].visible = relic_seen
+	discovery_legend_labels[1].visible = corpse_seen
+	discovery_legend_labels[1].position.y = 415 if relic_seen else 392
+	var legend_height := 424.0 + 23.0 * (int(relic_seen) + int(corpse_seen))
+	if map_legend_panel.size.y != legend_height:
+		map_legend_panel.size.y = legend_height
+		_layout_catalogs_panel.call_deferred()
+	discovery_legend_icons.queue_redraw()
+	var hidden := _hidden_surface_services()
+	relic_catalog_button.visible = not surface_mode or "relics" not in hidden
+	teleport_console_button.visible = "portals" not in hidden
+
 func _update_map_stats() -> void:
+	_refresh_discovery_ui()
 	if not is_instance_valid(cave_count_label) or world.is_empty():
 		return
 	var scanned_count := explored_caves.size()
@@ -20430,6 +22345,14 @@ func _v41_draw_art_preview(cave: Dictionary) -> void:
 	pass # Retired illustrated-room preview; F2 opens procedural test.
 
 func _input(event: InputEvent) -> void:
+	if _lab73 and _lab74_exporting:
+		get_viewport().set_input_as_handled()
+		return
+	if _lab73 and _lab73_handle_key(event):
+		get_viewport().set_input_as_handled()
+		return
+	if is_instance_valid(title_screen):
+		return
 	if _shaft_transition_active:
 		get_viewport().set_input_as_handled()
 		return
@@ -20445,6 +22368,30 @@ func _input(event: InputEvent) -> void:
 			get_node("SpecimenCatalogue").queue_free()
 			get_viewport().set_input_as_handled()
 		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F6 and not event.ctrl_pressed and not event.alt_pressed:
+		var focus_50: Control = get_viewport().gui_get_focus_owner()
+		if not (focus_50 is LineEdit) and not (focus_50 is TextEdit):
+			_oxidat50_toggle()
+			get_viewport().set_input_as_handled()
+			return
+	# OXIDAT_94: isolate the legacy 2D fog in the experimental 3D view.
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F7 and _p81_active() and is_instance_valid(_p81_preview):
+		var focus_94: Control = get_viewport().gui_get_focus_owner()
+		if not (focus_94 is LineEdit) and not (focus_94 is TextEdit):
+			_p81_preview.fog_test_off = not _p81_preview.fog_test_off
+			_p94_sync_fog()
+			queue_redraw()
+			get_viewport().set_input_as_handled()
+			return
+	# OXIDAT_48: F7 compares local portal window with the original mask.
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F7 and not surface_mode and not world.is_empty() and _biome_at_depth(current_level) == 1:
+		var focus_47: Control = get_viewport().gui_get_focus_owner()
+		if not (focus_47 is LineEdit) and not (focus_47 is TextEdit):
+			_oxide59_cycle.call_deferred()
+			_oxide32_update()
+			queue_redraw()
+			get_viewport().set_input_as_handled()
+			return
 	# Ctrl+Alt+R ja no es necessari: les sales es dibuixen directament.
 	if event is InputEventKey and event.pressed and not event.echo and event.ctrl_pressed and event.alt_pressed and event.keycode == KEY_P:
 		_v26_preview_enabled = not _v26_preview_enabled
@@ -20503,10 +22450,26 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var focus := get_viewport().gui_get_focus_owner()
 		if event.keycode == KEY_F9 and not surface_mode and not focus is LineEdit and not focus is TextEdit:
-			f52_skin_visible = not f52_skin_visible
+			if not _procedural_gallery_test:
+				_p81_enabled = not _p81_enabled
+				if not is_instance_valid(_p81_preview):
+					_p81_preview = preload("res://scripts/campaign_3d_preview.gd").new()
+					add_child(_p81_preview)
+				_p81_preview.set_active(_p81_active())
+			else: f52_skin_visible = not f52_skin_visible
 			queue_redraw()
 			get_viewport().set_input_as_handled()
 			return
+		if _p81_active() and not focus is LineEdit and not focus is TextEdit:
+			match event.keycode:
+				KEY_J: _p81_preview.cut = maxf(0.0,_p81_preview.cut-0.1)
+				KEY_K: _p81_preview.cut = minf(1.0,_p81_preview.cut+0.1)
+				KEY_T: _p81_preview.diagnostic = not _p81_preview.diagnostic
+				KEY_F10: _p81_preview.show_legend = not _p81_preview.show_legend
+				_: pass
+			if event.keycode in [KEY_J,KEY_K,KEY_T,KEY_F10]:
+				get_viewport().set_input_as_handled()
+				return
 		if not focus is LineEdit and not focus is TextEdit:
 			if event.keycode == KEY_F8:
 				_recover_stuck_explorer()
@@ -20517,7 +22480,7 @@ func _input(event: InputEvent) -> void:
 			if Geometry2D.is_point_in_polygon(event.position, _elevator_outline(_surface_hatch_center(), _surface_elevator_extent())):
 				_descend_to_level_one()
 			else:
-				var action: String = surface_base_art.module_action_at(event.position, _surface_hatch_center(), _surface_art_scale(), _surface_portal_art_state())
+				var action: String = surface_base_art.module_action_at(event.position, _surface_hatch_center(), _surface_art_scale(), _surface_portal_art_state(), _hidden_surface_services())
 				match action:
 					"inventory": _open_inventory(false)
 					"catalog": _open_flora_catalog()
@@ -20696,6 +22659,8 @@ func _handle_move_order(screen_position: Vector2) -> void:
 	var corridor_id := int(order.get("corridor_id", -1))
 	if corridor_id < 0 and int(order.get("cave_id", -1)) >= 0:
 		corridor_id = _known_exit_corridor(clicked_point)
+	if (corridor_id >= 0 or (destination >= 0 and destination != current_cave_id)) and _room_exit_waiting_for_fog(current_cave_id):
+		return
 	var can_light_gallery := flashlight_on or (helmet_light_zone_lit and flashlight_charge > 0.0)
 	if corridor_id >= 0 and not can_light_gallery and not _gallery_has_lamps(_corridor_by_id(corridor_id)):
 		_show_light_warning(screen_position, "GALERIA A LES FOSQUES")
@@ -20740,8 +22705,10 @@ func _handle_move_order(screen_position: Vector2) -> void:
 func _zoom_at(screen_position: Vector2, factor: float) -> void:
 	room_entry_camera_transition_active = false
 	center_map_during_move = false
+	var next_zoom := clampf(zoom_level * factor, 0.28 if analysis_mode else minf(zoom_level, MAP_MIN_ZOOM), 8.0)
+	if is_equal_approx(next_zoom, zoom_level): return
 	var before := _screen_to_world(screen_position)
-	zoom_level = clampf(zoom_level * factor, 0.28 if analysis_mode else minf(zoom_level, MAP_MIN_ZOOM), 8.0)
+	zoom_level = next_zoom
 	var projected_after := _world_to_screen(before)
 	camera_offset += screen_position - projected_after
 	queue_redraw()
@@ -20837,6 +22804,8 @@ func _begin_room_entry_camera_transition(cave_id: int, focus: Vector2, previous_
 	room_entry_camera_target_zoom = zoom_level if keep_zoom else _analysis_zoom_for_cave(cave_id)
 	var projected_focus := _iso_project_relative(focus, cave.position)
 	room_entry_camera_start_offset = previous_screen_position - _view_rect().get_center() - projected_focus * zoom_level
+	if _biome_at_depth(current_level) == 1:
+		room_entry_camera_start_offset = camera_offset + previous_screen_position - _world_to_screen(focus)
 	camera_offset = room_entry_camera_start_offset
 	room_entry_camera_transition_active = true
 	queue_redraw()
@@ -20852,6 +22821,8 @@ func _advance_room_entry_camera_transition(delta: float) -> void:
 	var cave: Dictionary = world.caves[room_entry_camera_cave_id]
 	zoom_level = lerpf(room_entry_camera_start_zoom, room_entry_camera_target_zoom, progress)
 	var target_offset := -_iso_project_relative(unit_position, cave.position) * zoom_level
+	if _biome_at_depth(current_level) == 1:
+		target_offset = camera_offset + _view_rect().get_center() - _world_to_screen(unit_position)
 	camera_offset = room_entry_camera_start_offset.lerp(target_offset, progress)
 	if room_entry_camera_elapsed >= ROOM_ENTRY_CAMERA_SECONDS:
 		camera_offset = target_offset
@@ -20920,6 +22891,7 @@ func _update_view_mode_ui() -> void:
 	if is_instance_valid(surface_options_button):
 		surface_options_button.visible = surface_mode
 		level_progress_strip.visible = not surface_mode
+	_refresh_discovery_ui()
 	_update_beacon_status()
 	level_title_label.visible = not surface_mode
 	_layout_panels.call_deferred()
@@ -21760,6 +23732,7 @@ func _enter_surface_base() -> void:
 	helmet_light_zone_lit = true
 	surface_mode = true
 	current_level = 0
+	_oxide57_release_stratum_art()
 	analysis_mode = false
 	selected_cave = -1
 	selected_cave_focus = Vector2.ZERO
@@ -21906,6 +23879,8 @@ func _build_teleport_console() -> void:
 	installation.add_child(teleport_buy_button)
 
 func _open_teleport_console() -> void:
+	if "portals" in _hidden_surface_services():
+		return
 	_refresh_teleport_console(true)
 	teleport_console_window.reset_size()
 	teleport_console_window.popup_centered()
@@ -22315,11 +24290,43 @@ func _known_depth_leg(state: Dictionary, source: int, target: int, include_route
 	return {}
 
 func _begin_depth_trip(destination: int) -> void:
+	drone_range_trip = false
 	depth_trip_target = destination
 	_continue_depth_trip()
 
+func _navigate_to_supply_drone_range() -> void:
+	if surface_mode or world.is_empty() or _shaft_transition_active or _supply_drone_pending or supply_drone_integrity <= 0.0 or level_navigation_target >= 0 or mining_cave >= 0 or bio_scan_room >= 0 or rockfall_clear_remaining > 0.0:
+		return
+	var distance := _supply_drone_base_distance()
+	if not is_finite(distance):
+		_action_notice("DRON · Cal una ruta coneguda fins a la base")
+		return
+	if distance <= _supply_drone_range():
+		_action_notice("DRON A L’ABAST · Ja el pots enviar", false, "supply_drone", true)
+		return
+	drone_range_trip = true
+	drone_range_check_at = 0
+	depth_trip_target = 1
+	_continue_depth_trip()
+
+func _stop_at_supply_drone_range() -> bool:
+	if not drone_range_trip or _cave_at_position(unit_position) < 0 or _supply_drone_base_distance() > _supply_drone_range():
+		return false
+	drone_range_trip = false
+	depth_trip_target = -1
+	level_navigation_target = -1
+	move_path.clear()
+	selected_route.clear()
+	move_target = unit_position
+	moving = false
+	_action_notice("DRON A L’ABAST · Ja el pots enviar", false, "supply_drone", true)
+	_save_active_profile()
+	return true
+
 func _continue_depth_trip() -> void:
 	if depth_trip_target < 0:
+		return
+	if _stop_at_supply_drone_range():
 		return
 	if current_level == depth_trip_target:
 		if marker_return_pending and int(navigation_marker.get("level",-1))==current_level:
@@ -22397,6 +24404,8 @@ func _start_level_navigation(target: int) -> void:
 	_update_base_return_availability()
 
 func _finish_level_navigation(target: int) -> void:
+	if _stop_at_supply_drone_range():
+		return
 	if _cave_at_position(unit_position) != target:
 		depth_trip_target = -1
 		return
@@ -22496,6 +24505,8 @@ func _draw_shaft_walls(view: Control, bounds: Rect2, width: float, scroll: float
 
 func _play_shaft_transition(destination: int, arrival: int, ascending: bool, use_ladder: bool = false) -> void:
 	_shaft_transition_active = true
+	_oxide57_shaft_load_progress = -1.0
+	_oxide57_shaft_load_text = ""
 	if not use_ladder:
 		game_audio.start_elevator()
 	var layer := CanvasLayer.new()
@@ -22584,6 +24595,14 @@ func _play_shaft_transition(destination: int, arrival: int, ascending: bool, use
 			view.draw_rect(Rect2(center.x - caption_width * 0.5, bounds.size.y - 52, caption_width, 36), Color("080e13e8"))
 		view.draw_string(ThemeDB.fallback_font, Vector2(0, bounds.size.y - 27.0 if use_ladder else bounds.size.y * 0.77), caption,
 			HORIZONTAL_ALIGNMENT_CENTER, bounds.size.x, 20, Color("c9e8eb"))
+		if _oxide57_shaft_load_progress >= 0.0:
+			var bar_width := minf(480.0, bounds.size.x * 0.60)
+			var bar_y := bounds.size.y - 90.0 if use_ladder else bounds.size.y * 0.84
+			var bar := Rect2(Vector2((bounds.size.x - bar_width) * 0.5, bar_y), Vector2(bar_width, 10.0))
+			view.draw_rect(bar.grow(5.0), Color("080e13e8"))
+			view.draw_rect(bar, Color("243946"))
+			view.draw_rect(Rect2(bar.position, Vector2(bar_width * _oxide57_shaft_load_progress / 100.0, bar.size.y)), CYAN)
+			view.draw_string(ThemeDB.fallback_font, Vector2(0, bar_y - 9.0), "%d%% · %s" % [roundi(_oxide57_shaft_load_progress), _oxide57_shaft_load_text], HORIZONTAL_ALIGNMENT_CENTER, bounds.size.x, 15, Color("c9e8eb"))
 	)
 	view.queue_redraw()
 	var redraw := create_tween().set_loops()
@@ -22764,8 +24783,19 @@ func _use_selected_level_access() -> void:
 	else:
 		_descend_to_lower_level()
 
+func _room_exit_waiting_for_fog(cave_id: int) -> bool:
+	if cave_id < 0 or _cave_at_position(unit_position) != cave_id:
+		return false
+	var revealing: bool = is_instance_valid(_cave_lighting) and _cave_lighting.room_reveal_progress(cave_id) < 1.0
+	if _room_is_fully_lit(cave_id) and not revealing:
+		return false
+	status_label.text = "SORTIDA BLOQUEJADA · ACABA DE DISSIPAR LA BOIRA"
+	return true
+
 func _approach_level_access(use_on_arrival: bool = false) -> void:
 	if current_cave_id != selected_cave or mining_cave >= 0 or bio_scan_room >= 0:
+		return
+	if _room_exit_waiting_for_fog(selected_cave):
 		return
 	if _can_use_selected_level_access():
 		if use_on_arrival:
@@ -23585,6 +25615,60 @@ func _is_discovered_move_segment(start: Vector2, finish: Vector2) -> bool:
 			return false
 	return true
 
+# Select a corridor exactly as a click order would, without setting a distant
+# destination or bypassing the original movement, signal and lighting checks.
+func _p87_prepare_gallery_step(target: Vector2) -> bool:
+	var source: int = current_cave_id
+	if source < 0 or source >= world.caves.size():
+		return false
+	if _point_inside_cave_id(target, source):
+		inspection_corridor_id = -1
+		inspection_destination_cave_id = -1
+		inspect_on_cave_arrival = false
+		return true
+	var gallery: Dictionary = _inspection_gallery()
+	if not gallery.is_empty():
+		if _point_inside_corridor(target, gallery) or _cave_at_position(target) == inspection_destination_cave_id:
+			return true
+		if not _point_inside_cave_id(unit_position, source):
+			return false
+	var best: Dictionary = {}
+	var best_distance: float = INF
+	for corridor in world.corridors:
+		if corridor.a != source and corridor.b != source:
+			continue
+		if not _point_inside_corridor(target, corridor):
+			continue
+		var route: PackedVector2Array = corridor.points
+		var distance: float = INF
+		for index in range(route.size() - 1):
+			var closest := Geometry2D.get_closest_point_to_segment(target, route[index], route[index + 1])
+			distance = minf(distance, target.distance_squared_to(closest))
+		if distance < best_distance:
+			best_distance = distance
+			best = corridor
+	if best.is_empty():
+		return false
+	var destination: int = int(best.b) if int(best.a) == source else int(best.a)
+	if _room_exit_waiting_for_fog(source):
+		return false
+	if not (flashlight_on or (helmet_light_zone_lit and flashlight_charge > 0.0)) and not _gallery_has_lamps(best):
+		status_label.text = "GALERIA A LES FOSQUES"
+		return false
+	if not _can_enter_room_with_signal(destination, int(best.id), source):
+		status_label.text = "FORA D’ABAST · CAL UNA BALISA"
+		return false
+	inspection_corridor_id = int(best.id)
+	inspection_destination_cave_id = destination
+	inspect_on_cave_arrival = false
+	pending_field_action.clear()
+	chained_cave_id = -1
+	use_elevator_on_arrival = false
+	level_navigation_target = -1
+	depth_trip_target = -1
+	status_label.text = "TRAVESSANT LA GALERIA"
+	return not _warn_of_rockfall(int(best.id))
+
 func _segment_is_walkable(start: Vector2, finish: Vector2, ignore_fog: bool = false) -> bool:
 	var steps := maxi(1, ceili(start.distance_to(finish) / maxf(1.0, world.cell_size * 0.25)))
 	for step in range(steps + 1):
@@ -23816,6 +25900,7 @@ func _reveal_around(center: Vector2, radius_cells: int) -> void:
 	if analysis_mode and reveal_cave_id == selected_cave and reveal_cave_id >= 0:
 		var cave: Dictionary = world.caves[reveal_cave_id]
 		if not explored_caves.has(reveal_cave_id) and _room_reveal_ratio(cave) >= ROOM_LIGHT_DRONE_LAUNCH_PROGRESS:
+			var oxide53_reveal_started := Time.get_ticks_usec()
 			for node in get_children():
 				if node.get_script() == preload("res://scripts/cave_lighting.gd"):
 					node.begin_room_reveal(cave, false)
@@ -23823,6 +25908,7 @@ func _reveal_around(center: Vector2, radius_cells: int) -> void:
 			# V218: la mascara de la sala ja s'ha revelat: no repetir
 			# l'escaneig complet de tota la graella en el mateix fotograma.
 			_scan_current_cave(true)
+			_oxidat51_note("reveal-90", Time.get_ticks_usec() - oxide53_reveal_started)
 			if is_instance_valid(status_label):
 				status_label.text = "SALA %02d DESCOBERTA · SORTIDES %d" % [reveal_cave_id + 1, _exit_count(reveal_cave_id)]
 	_update_level_progress()
@@ -24193,6 +26279,7 @@ func _draw_cave_outline(cave: Dictionary, color: Color, line_width: float) -> vo
 func _visible_exits_for_cave(cave_id: int) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for corridor in world.corridors:
+		if _lab73 and int(corridor.id) != _lab73_corridor_id: continue
 		if corridor.a == cave_id and (dev_mode or discovered_exits.has(_exit_key(cave_id, corridor.id)) or (cave_id == current_cave_id and _is_revealed(Vector2(corridor.exit_a)))):
 			result.append({"corridor_id": corridor.id, "position": corridor.exit_a, "direction": corridor.direction_a, "width": corridor.width})
 		elif corridor.b == cave_id and (dev_mode or discovered_exits.has(_exit_key(cave_id, corridor.id)) or (cave_id == current_cave_id and _is_revealed(Vector2(corridor.exit_b)))):
@@ -24414,14 +26501,8 @@ func _iso_project_relative(point: Vector2, origin: Vector2) -> Vector2:
 
 # ————— 20 fites d'expedició (galeria + notificació) —————
 func _build_achievements_ui() -> void:
-	# Aprofitam el botó ★ FITES que ja té lloc al panell de profunditat.
-	if is_instance_valid(depth_rewards_button):
-		if depth_rewards_button.pressed.is_connected(_show_depth_rewards):
-			depth_rewards_button.pressed.disconnect(_show_depth_rewards)
-		depth_rewards_button.pressed.connect(_show_achievements_catalog)
-		depth_rewards_button.tooltip_text = "Consulta les 20 fites del joc i les imatges desbloquejades."
 	achievements_dialog = AcceptDialog.new()
-	achievements_dialog.title = "SUBTERRA: MARS · FITES"
+	achievements_dialog.title = "Fites de joc"
 	achievements_dialog.ok_button_text = "TANCA"
 	achievements_dialog.exclusive = true
 	add_child(achievements_dialog)
@@ -24478,10 +26559,6 @@ func _build_achievements_ui() -> void:
 		status.add_theme_font_size_override("font_size", 10)
 		info.add_child(status)
 		achievements_catalog_statuses[api_id] = status
-	var reward_button := Button.new()
-	reward_button.text = "VEURE LES FITES DE PROFUNDITAT"
-	reward_button.pressed.connect(_show_depth_rewards)
-	root.add_child(reward_button)
 	# La notificació és un HUD no modal: deixa passar el ratolí i no pausa el joc.
 	achievement_toast = PanelContainer.new()
 	achievement_toast.custom_minimum_size = Vector2(455, 107)
@@ -25613,6 +27690,7 @@ var _v32_perf_max_us: Dictionary = {}
 var _v32_perf_count: Dictionary = {}
 
 func _v32_perf_track(section: String, elapsed_us: int) -> void:
+	if not _oxidat50_enabled: return
 	_v32_perf_max_us[section] = maxi(int(_v32_perf_max_us.get(section, 0)), elapsed_us)
 	_v32_perf_count[section] = int(_v32_perf_count.get(section, 0)) + 1
 	var now_ms: int = Time.get_ticks_msec()
@@ -25637,12 +27715,14 @@ var _v33_perf_worst_id: Dictionary = {}
 var _v33_perf_last_report_ms: int = 0
 
 func _v33_perf_track(section: String, elapsed_us: int, context_id: int = 0) -> void:
+	if not _oxidat50_enabled: return
 	_v33_perf_count[section] = int(_v33_perf_count.get(section, 0)) + 1
 	if elapsed_us > int(_v33_perf_max_us.get(section, -1)):
 		_v33_perf_max_us[section] = elapsed_us
 		_v33_perf_worst_id[section] = context_id
 
 func _v33_perf_report() -> void:
+	if not _oxidat50_enabled: return
 	var now_ms: int = Time.get_ticks_msec()
 	if now_ms - _v33_perf_last_report_ms < 3000:
 		return
@@ -25667,6 +27747,9 @@ var _v35_slow_max: Dictionary = {}
 var _v35_slow_where: Dictionary = {}
 var _v35_slow_last_ms: int = 0
 func _v35_slow_track(section: String, elapsed_us: int, where: String = "") -> void:
+	if not _oxidat50_enabled: return
+	if section in ["room-wall-create", "gallery-cover-build", "room-wall-composite", "gpu-texture", "wall-occlusion-index"]:
+		_oxidat51_note(section, elapsed_us)
 	if elapsed_us < 20000:
 		return
 	if elapsed_us > int(_v35_slow_max.get(section, 0)):
@@ -25674,6 +27757,7 @@ func _v35_slow_track(section: String, elapsed_us: int, where: String = "") -> vo
 		_v35_slow_where[section] = where
 
 func _v35_slow_report() -> void:
+	if not _oxidat50_enabled: return
 	var now_ms: int = Time.get_ticks_msec()
 	if now_ms - _v35_slow_last_ms < 3000:
 		return
@@ -25721,3 +27805,604 @@ func _v39_draw_wall_modules_preview() -> void:
 		selected_cave, int(cave.get("template_id", 0)) + 1, modules.size(), count]
 	draw_rect(Rect2(Vector2(10, 10), Vector2(680, 30)), Color(0.02, 0.04, 0.05, 0.90), true)
 	draw_string(ThemeDB.fallback_font, Vector2(18, 31), label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.78, 0.95, 0.94))
+
+
+# OXIDAT_51: opt-in performance sampling. No GPU timing is inferred from CPU data.
+var _oxidat50_enabled: bool = false
+var _oxidat50_diag_pending: bool = false
+var _oxidat50_layer: CanvasLayer
+var _oxidat50_label: Label
+var _oxidat50_samples: Array[float] = []
+var _oxidat50_elapsed: float = 0.0
+var _oxidat50_draws: int = 0
+var _oxidat50_rooms: int = 0
+var _oxidat50_gallery_spans: int = 0
+var _oxidat51_diag_ms: int = -200
+var _oxidat51_last_tick_us: int = 0
+var _oxidat51_period_start_us: int = 0
+var _oxidat51_history: Array[Dictionary] = []
+var _oxidat51_peaks: Dictionary = {}
+var _oxidat51_counts: Dictionary = {}
+
+func _oxidat51_note(section: String, elapsed_us: int) -> void:
+	if not _oxidat50_enabled: return
+	_oxidat51_peaks[section] = maxi(int(_oxidat51_peaks.get(section, 0)), elapsed_us)
+	_oxidat51_counts[section] = int(_oxidat51_counts.get(section, 0)) + 1
+
+func _oxidat50_refresh_diagnostic() -> void:
+	_oxidat50_diag_pending = false
+	_oxide32_update()
+
+func _oxidat50_toggle() -> void:
+	_oxidat50_enabled = not _oxidat50_enabled
+	_oxidat50_samples.clear()
+	_oxidat50_elapsed = 0.0
+	_oxidat50_draws = 0
+	_oxidat51_history.clear()
+	_oxidat51_peaks.clear()
+	_oxidat51_counts.clear()
+	_oxidat51_last_tick_us = 0
+	_oxidat51_period_start_us = Time.get_ticks_usec()
+	_v32_perf_max_us.clear()
+	_v32_perf_count.clear()
+	_v33_perf_max_us.clear()
+	_v33_perf_count.clear()
+	_v33_perf_worst_id.clear()
+	_v35_slow_max.clear()
+	_v35_slow_where.clear()
+	if not is_instance_valid(_oxidat50_layer):
+		_oxidat50_layer = CanvasLayer.new()
+		_oxidat50_layer.layer = 101
+		add_child(_oxidat50_layer)
+		_oxidat50_label = Label.new()
+		_oxidat50_label.position = Vector2(16, 44)
+		_oxidat50_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_oxidat50_label.add_theme_font_size_override("font_size", 16)
+		_oxidat50_label.add_theme_color_override("font_color", Color(0.45, 0.95, 1.0))
+		_oxidat50_label.add_theme_color_override("font_outline_color", Color.BLACK)
+		_oxidat50_label.add_theme_constant_override("outline_size", 8)
+		_oxidat50_layer.add_child(_oxidat50_label)
+	_oxidat50_label.text = "OXIDAT_74 PERF | mostrejant... | F6"
+	_oxidat50_layer.visible = _oxidat50_enabled
+
+func _oxidat50_tick(_delta: float) -> void:
+	if not _oxidat50_enabled: return
+	var now_us := Time.get_ticks_usec()
+	if _oxidat51_last_tick_us > 0:
+		_oxidat50_samples.append(float(now_us - _oxidat51_last_tick_us) / 1000.0)
+	_oxidat51_last_tick_us = now_us
+	_oxidat50_elapsed = float(now_us - _oxidat51_period_start_us) / 1000000.0
+	if _oxidat50_elapsed < 1.0 or _oxidat50_samples.is_empty(): return
+	_oxidat50_samples.sort()
+	var count: int = _oxidat50_samples.size()
+	var p95: float = _oxidat50_samples[clampi(ceili(float(count) * 0.95) - 1, 0, count - 1)]
+	var worst: float = _oxidat50_samples[count - 1]
+	var slow: int = 0
+	for sample in _oxidat50_samples:
+		if sample > 33.3: slow += 1
+	var cpu: float = Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	var draws: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var vram: float = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0
+	var redraws: float = float(_oxidat50_draws) / maxf(_oxidat50_elapsed, 0.001)
+	_oxidat51_history.append({"time": now_us, "worst": worst, "slow": slow, "peaks": _oxidat51_peaks.duplicate(), "counts": _oxidat51_counts.duplicate()})
+	while not _oxidat51_history.is_empty() and now_us - int(_oxidat51_history[0].time) > 30000000:
+		_oxidat51_history.pop_front()
+	var peak30: float = 0.0
+	var slow30: int = 0
+	var section_peaks: Dictionary = {}
+	var section_counts: Dictionary = {}
+	for sample in _oxidat51_history:
+		peak30 = maxf(peak30, float(sample.worst))
+		slow30 += int(sample.slow)
+		for name in sample.peaks:
+			section_peaks[name] = maxi(int(section_peaks.get(name, 0)), int(sample.peaks[name]))
+		for name in sample.counts:
+			section_counts[name] = int(section_counts.get(name, 0)) + int(sample.counts[name])
+	var detail := PackedStringArray()
+	for section in ["reveal-90", "cover-cold", "cover-clip", "mesh-2d", "room-wall-create", "gallery-view", "mask-compose", "gallery-cover-build", "room-wall-composite", "gpu-texture"]:
+		if section_peaks.has(section):
+			detail.append("%s %.1fms/%d" % [section, float(section_peaks[section]) / 1000.0, int(section_counts[section])])
+	_oxidat50_label.text = "OXIDAT_74 PERF | FPS %d | P95 %.1f ms | MAX %.1f ms | >33ms %d/%d\nCPU process %.1f ms | Draw calls %d | VRAM %.0f MiB | Redibuixos/s %.1f\nSales %d | Trams galeria %d | MAX30s %.1f ms | >33ms/30s %d\n%s\nF6 ocultar | pics CPU: temps maxim / nombre de crides" % [Engine.get_frames_per_second(), p95, worst, slow, count, cpu, draws, vram, redraws, _oxidat50_rooms, _oxidat50_gallery_spans, peak30, slow30, " | ".join(detail)]
+	_oxidat50_label.text += "\nCAU 57 | disc %d | RAM %d | generades %d | errors %d" % [_oxide57_disk_hits, _oxide57_cache_hits - _oxide57_disk_hits, _oxide57_cache_misses, _oxide57_cache_write_errors]
+	_oxidat51_peaks.clear()
+	_oxidat51_counts.clear()
+	_oxidat51_period_start_us = now_us
+	_oxidat50_samples.clear()
+	_oxidat50_elapsed = 0.0
+	_oxidat50_draws = 0
+
+# OXIDAT_69: selected gallery post-bake clip diagnosis; no cache mutations.
+var _oxide59_mode: int = 0
+var _oxide59_id: int = -1
+var _oxide61_raw_view: SubViewport = null
+
+func _oxide61_release_raw() -> void:
+	if is_instance_valid(_oxide61_raw_view):
+		var raw_painter: Variant = _oxide61_raw_view.get_meta("scenery_image", null)
+		if is_instance_valid(raw_painter): raw_painter.hide()
+		_oxide61_raw_view.queue_free()
+	_oxide61_raw_view = null
+
+func _oxide59_status() -> String:
+	if _oxide59_mode == 0: return "0 REFERENCIA 63 | COLOR PARET | apunta galeria + F7"
+	var names: Array[String] = ["REFERENCIA 63", "PROVA EXTREM A", "PROVA EXTREM B", "AMB PROTECCIO BOCA", "SENSE MASCARA SALA", "REFERENCIA PROFUNDITAT 62"]
+	return "%d %s | galeria %d" % [_oxide59_mode, names[_oxide59_mode], _oxide59_id + 1]
+
+func _oxide59_discard_backup() -> void:
+	_oxide61_release_raw()
+	_oxide59_id = -1
+	_oxide59_mode = 0
+
+func _oxide59_cycle() -> void:
+	if world.is_empty() or not analysis_mode: return
+	if _oxide59_mode == 0:
+		var cursor := get_viewport().get_mouse_position()
+		var best: float = INF
+		var chosen: int = -1
+		for corridor in world.corridors:
+			var id: int = int(corridor.id)
+			if not _joined_room_wall_data.has("campaign_full_cover_%d" % id): continue
+			for span in _oxide58_gallery_spans(corridor):
+				for i in range(span.size()-1):
+					var a := _world_to_screen(span[i])
+					var b := _world_to_screen(span[i+1])
+					if a.is_equal_approx(b): continue
+					var distance := cursor.distance_to(Geometry2D.get_closest_point_to_segment(cursor,a,b))
+					if distance < best:
+						best = distance
+						chosen = id
+		if chosen < 0: return
+		_oxide59_id = chosen
+		_oxide59_mode = 1
+	elif _oxide59_mode < 5:
+		_oxide59_mode += 1
+	else:
+		_oxide59_discard_backup()
+	_oxide32_update()
+	queue_redraw()
+
+
+# OXIDAT_69: same wall shader material branch for the baked gallery roof.
+# Shell vertices have no negative relief weights; enabling the refined wall
+# shading branch therefore does not move its geometry or portal endpoints.
+func _oxide66_wall_roof_material(view: SubViewport, data: Dictionary) -> void:
+	if not is_instance_valid(view) or view.get_child_count() == 0: return
+	var rock := view.get_child(0) as MeshInstance3D
+	if rock == null: return
+	var mat := rock.material_override as ShaderMaterial
+	if mat == null: return
+	var base: Dictionary = data.get("base", {})
+	mat.set_shader_parameter("rock_texture", base.get("rock_material_texture", OXIDIZED_WALLS[0]))
+	mat.set_shader_parameter("oxidat14_wall", true)
+	mat.set_shader_parameter("oxidat21_displacement", true)
+	mat.set_shader_parameter("oxidat41_pixel", true)
+	mat.set_shader_parameter("oxidat15_normal", preload("res://assets/biomes/oxidized/textures/paret_relief_normal_15.png"))
+	mat.set_shader_parameter("oxidat15_height", preload("res://assets/biomes/oxidized/textures/paret_relief_height_15.png"))
+
+
+func _lab75_unified_enabled() -> bool:
+	return bool(get_tree().get_meta("lab75_unified", true))
+
+func _lab76_hide_mode() -> int:
+	return int(get_tree().get_meta("lab76_hide_mode", 0)) if _lab73 else 0
+
+func _lab76_room_hidden(room_id: int) -> bool:
+	if not _lab73 or _lab73_corridor_id < 0:
+		return false
+	var corridor: Dictionary = _corridor_by_id(_lab73_corridor_id)
+	if corridor.is_empty():
+		return false
+	match _lab76_hide_mode():
+		1:
+			return room_id == int(corridor.a)
+		2:
+			return room_id == int(corridor.b)
+		3:
+			return room_id == int(corridor.a) or room_id == int(corridor.b)
+		_:
+			return false
+
+func _lab76_hide_mode_label() -> String:
+	match _lab76_hide_mode():
+		1: return "SALA A OFF"
+		2: return "SALA B OFF"
+		3: return "SALES OFF"
+		_: return "SALES ON"
+
+func _lab75_dense_contour(original: PackedVector2Array) -> PackedVector2Array:
+	var contour := PackedVector2Array()
+	if original.is_empty():
+		return contour
+	for i in range(original.size()):
+		var a: Vector2 = original[i]
+		var b: Vector2 = original[(i + 1) % original.size()]
+		var steps := maxi(1, ceili(a.distance_to(b) / 3.0))
+		for step in range(steps):
+			contour.append(a.lerp(b, float(step) / float(steps)))
+	return contour
+
+func _lab75_apply_shared_endpoint_model(corridor: Dictionary) -> void:
+	var route: PackedVector2Array = corridor.points
+	if route.size() < 2:
+		return
+	var lengths := PackedFloat32Array([0.0])
+	for index in range(1, route.size()):
+		lengths.append(lengths[-1] + route[index - 1].distance_to(route[index]))
+	var contract: Dictionary = {}
+	var along: Dictionary = {}
+	for endpoint in ["a", "b"]:
+		var mouth: Vector2 = corridor["exit_" + endpoint]
+		var projection := _project_to_polyline(mouth, route)
+		var segment: int = clampi(int(projection.segment), 0, maxi(0, route.size() - 2))
+		var forward := route[mini(segment + 1, route.size() - 1)] - route[segment]
+		if endpoint == "b":
+			forward = -forward
+		var direction := forward.normalized() if forward.length_squared() > 0.001 else Vector2.RIGHT
+		var width: float = Generator.gallery_width_at(corridor, mouth)
+		var apron: float = maxf(18.0, width * 0.95)
+		var radius: float = width * 0.34
+		contract[endpoint] = {"position": mouth, "direction": direction, "width": width, "apron": apron, "radius": radius}
+		along[endpoint] = lengths[segment] + route[segment].distance_to(route[segment + 1]) * float(projection.t)
+		corridor["direction_" + endpoint] = direction
+		if corridor.has("door_" + endpoint):
+			corridor["door_" + endpoint]["direction"] = direction
+			corridor["door_" + endpoint]["width"] = width
+			corridor["door_" + endpoint]["lab75_unified"] = true
+			corridor["door_" + endpoint]["apron"] = apron
+	var total_length: float = lengths[-1]
+	var cut_a: float = minf(float(along["a"]) + float(contract["a"].apron), total_length)
+	var cut_b: float = maxf(float(along["b"]) - float(contract["b"].apron), 0.0)
+	if cut_b <= cut_a + 8.0:
+		cut_a = minf(float(along["a"]) + float(contract["a"].apron) * 0.55, total_length)
+		cut_b = maxf(float(along["b"]) - float(contract["b"].apron) * 0.55, 0.0)
+	var start_sample := _v56_sample_polyline(route, cut_a)
+	var end_sample := _v56_sample_polyline(route, cut_b)
+	var rebuilt := PackedVector2Array()
+	rebuilt.append(Vector2(contract["a"].position))
+	if rebuilt[-1].distance_to(start_sample.point) > 0.5:
+		rebuilt.append(start_sample.point)
+	for index in range(1, route.size() - 1):
+		if lengths[index] > cut_a and lengths[index] < cut_b:
+			rebuilt.append(route[index])
+	if rebuilt[-1].distance_to(end_sample.point) > 0.5:
+		rebuilt.append(end_sample.point)
+	if rebuilt[-1].distance_to(Vector2(contract["b"].position)) > 0.5:
+		rebuilt.append(Vector2(contract["b"].position))
+	if rebuilt.size() >= 2:
+		corridor.points = rebuilt
+	contract["route"] = rebuilt
+	contract["route_length"] = _v56_polyline_length(rebuilt)
+	corridor["lab75_contract"] = contract
+	_lab75_contracts[int(corridor.id)] = contract
+
+func _lab75_apply_room_opening(corridor: Dictionary, endpoint: String) -> void:
+	if not corridor.has("lab75_contract"):
+		return
+	var cave_id: int = int(corridor.a) if endpoint == "a" else int(corridor.b)
+	var cave: Dictionary = world.caves[cave_id]
+	var contour := _lab75_dense_contour(cave.contour)
+	var spec: Dictionary = corridor.lab75_contract.get(endpoint, {})
+	if spec.is_empty():
+		return
+	var mouth: Vector2 = spec.position
+	var direction: Vector2 = Vector2(spec.direction).normalized()
+	var half: float = float(spec.width) * 0.65 * 0.5
+	var apron: float = float(spec.apron)
+	var normal: Vector2 = direction.orthogonal()
+	for i in range(contour.size()):
+		var world_point: Vector2 = cave.position + contour[i]
+		var delta := world_point - mouth
+		var along: float = delta.dot(direction)
+		var across: float = absf(delta.dot(normal))
+		if along < -apron * 0.65 or along > apron * 0.80:
+			continue
+		var width_weight := 1.0 - smoothstep(half * 1.00, half * 2.10, across)
+		if width_weight <= 0.0:
+			continue
+		var depth_weight := 1.0 - smoothstep(-apron * 0.65, apron * 0.80, along)
+		var weight := clampf(width_weight * (0.35 + 0.65 * depth_weight), 0.0, 1.0)
+		contour[i] -= direction * along * weight
+	cave.contour = contour
+
+# OXIDAT_74 — isolated laboratory. Real generated rooms and two real exits.
+func _lab73_setup() -> void:
+	if world.corridors.is_empty():
+		push_error("OXIDAT_75: cap galeria generada")
+		return
+	var pair_index: int = posmod(int(get_tree().get_meta("lab73_pair", 0)), world.corridors.size())
+	var corridor: Dictionary = world.corridors[pair_index]
+	_lab73_corridor_id = int(corridor.id)
+	var a: int = int(corridor.a)
+	var b: int = int(corridor.b)
+	var base_width: float = float(corridor.width)
+	var scale_a: float = float(get_tree().get_meta("lab73_width_a", 1.0))
+	var scale_b: float = float(get_tree().get_meta("lab73_width_b", 1.0))
+	corridor["width_a"] = float(corridor.get("width_a", base_width)) * scale_a
+	corridor["width_b"] = float(corridor.get("width_b", base_width)) * scale_b
+	if corridor.has("door_a"): corridor.door_a["width"] = corridor.width_a
+	if corridor.has("door_b"): corridor.door_b["width"] = corridor.width_b
+	_lab75_contracts.clear()
+	if _lab75_unified_enabled():
+		_lab75_apply_shared_endpoint_model(corridor)
+		_lab75_apply_room_opening(corridor, "a")
+		_lab75_apply_room_opening(corridor, "b")
+	var links: Array[Dictionary] = [corridor]
+	var rooms: Array[Dictionary] = [world.caves[a], world.caves[b]]
+	var obstacles: Array[Dictionary] = []
+	# Rebuild only the two-room navigation footprint. Keep full indexed cave
+	# data in memory so production code can still resolve original IDs.
+	var masks: Dictionary = Generator._build_masks(rooms, links, obstacles)
+	world.terrain_mask = masks.terrain
+	world.walkable_mask = masks.walkable
+	world["gallery_width_profile_version"] = 1
+	_procedural_test_room_order = [a, b]
+	_procedural_test_room_number.clear()
+	_procedural_test_room_number[a] = 1
+	_procedural_test_room_number[b] = 2
+	_procedural_test_floor_shapes.clear()
+	_procedural_test_straight_galleries.clear()
+	_procedural_test_gallery_stubs.clear()
+	walked_gallery_spans.clear()
+	completed_gallery_traces.clear()
+	discovered_exits.clear()
+	explored_caves.clear()
+	visited_caves.clear()
+	walked_gallery_spans[_lab73_corridor_id] = [corridor.points]
+	completed_gallery_traces[_lab73_corridor_id] = true
+	for id in [a, b]:
+		discovered_exits[_exit_key(id, _lab73_corridor_id)] = true
+		explored_caves[id] = true
+		visited_caves[id] = true
+	revealed_mask = world.terrain_mask.duplicate()
+	selected_cave = a
+	current_cave_id = a
+	unit_position = world.caves[a].position
+	move_target = unit_position
+	surface_mode = false
+	current_level = 1
+	analysis_mode = true
+	dev_mode = false
+	_ensure_solid_room_rocks()
+	_setup_procedural_test_navigation(links)
+	_update_view_mode_ui()
+	_lab73_fit()
+	var layer := CanvasLayer.new()
+	layer.layer = 110
+	add_child(layer)
+	var banner := Label.new()
+	banner.position = Vector2(12, 12)
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.add_theme_font_size_override("font_size", 16)
+	banner.add_theme_color_override("font_color", Color("ffe45c"))
+	banner.add_theme_color_override("font_shadow_color", Color.BLACK)
+	banner.add_theme_constant_override("shadow_offset_x", 2)
+	banner.add_theme_constant_override("shadow_offset_y", 2)
+	var contract_mode := "ESTRUCTURA UNICA" if _lab75_unified_enabled() else "SISTEMA ANTIC"
+	banner.text = "OXIDAT_76 | LAB | %s | %s | connexio %d/%d | galeria %d\nA: sala %d / %.1f° / ample %.1f | B: sala %d / %.1f° / ample %.1f\nPgUp/PgDn: parella | 1/2: ample A -/+ | 3/4: ample B -/+ | R: reset amplades\nA/B: centrar boca | Home: conjunt | D: eixos | Z: comparar Z2 | U: unificada ON/OFF | H: ocultar sales | F8: export ZIP | Esc: tancar LAB" % [contract_mode, _lab76_hide_mode_label(), pair_index + 1, world.corridors.size(), _lab73_corridor_id + 1, a, rad_to_deg(Vector2(corridor.direction_a).angle()), Generator.gallery_width_at(corridor, corridor.exit_a), b, rad_to_deg(Vector2(corridor.direction_b).angle()), Generator.gallery_width_at(corridor, corridor.exit_b)]
+	layer.add_child(banner)
+	_lab73_overlay = Node2D.new()
+	layer.add_child(_lab73_overlay)
+	_lab73_overlay.draw.connect(_lab73_draw_axes)
+	queue_redraw()
+
+func _lab73_fit() -> void:
+	var corridor: Dictionary = _corridor_by_id(_lab73_corridor_id)
+	if corridor.is_empty(): return
+	var origin: Vector2 = world.caves[int(corridor.a)].position
+	var bounds := Rect2(Vector2.ZERO, Vector2.ZERO)
+	for id in [int(corridor.a), int(corridor.b)]:
+		var room: Dictionary = world.caves[id]
+		for point in room.contour:
+			bounds = bounds.expand(_iso_project_relative(Vector2(room.position) + Vector2(point), origin))
+	for point in corridor.points:
+		bounds = bounds.expand(_iso_project_relative(point, origin))
+	var available: Vector2 = _view_rect().size * Vector2(0.9, 0.64)
+	zoom_level = clampf(minf(available.x / maxf(bounds.size.x, 1.0), available.y / maxf(bounds.size.y, 1.0)), 0.15, 2.0)
+	_focus_world_position(origin + Vector2(bounds.get_center().x, bounds.get_center().y / ISO_VERTICAL_RATIO), zoom_level)
+
+func _lab73_handle_key(event: InputEvent) -> bool:
+	if not (event is InputEventKey) or not event.pressed or event.echo: return false
+	if event.keycode == KEY_ESCAPE:
+		get_tree().quit()
+		return true
+	if _lab73_corridor_id < 0: return false
+	var corridor: Dictionary = _corridor_by_id(_lab73_corridor_id)
+	match event.keycode:
+		KEY_PAGEUP, KEY_PAGEDOWN:
+			var delta: int = 1 if event.keycode == KEY_PAGEDOWN else -1
+			get_tree().set_meta("lab73_pair", int(get_tree().get_meta("lab73_pair", 0)) + delta)
+			get_tree().call_deferred("reload_current_scene")
+		KEY_1, KEY_2, KEY_3, KEY_4:
+			var meta_key: String = "lab73_width_a" if event.keycode in [KEY_1, KEY_2] else "lab73_width_b"
+			var delta: float = 0.15 if event.keycode in [KEY_2, KEY_4] else -0.15
+			get_tree().set_meta(meta_key, clampf(float(get_tree().get_meta(meta_key, 1.0)) + delta, 0.7, 1.3))
+			get_tree().call_deferred("reload_current_scene")
+		KEY_R:
+			get_tree().set_meta("lab73_width_a", 1.0)
+			get_tree().set_meta("lab73_width_b", 1.0)
+			get_tree().call_deferred("reload_current_scene")
+		KEY_U:
+			get_tree().set_meta("lab75_unified", not _lab75_unified_enabled())
+			get_tree().call_deferred("reload_current_scene")
+		KEY_H:
+			get_tree().set_meta("lab76_hide_mode", (_lab76_hide_mode() + 1) % 4)
+			queue_redraw()
+		KEY_A, KEY_B:
+			var mouth: Vector2 = corridor.exit_a if event.keycode == KEY_A else corridor.exit_b
+			_focus_world_position(mouth, 3.0)
+		KEY_F8: _lab74_export.call_deferred()
+		KEY_HOME: _lab73_fit()
+		KEY_D: _lab73_debug = not _lab73_debug
+		KEY_Z: _lab73_z2 = not _lab73_z2
+		_: return false
+	queue_redraw()
+	return true
+
+func _lab73_draw_axes() -> void:
+	if (not _lab73_debug and not _lab75_unified_enabled()) or not is_instance_valid(_lab73_overlay):
+		return
+	var corridor: Dictionary = _corridor_by_id(_lab73_corridor_id)
+	if corridor.is_empty():
+		return
+	var font := ThemeDB.fallback_font
+	var path := PackedVector2Array()
+	for p in corridor.points:
+		path.append(_world_to_screen(p))
+	if _lab73_debug and path.size() >= 2:
+		_lab73_overlay.draw_polyline(path, Color("e8ba6e"), 2.0, true)
+	var contract: Dictionary = corridor.get("lab75_contract", {})
+	for endpoint in ["a", "b"]:
+		var mouth: Vector2 = corridor["exit_" + endpoint]
+		var direction: Vector2 = Vector2(corridor["direction_" + endpoint]).normalized()
+		var half_width: float = Generator.gallery_width_at(corridor, mouth) * 0.65 * 0.5
+		var normal: Vector2 = direction.orthogonal()
+		var color := Color("65dbb4") if endpoint == "a" else Color("60c6ff")
+		var center := _world_to_screen(mouth)
+		if _lab73_debug:
+			_lab73_overlay.draw_line(_world_to_screen(mouth - normal * half_width), _world_to_screen(mouth + normal * half_width), color, 3.0, true)
+			_lab73_overlay.draw_line(center, _world_to_screen(mouth + direction * 24.0), color, 2.0, true)
+			_lab73_overlay.draw_circle(center, 4.0, color)
+			_lab73_overlay.draw_string(font, center + Vector2(7, -8), "BOCA " + endpoint.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, color)
+		if _lab75_unified_enabled() and not contract.is_empty() and contract.has(endpoint):
+			var apron: float = float(contract[endpoint].apron)
+			var p0 := _world_to_screen(mouth)
+			var p1 := _world_to_screen(mouth + direction * apron)
+			var c := Color("ff7ad9")
+			_lab73_overlay.draw_line(p0, p1, c, 4.0, true)
+			_lab73_overlay.draw_circle(p1, 3.5, c)
+	if _lab75_unified_enabled() and not contract.is_empty() and contract.has("a") and contract.has("b"):
+		var a_out := Vector2(contract["a"].position) + Vector2(contract["a"].direction) * float(contract["a"].apron)
+		var b_out := Vector2(contract["b"].position) + Vector2(contract["b"].direction) * float(contract["b"].apron)
+		_lab73_overlay.draw_polyline(PackedVector2Array([_world_to_screen(a_out), _world_to_screen(b_out)]), Color("ff7ad9"), 2.0, true)
+		_lab73_overlay.draw_string(font, Vector2(12, 125), "ESTRUCTURA UNICA LAB75", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ff7ad9"))
+	if _lab73_debug:
+		_lab73_overlay.draw_string(font, Vector2(12, 105), "Z2 ACTIVA" if _lab73_z2 else "Z ORIGINAL 69", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe45c"))
+	_lab73_overlay.draw_string(font, Vector2(12, 145), "H: " + _lab76_hide_mode_label(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffe45c"))
+
+# OXIDAT_75: export only the isolated laboratory, never campaign saves.
+var _lab74_exporting: bool = false
+
+func _lab74_json_value(value: Variant, depth: int = 0) -> Variant:
+	if depth > 12: return "depth_limit"
+	match typeof(value):
+		TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING: return value
+		TYPE_VECTOR2, TYPE_VECTOR2I: return {"x": value.x, "y": value.y}
+		TYPE_VECTOR3, TYPE_VECTOR3I: return {"x": value.x, "y": value.y, "z": value.z}
+		TYPE_VECTOR4, TYPE_VECTOR4I: return {"x": value.x, "y": value.y, "z": value.z, "w": value.w}
+		TYPE_RECT2, TYPE_RECT2I: return {"position": _lab74_json_value(value.position, depth + 1), "size": _lab74_json_value(value.size, depth + 1)}
+		TYPE_DICTIONARY:
+			var result: Dictionary = {}
+			for key in value: result[str(key)] = _lab74_json_value(value[key], depth + 1)
+			return result
+		TYPE_ARRAY, TYPE_PACKED_VECTOR2_ARRAY, TYPE_PACKED_VECTOR3_ARRAY, TYPE_PACKED_VECTOR4_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY, TYPE_PACKED_STRING_ARRAY:
+			var result: Array = []
+			for item in value: result.append(_lab74_json_value(item, depth + 1))
+			return result
+		_: return str(value)
+
+func _lab74_pack(zip: ZIPPacker, name: String, data: PackedByteArray) -> bool:
+	if data.is_empty(): return false
+	if zip.start_file(name) != OK: return false
+	var error: Error = zip.write_file(data)
+	var end_error: Error = zip.close_file()
+	return error == OK and end_error == OK
+
+func _lab74_render_snapshot(zip: ZIPPacker, tag: String) -> Dictionary:
+	var result: Dictionary = {"zoom": zoom_level, "camera_offset": camera_offset, "selected_cave": selected_cave, "z2": _lab73_z2, "axes": _lab73_debug, "layers": []}
+	for key in _joined_room_wall_views:
+		var view: Variant = _joined_room_wall_views[key]
+		if not is_instance_valid(view): continue
+		var painter: Variant = view.get_meta("scenery_image", null)
+		if not is_instance_valid(painter) or not painter.visible: continue
+		var shader: ShaderMaterial = painter.material as ShaderMaterial
+		if shader == null: continue
+		var item: Dictionary = {"view_key": str(key), "name": str(painter.name), "z_index": painter.z_index, "tree_index": painter.get_index(), "position": painter.position, "scale": painter.scale, "projection": _oxide57_view_projection(view), "shader": {}}
+		for param in ["mask_count", "mask_bounds", "mask_opacity", "room_exclusion_enabled", "room_exclusion_uv_scale", "oxide49_mouth_guard_count", "oxide51_mesh_scale", "oxide69_roof_grade"]:
+			item.shader[param] = shader.get_shader_parameter(param)
+		var mask: Variant = shader.get_shader_parameter("room_exclusion_mask")
+		if item.shader.room_exclusion_enabled and mask is Texture2D:
+			var image: Image = mask.get_image()
+			if image != null and not image.is_empty():
+				var mask_name: String = "%s_mask_%d.png" % [tag, result.layers.size()]
+				if _lab74_pack(zip, mask_name, image.save_png_to_buffer()): item["mask_file"] = mask_name
+		result.layers.append(item)
+	return result
+
+func _lab74_export() -> void:
+	if _lab74_exporting or not _lab73: return
+	var corridor: Dictionary = _corridor_by_id(_lab73_corridor_id)
+	if corridor.is_empty(): return
+	_lab74_exporting = true
+	var saved_zoom: float = zoom_level
+	var saved_offset: Vector2 = camera_offset
+	var saved_debug: bool = _lab73_debug
+	var saved_z2: bool = _lab73_z2
+	var folder: String = OS.get_system_dir(OS.SYSTEM_DIR_DESKTOP)
+	if not DirAccess.dir_exists_absolute(folder): folder = ProjectSettings.globalize_path("user://")
+	var stamp: String = Time.get_datetime_string_from_system().replace(":", "-")
+	var path: String = folder.path_join("SUBTERRA_LAB76_%s_G%d_%d.zip" % [stamp, _lab73_corridor_id + 1, Time.get_ticks_msec()])
+	var zip := ZIPPacker.new()
+	if zip.open(path) != OK:
+		push_error("LAB76: no es pot crear " + path)
+		_lab74_exporting = false
+		return
+	var geometry: Dictionary = {"version": "OXIDAT_76", "seed": world.get("seed", 0), "level": current_level, "unified_enabled": _lab75_unified_enabled(), "hide_mode": _lab76_hide_mode(), "corridor": corridor, "rooms": {"a": world.caves[int(corridor.a)], "b": world.caves[int(corridor.b)]}, "endpoints": {}, "unified_contract": corridor.get("lab75_contract", {})}
+	for endpoint in ["a", "b"]:
+		var mouth: Vector2 = corridor["exit_" + endpoint]
+		var direction: Vector2 = Vector2(corridor["direction_" + endpoint]).normalized()
+		geometry.endpoints[endpoint] = {"position": mouth, "direction": direction, "angle_degrees": rad_to_deg(direction.angle()), "gallery_width": Generator.gallery_width_at(corridor, mouth), "door": corridor.get("door_" + endpoint, {})}
+	var ok: bool = _lab74_pack(zip, "geometry.json", JSON.stringify(_lab74_json_value(geometry), "\t").to_utf8_buffer())
+	var render: Dictionary = {}
+	for tag in ["overview", "mouth_A", "mouth_B", "geometry", "mouth_A_Z2", "mouth_B_Z2"]:
+		_lab73_debug = tag == "geometry"
+		_lab73_z2 = tag.ends_with("Z2")
+		if tag.begins_with("mouth_"):
+			zoom_level = 3.0
+			var mouth: Vector2 = corridor.exit_a if tag.begins_with("mouth_A") else corridor.exit_b
+			_focus_world_position(mouth, 3.0)
+		else:
+			_lab73_fit()
+		queue_redraw()
+		if is_instance_valid(_lab73_overlay): _lab73_overlay.queue_redraw()
+		# Let camera transforms, painter ordering and any new viewport bake settle.
+		for frame in range(5):
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+		var shot: Image = get_viewport().get_texture().get_image()
+		if shot == null or shot.is_empty():
+			ok = false
+		else:
+			ok = _lab74_pack(zip, tag + ".png", shot.save_png_to_buffer()) and ok
+		render[tag] = _lab74_render_snapshot(zip, tag)
+	ok = _lab74_pack(zip, "render_debug.json", JSON.stringify(_lab74_json_value(render), "\t").to_utf8_buffer()) and ok
+	var close_error: Error = zip.close()
+	zoom_level = saved_zoom
+	camera_offset = saved_offset
+	_lab73_debug = saved_debug
+	_lab73_z2 = saved_z2
+	queue_redraw()
+	if is_instance_valid(_lab73_overlay): _lab73_overlay.queue_redraw()
+	_lab74_exporting = false
+	if ok and close_error == OK:
+		print("LAB76 export OK: ", path)
+		OS.shell_open(folder)
+	else:
+		push_error("LAB76 export incomplet: " + path)
+
+# Visual diagnostic only: leave exploration, masks and reveal timers running.
+func _p94_sync_fog() -> void:
+	if not is_instance_valid(_cave_lighting):
+		return
+	var active_3d: bool = _p81_active() and is_instance_valid(_p81_preview)
+	var classic_light: bool = active_3d and not _p81_preview.helmet_mode and not _p81_preview.diagnostic
+	if _cave_lighting.material is ShaderMaterial:
+		_cave_lighting.material.set_shader_parameter("geometry_owns_fog", classic_light)
+	var hide_fog: bool = active_3d and not classic_light
+	if hide_fog:
+		if not _p94_fog_hidden:
+			_p94_fog_previous_visible = _cave_lighting.visible
+			_p94_fog_hidden = true
+		_cave_lighting.hide()
+	elif _p94_fog_hidden:
+		_cave_lighting.visible = _p94_fog_previous_visible
+		_p94_fog_hidden = false

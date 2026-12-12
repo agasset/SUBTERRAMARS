@@ -1,0 +1,1 @@
+V35.80: G02 rectificada a partir de G03 (580 px). Controls i motor de sales intactes. Provar 68, 85, 90, 95, 115 amb pendent 0 i dimensions fixes. Textures encara escalades longitudinalment pel renderer original. Godot no validat.

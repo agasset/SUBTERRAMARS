@@ -1,0 +1,1 @@
+V35.1: 4 sprites complets de prova, sense deformació ni retall. I: IDs. P: sales HD. M: boques. D: eixos. N: màscara. Galeries i generador originals sense canvis. Les boques es dibuixen sobre les sales als punts geomètrics existents; encaix visual pendent. Les capes independents i cobertes encara no estan disponibles per als nous sprites.

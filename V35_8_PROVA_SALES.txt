@@ -1,0 +1,1 @@
+V35.8 sobre V35.7. Escala uniforme limitada pel contorn projectat, ajust de radis de les boques sobre la mascara del terra. D mostra error mitja estimat en pixels de mon projectat. No es mouen boques ni galeries. Mascares provisionals; pendent de prova Godot.

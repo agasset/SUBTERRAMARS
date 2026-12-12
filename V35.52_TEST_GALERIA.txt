@@ -1,0 +1,2 @@
+F6: scenes/test_p06_gallery_v3552.tscn
+Textures de roca reflectides en memoria, contorns variables, estalactites procedurals. Boques laterals mostren la galeria real darrere del retall. Sense validacio Godot.

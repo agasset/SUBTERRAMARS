@@ -1,0 +1,1 @@
+V35.2: llegenda superior a tota amplada; C alterna coberta geomètrica provisional amb textura original; sense pedres a les galeries. Les sales HD i navegació no canvien. Requereix V35.1 i recursos previs. Validació estàtica, no execució Godot.

@@ -1,0 +1,1 @@
+V34: test modular de roques HD originals (Oxidades). Geometria, terra, boques i navegació del generador intactes. P alterna peces, D eixos, G torna al test HD. Altres biomes: sense peces HD encara. No s’ha executat Godot.

@@ -1,0 +1,1 @@
+V35.73: laboratori amb augment local de la roca frontal per shader. Original (0) i +24 px. 85/90/95/105/115 graus. No es modifiquen PNG ni calibratge. JSON nou. Pendent de validacio Godot.

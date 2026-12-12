@@ -1,0 +1,5 @@
+V35.49 - P06 acabat interior
+Executar scenes/test_p06_mouth_v3549.tscn amb F6.
+Provar 345, 160, 190, 270 graus. Calibratge i PNG conservats.
+Neteja limitada a residus sense superficie calibrada; proteccio del sostre.
+Validacio visual Godot pendent.

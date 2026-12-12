@@ -1,0 +1,4 @@
+OXIDAT_77 — Laboratori independent de malla unificada.
+Obrir res://scenes/lab_unified_gallery.tscn i executar F6.
+No carrega main.gd ni sales ni PNG de boques. Malla indexada amb closca interior/exterior, terra i anells de les dues boques. Textura paret_01.png existent. X mostra interior (tall de diagnòstic); G mostra seccions; fletxes giren càmera; roda zoom; F10 panell. Controls restants al panell.
+Prototip geomètric sense navegació, integració de sales ni shaders originals. Angles limitats a +/- 74.5 graus respecte de l'eix longitudinal per evitar girs extrems. No s'ha executat Godot.

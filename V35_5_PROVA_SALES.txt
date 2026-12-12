@@ -1,0 +1,1 @@
+O: alterna model original i terra del bioma + objectes de prova. Màscares manuals provisionals. Objectes originals 001-020, distribució diagnòstica, no la de campanya. R regenera. C conserva cobertes anteriors. No canvis a galeries ni generador. Requereix V35.4 i recursos del bioma instal·lats.

@@ -1,0 +1,6 @@
+V35.42 - P06 calibrada
+Obrir res://scenes/test_p06_mouth_v3542.tscn i F6.
+Contorns ON/OFF: cian base interior, taronja base exterior, violeta limit superior interior, verd limit superior exterior.
+D: mascara de perforacio. Fletxes: angle i alcada. Q/E: amplada.
+Provar 0, 40, 90, 180, 190, 195, 270, 355 graus.
+Els contorns ocults son estimacions manuals. No validat en Godot. Requereix el projecte existent i terra_01.png.

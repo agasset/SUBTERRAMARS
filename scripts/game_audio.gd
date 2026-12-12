@@ -13,6 +13,7 @@ const MUSIC_PATHS: Array[String] = [
 ]
 
 var music_enabled := true
+var title_music_active := false
 var music_volume := 0.25
 var music_index := 0
 var music_player: AudioStreamPlayer
@@ -62,7 +63,7 @@ func _ready() -> void:
 	_load_music_tracks()
 	_apply_music_volume()
 
-	if music_enabled:
+	if music_enabled or title_music_active:
 		_play_music_track()
 
 	for i in range(6):
@@ -163,23 +164,27 @@ func _next_music_track() -> void:
 
 	music_index = (music_index + 1) % music_tracks.size()
 
-	if music_enabled:
+	if music_enabled or title_music_active:
 		_play_music_track()
 
 
 func set_music_enabled(value: bool) -> void:
 	music_enabled = value
+	_refresh_music_playback()
+	_save_settings()
 
+func set_title_music_active(value: bool) -> void:
+	title_music_active = value
+	_refresh_music_playback()
+
+func _refresh_music_playback() -> void:
 	if music_player != null:
-		if value:
+		if music_enabled or title_music_active:
 			if not music_player.playing:
 				_play_music_track()
 			music_player.stream_paused = false
 		else:
 			music_player.stream_paused = true
-
-	_save_settings()
-
 
 func set_music_volume(value: float) -> void:
 	music_volume = clampf(value, 0.0, 1.0)

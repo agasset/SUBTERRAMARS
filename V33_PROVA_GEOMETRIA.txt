@@ -1,0 +1,1 @@
+V33: prova de relleu amb textures originals i geometria real. P alterna relleu. Llegenda fixa. No modifica world_generator.gd ni les partides. Recursos no acabats: fallback Oxidades.

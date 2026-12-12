@@ -1,0 +1,1 @@
+Executar scenes/test_p06_gallery_v3562.tscn amb F6. Frontal: shader original V35.46 i backing original. Posterior: V35.61. Terra compartit. Pendent de prova Godot.

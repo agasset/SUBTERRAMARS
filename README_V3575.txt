@@ -1,0 +1,1 @@
+V35.75: laboratori G02. F6 scenes/test_p06_lab_v3575.tscn. G02 provisional: fragments P06, parets independents, visibles en angles gairebe verticals. G01 referencia independent amb endpoint V35.58, no modifica portals V35.74. Desactivar G01 per veure les quatre sales originals. JSON V35.74 compatible. Compilacio Godot pendent.

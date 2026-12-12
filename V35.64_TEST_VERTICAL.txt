@@ -1,0 +1,1 @@
+Motor comu V35.46: mateixa geometria i shader per a les dues sales. Terra compartit entre els punts originals. F6: scenes/test_p06_gallery_v3564.tscn. Pendent validacio Godot.

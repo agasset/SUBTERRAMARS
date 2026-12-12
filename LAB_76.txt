@@ -1,0 +1,13 @@
+OXIDAT_76 — Laboratori amb ocultació de sales
+
+- Escena: res://scenes/lab_two_rooms.tscn
+- F6 per executar el laboratori
+- U: alterna SISTEMA ANTIC / ESTRUCTURA UNICA
+- H: alterna visibilitat de sales
+  0 = SALES ON
+  1 = SALA A OFF
+  2 = SALA B OFF
+  3 = SALES OFF
+- F8: exporta diagnòstic ZIP
+
+Aquesta versió continua sense tocar la campanya.

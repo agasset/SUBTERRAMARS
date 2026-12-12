@@ -1,0 +1,1 @@
+Test independent: scenes/test_p06_gallery_v3556.tscn. G01 en tres capes; interior mostrejat del terra, ombrejat aproximat. Sense canvis al calibratge ni al retall.

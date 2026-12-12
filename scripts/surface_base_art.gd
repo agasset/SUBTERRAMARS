@@ -49,10 +49,12 @@ func facility_texture(action: String) -> AtlasTexture:
 			return sprite
 	return null
 
-func module_action_at(point: Vector2, hatch: Vector2, scale: float, portal_state: int = 0) -> String:
+func module_action_at(point: Vector2, hatch: Vector2, scale: float, portal_state: int = 0, hidden_services: Array[String] = []) -> String:
 	_prepare_base_images()
 	for index in range(BUILDINGS.size() - 1, -1, -1):
 		var module: Dictionary = BUILDINGS[index]
+		if module.action in hidden_services:
+			continue
 		var is_portal: bool = module.action == "portals"
 		var hit_image := portal_hit_image if is_portal else base_hit_image
 		var source: Rect2 = PORTAL_REGIONS[portal_state] if is_portal else module.source
@@ -152,7 +154,7 @@ func _draw_building_label(canvas: CanvasItem, module: Dictionary, hatch: Vector2
 	canvas.draw_string(font, Vector2(plate.position.x, center.y + font_size * 0.34), module.label,
 		HORIZONTAL_ALIGNMENT_CENTER, width, font_size, Color("d3e6e8"))
 
-func draw(canvas: CanvasItem, viewport_size: Vector2, hatch: Vector2, scale: float, seed_value: int, portal_state: int) -> void:
+func draw(canvas: CanvasItem, viewport_size: Vector2, hatch: Vector2, scale: float, seed_value: int, portal_state: int, hidden_services: Array[String] = []) -> void:
 	var image_size := Vector2(LANDSCAPE.get_size())
 	var projected_size := image_size * Vector2(1.0, 0.76)
 	var cover := maxf(viewport_size.x / projected_size.x, viewport_size.y / projected_size.y)
@@ -168,12 +170,16 @@ func draw(canvas: CanvasItem, viewport_size: Vector2, hatch: Vector2, scale: flo
 		_sprite(canvas, ROCKS, source, feet, float(rock.width) * scale, Vector2(0.5, 0.9), Color("ad7056"))
 	_prepare_base_images()
 	for module in BUILDINGS:
+		if module.action in hidden_services:
+			continue
 		var feet := _point(module.point, hatch, scale)
 		var is_portal: bool = module.action == "portals"
 		var source: Rect2 = PORTAL_REGIONS[portal_state] if is_portal else module.source
 		var area := _sprite_area(source, feet, module.width * scale, Vector2(0.5, 0.96))
 		_draw_sprite_contact(canvas, portal_hit_image if is_portal else base_hit_image, source, area)
 	for module in BUILDINGS:
+		if module.action in hidden_services:
+			continue
 		var feet := _point(module.point, hatch, scale)
 		if module.action == "portals":
 			_sprite(canvas, PORTAL_ATLAS, PORTAL_REGIONS[portal_state], feet, module.width * scale)
@@ -189,4 +195,5 @@ func draw(canvas: CanvasItem, viewport_size: Vector2, hatch: Vector2, scale: flo
 		_draw_ground_contact(canvas, feet, 15.0 * scale, scale)
 		_sprite(canvas, BASE_ATLAS, WORKLIGHT_SOURCE, feet, 15.0 * scale)
 	for module in BUILDINGS:
-		_draw_building_label(canvas, module, hatch, scale)
+		if module.action not in hidden_services:
+			_draw_building_label(canvas, module, hatch, scale)

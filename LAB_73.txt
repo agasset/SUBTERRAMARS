@@ -1,0 +1,8 @@
+OXIDAT_73 - LABORATORI DE DUES SALES
+Desplega sobre SubterraMars. Obre scenes/lab_two_rooms.tscn amb Godot i prem F6 (Executar escena actual). No F5.
+PgUp/PgDn: parella anterior/seguent real de la llavor 134050.
+1/2 ample A; 3/4 ample B (factors 0.7-1.3); R reset. Els canvis recarreguen l'escena.
+A/B: zoom a la boca; Home: conjunt; D: eixos; Z: compara coberta Z2; Esc: tanca l'execucio. Roda i arrossegar: camera.
+Clic esquerre: moviment de prova.
+Orientacions i alcades no es forcen: es conserven les del generador. Amplades experimentals interpolades al recorregut.
+Base de campanya: patch 69. El laboratori no guarda partides ni escriu cache persistent. No verificat en execucio Godot.
