@@ -35,6 +35,37 @@ static func index(mesh: ArrayMesh) -> Dictionary:
 					bins[cell].append(face_id)
 	return {"faces": faces, "bins": bins, "target_cache": {}}
 
+static func depth_raster(faces: Array) -> Dictionary:
+	var bounds := Rect2()
+	if not faces.is_empty():
+		bounds.position = faces[0].points[0]
+		for face in faces:
+			for point in face.points:
+				bounds = bounds.expand(point)
+	# Match the half-world-unit samples used by the 3D prop mask.
+	var origin := Vector2i((bounds.position * 2.0).floor())
+	var size := Vector2i((bounds.end * 2.0).ceil()) - origin + Vector2i.ONE
+	var values := PackedFloat32Array()
+	values.resize(size.x * size.y)
+	values.fill(-INF)
+	for face in faces:
+		var points: PackedVector2Array = face.points
+		var triangle := Rect2(points[0], Vector2.ZERO).expand(points[1]).expand(points[2])
+		var start := Vector2i((triangle.position * 2.0).ceil())
+		var finish := Vector2i((triangle.end * 2.0).floor())
+		var inv_area: float = 1.0 / float(face.denominator)
+		var depths: Vector3 = face.depths
+		for y in range(start.y, finish.y + 1):
+			var row := (y - origin.y) * size.x - origin.x
+			for x in range(start.x, finish.x + 1):
+				var sample := Vector2(x, y) * 0.5
+				var a := (points[1] - sample).cross(points[2] - sample) * inv_area
+				var b := (points[2] - sample).cross(points[0] - sample) * inv_area
+				var c := 1.0 - a - b
+				if minf(a, minf(b, c)) >= -0.00001:
+					values[row + x] = maxf(values[row + x], Vector3(a, b, c).dot(depths))
+	return {"origin": origin, "size": size, "values": values}
+
 static func occludes(point: Vector2, target_depth: float, geometry: Dictionary) -> bool:
 	var cell := Vector2i(floori(point.x / CELL), floori(point.y / CELL))
 	for face_id in geometry.bins.get(cell, []):

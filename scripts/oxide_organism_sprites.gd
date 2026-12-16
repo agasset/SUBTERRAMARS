@@ -49,6 +49,13 @@ static func is_redesigned(id: String) -> bool:
 	var family := id.get_slice("~", 0)
 	return not _atlas_biome(family, BIOME_ATLASES).is_empty()
 
+static func prepare(id: String, walking: bool = false) -> void:
+	var family := id.get_slice("~", 0)
+	if not is_redesigned(family): return
+	_entry(family)
+	if walking and not _atlas_biome(family, BIOME_WALKS).is_empty():
+		_walk_cycle(family)
+
 static func _atlas_biome(family: String, atlases: Dictionary) -> String:
 	for biome in atlases:
 		if _contains_family(family, atlases[biome]):

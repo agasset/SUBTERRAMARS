@@ -1,5 +1,36 @@
 # Estat del projecte — Jardins
 
+- Vista 3D: els dorsos il·lustrats de les boques cedeixen el pas al mur i a l’arc de la malla. Les boques obertes conserven la il·lustració amb el llindar ancorat al pla de sortida de la galeria. La cara inferior de l’arc comparteix el material del mur. Cau de malla `v115`.
+
+## 12/12/2026 — OXIDAT_123: integració visual a la vista 3D
+- Correccions aplicades a `campaign_3d_preview`: boca més estreta i baixa perquè domini la roca, petit bisell al peu de paret, i visera curta al darrere de la sala.
+- En mode 3D, la textura de la paret s’esvaeix localment sota els objectes superposats per integrar-los amb la vora. Cau de geometria pujada a `v114`; les cau de la resta de modes no s’han modificat.
+- Importació de l’editor i arrencada headless de l’escena de laboratori amb Godot 4.7.2, totes dues amb sortida 0 i sense errors. La comprovació visual de la partida real queda pendent.
+
+## 12/12/2026 — OXIDAT_122: volta de pedra a les sales
+- En vista casc, els sostres de les sales se subdivideixen i formen una volta poc profunda, amb variació rocosa determinista. El perímetre conserva l’alçada exacta de les parets perquè les juntes quedin tancades.
+- Canvi només de geometria del sostre; cau pujada a `v113`. Importació de l’editor amb Godot 4.7.2 i `git diff --check` completats sense errors. La comprovació visual continua pendent.
+
+## 12/12/2026 — OXIDAT_121: relleu de roca a les voltes
+- Les galeries incorporen ondulacions suaus i deterministes a la part superior de la volta, combinant bandes llargues amb variació de roca. L’efecte es redueix a les boques perquè els encaixos amb les sales continuïn nets.
+- Es manté la secció i l’amplada del passadís; només varia lleument l’alçada del sostre. Cau geomètrica pujada a `v112`; les versions anteriors es conserven.
+- Importació de l’editor amb Godot 4.7.2 completada sense errors; `git diff --check` net. No s’ha obert la partida desada.
+
+## 12/12/2026 — OXIDAT_120: superfícies diferenciades a sales i galeries
+- Les malles 3D separen ara el terra, les parets interiors, la roca exterior i les cobertes. A les galeries, la volta i els laterals es reparteixen entre superfícies pròpies; sales i túnels reutilitzen les textures originals disponibles per bioma.
+- La geometria ara té quatre superfícies per grup, així que la cau puja a `v111`; `v110` es conserva intacta. El canvi és de classificació de superfícies, sense canvis a la forma aprovada dels contorns.
+- Importació de l’editor amb Godot 4.7.2 completada sense errors (headless). La inspecció visual dins la partida queda pendent per evitar alterar de nou el desament automàtic.
+
+## 12/12/2026 — OXIDAT_119: materials 3D segons el món actiu
+- La vista 3D tornava a assignar materials només quan canviaven els modes de casc o diagnòstic. En canviar de llavor, estrat o geometria procedural, la malla podia actualitzar-se conservant els materials i el mapa de pàtina de la sala anterior.
+- La clau de materials ara inclou llavor, estrat i disposició de sales; un canvi de context força la selecció de textures i la reconstrucció del mapa de pàtina. El cau de malles continua separat i no s’invalida per canvis de material.
+- Verificat amb Godot 4.7.2: importació de l’editor i arrencada headless de cinc fotogrames, sense errors. La comprovació visual F9 a la sala 15 ha mostrat `OXIDAT_119 · 3D GENERAL`, 20 sales i 25 galeries; compilació del material 3D amb cau freda en 3025 ms.
+- La prova interactiva ha usat el desament automàtic existent: el rellotge i el desgast d’equip van avançar durant la generació. He tornat la partida a la base exterior i he tancat la finestra de joc. No s’ha modificat el codi per fer la validació visual.
+
+## 12/12/2026 — Neteja en sortir de l’estrat
+- El registre interactiu va mostrar que `_oxide57_release_stratum_art()` consultava `scenery_image` en nodes sense aquesta metadada en tornar a superfície. Ara només la llegeix si `has_meta()` ho confirma.
+- Importació de l’editor i arrencada headless de cinc fotogrames repetides amb Godot 4.7.2 després de la correcció, sense errors ni sortides no zero. La seqüència interactiva de retorn no s’ha repetit per evitar avançar de nou el desament automàtic.
+
 ## Lot de roques HD — integració provisional
 - 10 PNG separats de la làmina aprovada, amb alpha i dimensions originals; escalat proporcional i base alineada al rectangle visible original.
 - `main.gd`: roques de Jardins i categoria HD rock redirigides als nous PNG.

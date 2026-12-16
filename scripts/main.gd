@@ -1,6 +1,7 @@
 extends Node2D
-var _p81_enabled: bool = false
+var _p81_enabled: bool = true
 var _p81_preview: Node
+var _p81_preparing: bool = false
 var _p94_fog_hidden: bool = false
 var _p94_fog_previous_visible: bool = true
 func _p81_active() -> bool:
@@ -840,11 +841,19 @@ var pending_field_action: Dictionary = {}
 # V116: visualitzacio temporal de boques, galeries i terreny; no afecta el desament.
 var v116_show_portals: bool = false
 const MOUTH_SPRITE_AXES := preload("res://scripts/mouth_sprite_directions.gd").AXES
+const REFERENCE_MOUTH_PALETTES := {
+	4: [Vector3(3, 5, 10), Vector3(89, 106, 136), Vector3(224, 239, 253)],
+	7: [Vector3(2, 8, 17), Vector3(72, 118, 166), Vector3(225, 247, 255)],
+
+	10: [Vector3(14, 18, 12), Vector3(99, 110, 82), Vector3(184, 176, 132)],
+}
 const B25_WALL_RECESS := 0.315
 const B25_FLOOR_TILT_DEG := -8.0
 var _show_mouth_art_directions: bool = false
+var _compare_oxidized_mouths: bool = false
 var _mouth_art_directions: Array[Dictionary] = []
 var _mouth_rubble_keepouts: Dictionary = {}
+var _painted_mouth_beams: Dictionary = {}
 var _pixel_mouth_draw_items: Array[Dictionary] = []
 var _mouth_rim_meshes: Dictionary = {}
 var _back_mouth_cutaways: Array[Dictionary] = []
@@ -1804,6 +1813,7 @@ func _generation_update(percent: float, phase: String) -> void:
 # El percentatge ve exclusivament dels esdeveniments reals del generador.
 func _generate_with_visible_progress(seed_value: int, final_level: bool, biome: int) -> Dictionary:
 	var task = GENERATION_TASK.new()
+	_generation_update(0.0, "Creant sales i galeries")
 	# El muntatge conserva la llavor calibrada i ja amplia els seus contorns.
 	var error: Error = task.start(seed_value, final_level, biome, not _procedural_gallery_test or _lab73)
 	if error != OK:
@@ -1887,6 +1897,8 @@ func _ready() -> void:
 		pause_button.hide()
 		_wall_editor_setup_export()
 		return
+	_p81_preview = preload("res://scripts/campaign_3d_preview.gd").new()
+	add_child(_p81_preview)
 	if not _isolated_campaign_preview and scene_file_path == "res://scenes/main.tscn":
 		var title_layer := CanvasLayer.new()
 		title_layer.layer = 90
@@ -2879,11 +2891,15 @@ func _open_mouth_direction_editor() -> void:
 var _shaft_transition_active := false
 
 func _process(delta: float) -> void:
+	_process_gameplay(delta)
 	if is_instance_valid(_p81_preview):
-		_p81_preview.set_active(_p81_active())
-		if _p81_active():
+		var active := _p81_active()
+		_p81_preview.set_active(active)
+		if active and not _p81_preparing:
 			_p81_preview.sync(self)
 			queue_redraw()
+
+func _process_gameplay(delta: float) -> void:
 	_p94_sync_fog()
 	_oxidat50_tick(delta)
 	if is_instance_valid(title_screen):
@@ -3174,7 +3190,7 @@ func _process(delta: float) -> void:
 		var target := level_navigation_target
 		level_navigation_target = -1
 		_finish_level_navigation(target)
-	if not moving and rockfall_clear_remaining <= 0.0 and _rockfall_approach_id < 0 and not _shaft_transition_active:
+	if world.has("corridors") and not moving and rockfall_clear_remaining <= 0.0 and _rockfall_approach_id < 0 and not _shaft_transition_active:
 		var gallery_id := _rockfall_gallery_at(unit_position)
 		if gallery_id >= 0 and gallery_id != rockfall_corridor_id and _rockfall_return_id < 0:
 			if _walk_back_to_gallery_room(gallery_id):
@@ -3247,6 +3263,7 @@ func _draw() -> void:
 	if is_instance_valid(_foreground_sign_overlay): _foreground_sign_overlay.queue_redraw()
 	_mouth_art_directions.clear()
 	_mouth_rubble_keepouts.clear()
+	_painted_mouth_beams.clear()
 	_pixel_mouth_draw_items.clear()
 	_back_mouth_cutaways.clear()
 	_oxide49_rear_mouth_guards.clear()
@@ -3274,32 +3291,35 @@ func _draw() -> void:
 		# In helmet mode the 3D viewport owns the screen; no map sprites.
 		if is_instance_valid(_p81_preview) and _p81_preview.helmet_mode: return
 		var rooms_3d: Array[Dictionary] = []
+		var mouth_rooms_3d: Array[Dictionary] = []
+		_ground_3d_clip_targets.clear()
 		for room in world.caves:
-			if not (dev_mode or explored_caves.has(room.id) or room.id == current_cave_id or _can_inspect_cave(room.id)): continue
 			var extent_3d: Vector2 = Vector2.ONE * float(room.radius) * zoom_level * 2.0
 			if not get_viewport_rect().intersects(Rect2(_world_to_screen(room.position)-extent_3d,extent_3d*2.0)): continue
+			mouth_rooms_3d.append(room)
+			if not _room_3d_has_visible_ground(room): continue
 			rooms_3d.append(room)
 			if _biome_at_depth(current_level) == 1: _draw_oxide30_decals(room)
 			_draw_visible_ground_veins(room)
 			_draw_room_surface_details(room)
 			_draw_ravines_in_cave(room,false)
-		# OXIDAT_116: restore the classic cached portal floor glow before fixtures
-		# and props, exactly as in the normal terrain pass. Do not draw wall dust.
-		if V169_PROCEDURAL_ROOMS_TEST and not _p81_preview.diagnostic and _p81_preview.portal_glow_strength() > 0.0:
-			for room in rooms_3d:
-				var portal_data: Dictionary = _ensure_joined_room_wall(room)
-				if portal_data.is_empty() or not portal_data.has("entrance_glows"): continue
-				_draw_portal_floor_shadows(portal_data, _world_to_screen(room.position), int(room.id), _p81_preview.portal_glow_strength())
 		# Restore the original painted mouth queue and lamp halos on the 3D ground.
-		if _biome_at_depth(current_level) == 1:
-			_prepare_pixel_mouths(rooms_3d)
-		for room in rooms_3d:
-			if _room_lamps_displayed(room.id):
-				var lamp_progress := clampf(bio_scan_elapsed / maxf(0.001, _bio_scan_duration(bio_scanner_tier)), 0.0, 1.0) if bio_scan_room == room.id else 1.0
-				_draw_room_lamps(room, room.id == world.entry or _has_descent_elevator(room.id), lamp_progress)
+		_prepare_pixel_mouths(mouth_rooms_3d, true)
+		_p81_preview.sync_painted_mouth_lights(self, _painted_mouth_beams)
 		_draw_depth_sorted_objects(rooms_3d,true,true)
 		_draw_room_light_drones()
 		for corridor in world.corridors: _draw_installed_gallery_lamps(corridor)
+		_draw_room_activity_indicators(rooms_3d, selected_cave)
+		if not taking_field_photo:
+			defence_system.draw_travellers(self)
+		_draw_rockfall()
+		if not _wall_editor_active:
+			_draw_room_tooltip()
+			_f44_draw_build_marker()
+		_v116_draw_diagnostics()
+		if _show_mouth_art_directions:
+			_draw_mouth_art_diagnostics()
+		_draw_rock_scale_diagnostics_v5()
 		return
 	var view := _view_rect()
 	if analysis_mode:
@@ -4669,6 +4689,17 @@ func _oxide55_visual_exits(cave_id: int) -> Array[Dictionary]:
 		if not exists: result.append(approach)
 	return result
 
+func _room_3d_mouth_visible(cave_id: int, threshold: Vector2) -> bool:
+	return dev_mode or _can_inspect_cave(cave_id) or cave_id == current_cave_id or _is_revealed(threshold)
+
+func _room_3d_has_visible_ground(room: Dictionary) -> bool:
+	if _room_3d_mouth_visible(int(room.id), room.position):
+		return true
+	for entrance in _p81_preview.room_mouths(self, int(room.id)):
+		if _is_revealed(entrance.position):
+			return true
+	return false
+
 # OXIDAT_56: the visible mouth collar is shared by the floor and roof.
 func _oxide56_join_stub(cave: Dictionary, exit_info: Dictionary, corridor: Dictionary) -> PackedVector2Array:
 	var mouth: Vector2 = exit_info.position
@@ -4893,6 +4924,18 @@ func _draw_isometric_room() -> void:
 		if _procedural_gallery_test and not _lab73:
 			_draw_covered_galleries()
 	_v32_perf_track("objects", Time.get_ticks_usec() - _v32_objects_started_us)
+	_draw_room_activity_indicators(visible_rooms, int(cave.id))
+	# V198: els arcs mantenen la geometria V196/V197; els indicadors
+	# es dibuixen a l'overlay UI, no a sota de la boira.
+	# Els altres biomes encara no tenen boques il·lustrades pròpies.
+	if V169_PROCEDURAL_ROOMS_TEST and not _procedural_gallery_test and _biome_at_depth(current_level) != 1:
+		for visible_room in visible_rooms:
+			if _lab76_room_hidden(int(visible_room.id)):
+				continue
+			_v176_draw_procedural_mouths(visible_room)
+	_v32_perf_track("room-total", Time.get_ticks_usec() - _v32_room_started_us)
+
+func _draw_room_activity_indicators(visible_rooms: Array[Dictionary], room_id: int) -> void:
 	# Room-complete badges are HUD-like markers: keep them above depth-sorted props.
 	for room in visible_rooms:
 		if _lab76_room_hidden(int(room.id)):
@@ -4903,24 +4946,15 @@ func _draw_isometric_room() -> void:
 			if _has_level_elevator(room.id):
 				complete_marker = _complete_badge_above_access(room.id, complete_marker, scale)
 			_draw_room_complete_badge(self, complete_marker, scale)
-	if mining_cave == cave.id:
-		_draw_mining_progress(cave.id)
-	if bio_scan_room == cave.id:
+	if room_id >= 0 and mining_cave == room_id:
+		_draw_mining_progress(room_id)
+	if room_id >= 0 and bio_scan_room == room_id:
 		var progress: float = bio_scan_elapsed / _bio_scan_duration(bio_scanner_tier)
 		# Referenciem el punt superior de l'organisme, no el centre de la sala.
 		# El desplaçament segueix el zoom i la fauna mòbil actualitza la posició.
-		var scan_target: Vector2 = _world_to_screen(_bio_scan_target(cave.id, bio_scan_fauna))
+		var scan_target: Vector2 = _world_to_screen(_bio_scan_target(room_id, bio_scan_fauna))
 		var scan_height: float = (14.0 if bio_scan_fauna else 23.0) * zoom_level
 		_draw_field_progress(scan_target - Vector2(0.0, scan_height), progress, CYAN)
-	# V198: els arcs mantenen la geometria V196/V197; els indicadors
-	# es dibuixen a l'overlay UI, no a sota de la boira.
-	# Els altres biomes encara no tenen boques il·lustrades pròpies.
-	if V169_PROCEDURAL_ROOMS_TEST and not _procedural_gallery_test and _biome_at_depth(current_level) != 1:
-		for visible_room in visible_rooms:
-			if _lab76_room_hidden(int(visible_room.id)):
-				continue
-			_v176_draw_procedural_mouths(visible_room)
-	_v32_perf_track("room-total", Time.get_ticks_usec() - _v32_room_started_us)
 
 # FASE 58 — Dues peces consecutives col·locades per distància acumulada del contorn.
 # El llarg del sprite segueix la tangent de la malla, no la perpendicular.
@@ -5836,7 +5870,8 @@ func _draw_depth_sorted_objects(rooms: Array[Dictionary], include_player: bool, 
 		var dead_explorer: Dictionary = world.get("dead_explorer_v1", {})
 		if not dead_explorer.is_empty() and int(dead_explorer.get("cave_id", -1)) == int(room.id) and not bool(dead_explorer.get("recovered", false)) and _is_revealed(Vector2(dead_explorer.get("position", Vector2.INF))):
 			objects.append({"kind": "dead_explorer", "point": Vector2(dead_explorer.position), "data": dead_explorer, "order": 3.5})
-		if _has_level_elevator(room.id):
+		var fixtures_visible := not props_only_3d or _room_3d_mouth_visible(int(room.id), room.position)
+		if fixtures_visible and _has_level_elevator(room.id):
 			objects.append({"kind": "access", "point": _level_access_position(room.id), "data": room, "order": 2})
 		_v35_slow_track("build-access", Time.get_ticks_usec() - _v35_room_phase_us, str(room.id))
 		_v35_room_phase_us = Time.get_ticks_usec()
@@ -5903,9 +5938,15 @@ func _draw_depth_sorted_objects(rooms: Array[Dictionary], include_player: bool, 
 				objects.append({"kind": "ghost", "point": _fauna_position(room.id) if animal else sites[room.id], "data": animal, "order": 3})
 		_v35_slow_track("build-species", Time.get_ticks_usec() - _v35_room_phase_us, str(room.id))
 		_v35_room_phase_us = Time.get_ticks_usec()
-		if _room_lamps_displayed(room.id):
+		if props_only_3d:
+			for anchor in _room_3d_installed_lamps(room):
+				if _room_lamp_delivered(room.id, anchor):
+					var wall_fixture: bool = anchor == _p81_preview.wall_lamp_anchor(self, room)
+					objects.append({"kind": "lamp", "point": anchor, "data": wall_fixture, "order": 2})
+		elif _room_lamps_displayed(room.id):
 			for anchor in _room_lamp_locations(room):
-				if _room_lamp_delivered(room.id, anchor) and not _access_overlaps_object(anchor, room.id, 14.0):
+				if not _room_lamp_delivered(room.id, anchor): continue
+				if not _access_overlaps_object(anchor, room.id, 14.0):
 					objects.append({"kind": "lamp", "point": anchor, "data": null, "order": 2})
 		_v35_slow_track("build-lamps", Time.get_ticks_usec() - _v35_room_phase_us, str(room.id))
 		_v35_room_phase_us = Time.get_ticks_usec()
@@ -5914,7 +5955,8 @@ func _draw_depth_sorted_objects(rooms: Array[Dictionary], include_player: bool, 
 			var footprint := _biome_base_footprint(room)
 			if footprint.size() == 4:
 				fixture_anchor = (footprint[0] + footprint[1] + footprint[2] + footprint[3]) * 0.25
-		objects.append({"kind": "fixtures", "point": fixture_anchor, "data": room, "order": 2})
+		if fixtures_visible:
+			objects.append({"kind": "fixtures", "point": fixture_anchor, "data": room, "order": 2})
 		_v35_slow_track("build-fixtures", Time.get_ticks_usec() - _v35_room_phase_us, str(room.id))
 		_v33_perf_track("build-room", Time.get_ticks_usec() - _v33_room_build_started_us, int(room.id))
 	# Mouths share the depth queue with room props, so the nearer sprite masks
@@ -5930,7 +5972,14 @@ func _draw_depth_sorted_objects(rooms: Array[Dictionary], include_player: bool, 
 			if not object.has("sort_y"): object["sort_y"] = _procedural_test_floor_point(object.point).y
 		_collect_scenery_occlusion_targets(objects)
 	elif props_only_3d:
-		_collect_scenery_occlusion_targets(objects)
+		_sort_room_props_behind_mouths(objects)
+		_collect_scenery_occlusion_targets(objects, true)
+		if is_instance_valid(_p81_preview):
+			var clip_targets := _ground_3d_clip_targets.duplicate()
+			clip_targets.append_array(_scenery_occlusion_targets)
+			var clip_started := Time.get_ticks_usec()
+			_p81_preview.sync_prop_clip(self, clip_targets, zoom_level)
+			_v33_perf_track("3d-prop-clip", Time.get_ticks_usec() - clip_started)
 	var _v33_sort_started_us: int = Time.get_ticks_usec()
 	objects.sort_custom(_depth_order_less)
 	_v33_perf_track("sort", Time.get_ticks_usec() - _v33_sort_started_us, objects.size())
@@ -6015,9 +6064,12 @@ func _draw_depth_sorted_objects(rooms: Array[Dictionary], include_player: bool, 
 			"lamp":
 				var extent := Vector2(4.5, 13) * zoom_level
 				var lamp_alpha := clampf(bio_scan_elapsed / maxf(0.001, _bio_scan_duration(bio_scanner_tier)), 0.0, 1.0) if bio_scan_room == current_cave_id else 1.0
-				if _biome_at_depth(current_level) == 1:
-					_oxidat35_contact(_world_to_screen(object.point), extent.x, 0.62 * lamp_alpha)
-				draw_texture_rect_region(ROOM_LANTERN, Rect2((_world_to_screen(object.point) - extent * Vector2(0.5, 0.98)).round(), extent), Rect2(310, 35, 275, 790), Color(1, 1, 1, lamp_alpha))
+				if object.data == true:
+					draw_texture_rect_region(ROOM_LANTERN, _room_wall_lamp_rect(_world_to_screen(object.point)), Rect2(310, 35, 275, 345), Color(1, 1, 1, lamp_alpha))
+				else:
+					if _biome_at_depth(current_level) == 1:
+						_oxidat35_contact(_world_to_screen(object.point), extent.x, 0.62 * lamp_alpha)
+					draw_texture_rect_region(ROOM_LANTERN, Rect2((_world_to_screen(object.point) - extent * Vector2(0.5, 0.98)).round(), extent), Rect2(310, 35, 275, 790), Color(1, 1, 1, lamp_alpha))
 			"player": _draw_isometric_explorer(unit_position)
 		_v47_art_object_projection = false
 		_v33_perf_track("draw-" + str(object.kind), Time.get_ticks_usec() - _v33_draw_item_started_us, int(object.data) if object.kind in ["mineral", "flora", "fauna"] else 0)
@@ -6025,7 +6077,6 @@ func _draw_depth_sorted_objects(rooms: Array[Dictionary], include_player: bool, 
 		_draw_wall_group(pending_walls, ["depth_batch", pending_walls, pending_fade], pending_walls[0][0], pending_fade)
 
 	_v33_perf_track("draw-objects-complete", Time.get_ticks_usec() - _v33_build_started_us, objects.size())
-	if props_only_3d: return
 	# A la vista de la sala els objectes ja es reconeixen pel seu sprite.
 	# No hi dibuixem badges de flora, fauna ni mineral per sobre.
 	# Aquests indicadors es mantenen al mapa general i a la llegenda.
@@ -6364,7 +6415,8 @@ func _draw_isometric_room_fixtures(cave: Dictionary) -> void:
 	if deployed_beacons.has(cave.id):
 		_draw_deployed_beacon(cave.id)
 	if cave.id == world.entry:
-		_draw_beacon_light(beacon_position, beacon_scale, LEVEL_EXIT_BEACON_COLOR)
+		if not _p81_active():
+			_draw_beacon_light(beacon_position, beacon_scale, LEVEL_EXIT_BEACON_COLOR)
 		if _is_biome_workshop(cave.id):
 			_draw_biome_base_module(cave)
 
@@ -6401,6 +6453,8 @@ func _draw_biome_base_module(cave: Dictionary) -> void:
 		if base_texture is AtlasTexture:
 			# Atlas cells have tighter padding than the original standalone module.
 			sprite_size *= 0.62
+		if _p81_active():
+			sprite_size *= 1.12
 		# The contact point is the bottom of the front support, not the image margin.
 		var contact := 0.96 if base_texture is AtlasTexture else 0.88
 		var sprite_rect := Rect2(_world_to_screen(anchor) - sprite_size * Vector2(0.5, contact), sprite_size)
@@ -7111,7 +7165,7 @@ const OXIDE30_DECALS := [
 ]
 var _oxide30_cache: Dictionary = {}
 var _oxide30_context: int = -1
-func _draw_oxide30_decals(cave: Dictionary) -> void:
+func _prepare_oxide30_decals(cave: Dictionary) -> void:
 	var context := hash([world.seed, current_level])
 	if _oxide30_context != context:
 		_oxide30_cache.clear()
@@ -7170,18 +7224,23 @@ func _draw_oxide30_decals(cave: Dictionary) -> void:
 				continue
 			details.append({"point": point, "width": width, "slot": slot})
 		_oxide30_cache[cave.id] = details
+
+func _draw_oxide30_decals(cave: Dictionary) -> void:
+	_prepare_oxide30_decals(cave)
 	_oxide32_normal_counts[cave.id] = 0
 	for detail in _oxide30_cache[cave.id]:
 		var point: Vector2 = detail.point
 		# Do not paint unrevealed ground, including the corners of the decal.
 		var radius: float = float(detail.width) * 0.5
-		if not analysis_mode:
+		if not analysis_mode or (_p81_active() and not explored_caves.has(cave.id) and not dev_mode):
 			if not (_is_revealed(point) and _is_revealed(point + Vector2(radius, radius)) and _is_revealed(point - Vector2(radius, radius)) and _is_revealed(point + Vector2(radius, -radius)) and _is_revealed(point + Vector2(-radius, radius))):
 				continue
 		var size := Vector2(float(detail.width), float(detail.width) * 0.667) * zoom_level
 		var center := _world_to_screen(point)
 		var art: Texture2D = OXIDE30_DECALS[int(detail.slot)]
-		draw_texture_rect(art, Rect2(center - size * 0.5, size), false, Color(1.0, 0.98, 0.95, 0.72 if int(detail.slot) < 2 else 0.93))
+		var decal_rect := Rect2(center - size * 0.5, size)
+		_register_ground_3d_clip(decal_rect,int(cave.id))
+		draw_texture_rect(art, decal_rect, false, Color(1.0, 0.98, 0.95, 0.72 if int(detail.slot) < 2 else 0.93))
 		_oxide32_normal_counts[cave.id] = int(_oxide32_normal_counts[cave.id]) + 1
 
 
@@ -7316,12 +7375,15 @@ func _v189_mouth_geometry(cave_id: int, exit_info: Dictionary) -> Dictionary:
 	return {"screen": screen, "forward": forward, "side": side,
 		"half_width": half_width, "reach": reach}
 
-func _prepare_pixel_mouths(rooms: Array[Dictionary]) -> void:
-	if _biome_at_depth(current_level) != 1 and not _procedural_gallery_test:
+func _prepare_pixel_mouths(rooms: Array[Dictionary], use_3d: bool = false) -> void:
+	var biome := _biome_at_depth(current_level)
+	if biome != 1 and not _procedural_gallery_test and not (use_3d and (REFERENCE_MOUTH_PALETTES.has(biome) or BIOME_ART.has_natural_mouths(biome))):
 		return
 	var mouths: Array[Dictionary] = []
 	for room in rooms:
-		for exit_info in _oxide55_visual_exits(int(room.id)):
+		var exits: Array[Dictionary] = _p81_preview.room_mouths(self, int(room.id)) if use_3d else _oxide55_visual_exits(int(room.id))
+		for exit_info in exits:
+			if use_3d and not _room_3d_mouth_visible(int(room.id), exit_info.position): continue
 			if not _v176_should_draw_procedural_mouth(int(room.id), exit_info):
 				continue
 			var mouth_point: Vector2 = Vector2(exit_info.position)
@@ -7415,32 +7477,17 @@ func _preview_profile_mouth(cave: Dictionary, point: Vector2) -> Dictionary:
 			outward = (b-a).normalized().orthogonal() * (1.0 if area > 0 else -1.0)
 	return {"center":center,"outward":outward}
 
-func _v189_draw_code_mouth(cave_id: int, exit_info: Dictionary, push_back: bool = false, register_only: bool = false, register_state: bool = true) -> void:
-	# V196: per primer cop els peus es calculen amb les mateixes arestes
-	# que pinten el terra i retallen les parets (_isometric_corridor_edges).
-	# No hi ha un ample independent, ni vectors aproximats en pantalla.
-	var corridor: Dictionary = _corridor_by_id(int(exit_info["corridor_id"]))
-	if corridor.is_empty():
-		return
-	var cave: Dictionary = world.caves[cave_id]
-	var socket: Dictionary = _v117_socket(corridor, cave_id)
-	if socket.is_empty():
-		return
-	var center_world: Vector2 = Vector2(socket["center"])
-	var center_screen: Vector2 = _world_to_screen(center_world)
-	if not get_viewport_rect().grow(70.0).has_point(center_screen):
-		return
-
+func _mouth_feet(cave: Dictionary, corridor: Dictionary, exit_info: Dictionary, center_world: Vector2, full_gallery: bool) -> PackedVector2Array:
 	# Ruta curta que el motor ja utilitza per unir la galeria i la sala.
 	var stub: PackedVector2Array = _isometric_exit_stub(exit_info, corridor, cave)
 	if stub.size() < 2:
-		return
-	var mouth_route: PackedVector2Array = corridor.points if _room_exit_uses_full_gallery(corridor.id) else stub
+		return PackedVector2Array()
+	var mouth_route: PackedVector2Array = corridor.points if full_gallery else stub
 	if _procedural_gallery_test and _procedural_test_gallery_stubs.has(corridor.id):
 		mouth_route = _procedural_test_gallery_stubs[corridor.id]
 	var edges: Dictionary = _isometric_corridor_edges(mouth_route, _gallery_floor_width(corridor))
 	if edges.is_empty():
-		return
+		return PackedVector2Array()
 	var contour: PackedVector2Array = PackedVector2Array()
 	for vertex in cave.contour:
 		contour.append(Vector2(cave.position) + Vector2(vertex))
@@ -7464,9 +7511,32 @@ func _v189_draw_code_mouth(cave_id: int, exit_info: Dictionary, push_back: bool 
 				best_b = dist_b
 				edge_b = point
 	if edge_a == null or edge_b == null:
+		return PackedVector2Array()
+	return PackedVector2Array([Vector2(edge_a), Vector2(edge_b)])
+
+func _v189_draw_code_mouth(cave_id: int, exit_info: Dictionary, push_back: bool = false, register_only: bool = false, register_state: bool = true) -> void:
+	# V196: per primer cop els peus es calculen amb les mateixes arestes
+	# que pinten el terra i retallen les parets (_isometric_corridor_edges).
+	# No hi ha un ample independent, ni vectors aproximats en pantalla.
+	var corridor: Dictionary = _corridor_by_id(int(exit_info["corridor_id"]))
+	if corridor.is_empty():
 		return
-	var foot_a: Vector2 = _world_to_screen(Vector2(edge_a))
-	var foot_b: Vector2 = _world_to_screen(Vector2(edge_b))
+	var cave: Dictionary = world.caves[cave_id]
+	var socket: Dictionary = exit_info.socket if exit_info.has("socket") else _v117_socket(corridor, cave_id)
+	if socket.is_empty():
+		return
+	var center_world: Vector2 = Vector2(socket["center"])
+	var center_screen: Vector2 = _world_to_screen(center_world)
+	if not get_viewport_rect().grow(70.0).has_point(center_screen):
+		return
+
+	var feet: PackedVector2Array = exit_info.get("feet", PackedVector2Array())
+	if not exit_info.has("feet"):
+		feet = _mouth_feet(cave, corridor, exit_info, center_world, _room_exit_uses_full_gallery(corridor.id))
+	if feet.size() != 2:
+		return
+	var foot_a: Vector2 = _world_to_screen(feet[0])
+	var foot_b: Vector2 = _world_to_screen(feet[1])
 	# Ordenem de l'esquerra a la dreta per mantenir una volta estable.
 	if foot_a.x > foot_b.x:
 		var swap: Vector2 = foot_a
@@ -7477,7 +7547,8 @@ func _v189_draw_code_mouth(cave_id: int, exit_info: Dictionary, push_back: bool 
 	if aperture_screen < 6.0 and not _procedural_gallery_test:
 		return
 	var midpoint: Vector2 = (foot_a + foot_b) * 0.5
-	if _procedural_gallery_test or _biome_at_depth(current_level) in [1, 7] or BIOME_ART.has_natural_mouths(_biome_at_depth(current_level)):
+	var biome := _biome_at_depth(current_level)
+	if _procedural_gallery_test or biome in [1, 7] or (_p81_active() and REFERENCE_MOUTH_PALETTES.has(biome)) or BIOME_ART.has_natural_mouths(biome):
 		_v220_draw_natural_gallery_mouth(cave_id, exit_info, corridor, socket, aperture_screen, midpoint, push_back, register_only, register_state)
 		return
 
@@ -7519,6 +7590,66 @@ func _v189_draw_code_mouth(cave_id: int, exit_info: Dictionary, push_back: bool 
 	draw_polyline(inner_line, arch_shadow, maxf(2.0, zoom_level * 1.4), false)
 
 # Muntatge de prova de sprites sobre les obertures de la sala generada.
+var _mouth_texture_cache: Dictionary = {}
+func _v220_mouth_texture(sprite_name: String, oxidized_comparison: bool = false, biome_reference: bool = false) -> Texture2D:
+	var biome := 1 if oxidized_comparison else _biome_at_depth(current_level)
+	if biome_reference and REFERENCE_MOUTH_PALETTES.has(biome):
+		var reference_key := "biome-reference:%d:%s" % [biome, sprite_name]
+		if _mouth_texture_cache.has(reference_key): return _mouth_texture_cache[reference_key]
+		var reference := _v220_mouth_texture(sprite_name, true)
+		var texture := _recolour_mouth_reference(reference, REFERENCE_MOUTH_PALETTES[biome])
+		if texture != null: _mouth_texture_cache[reference_key] = texture
+		return texture
+	var key := str(biome) + ":" + sprite_name
+	if _mouth_texture_cache.has(key): return _mouth_texture_cache[key]
+	var unified_mouth_path := "res://assets/sprites/gallery_entrances/oxidized/variants/%s.png" % sprite_name
+	var sprite: Texture2D = BIOME_ART.object_for_source(biome, unified_mouth_path)
+	if sprite != null:
+		pass # Exact source ID; geometry/rotation below is unchanged.
+	elif oxidized_comparison:
+		sprite = preload("res://scripts/approved_environment_art.gd").TEXTURES.get(unified_mouth_path)
+	elif biome == 10:
+		sprite = load("res://assets/sprites/gardens_mirror_v1/gallery_entrances/oxidized/variants/%s.png" % sprite_name) as Texture2D
+	elif biome in [4, 7]:
+		var crystalline_mouth_path := "res://assets/sprites/gallery_entrances/oxidized/variants/%s.png" % sprite_name
+		sprite = _crystalline_mirror_texture(crystalline_mouth_path) if biome == 4 else _glacial_mirror_texture(crystalline_mouth_path)
+	else:
+		var sprite_path: String = "res://assets/sprites/gallery_entrances/oxidized/variants/%s.png" % sprite_name
+		sprite = _environment_verified_texture(sprite_path)
+	if sprite != null: _mouth_texture_cache[key] = sprite
+	return sprite
+
+func _recolour_mouth_reference(reference: Texture2D, colours: Array) -> Texture2D:
+	if reference == null: return null
+	var source := reference.get_image()
+	if source == null or source.is_empty(): return null
+	if source.is_compressed() and source.decompress() != OK: return null
+	source.convert(Image.FORMAT_RGBA8)
+	source.clear_mipmaps()
+	var palette := PackedByteArray()
+	palette.resize(256 * 3)
+	var shadow: Vector3 = colours[0]
+	var midtone: Vector3 = colours[1]
+	var highlight: Vector3 = colours[2]
+	for value in range(256):
+		var t := float(value) / 255.0
+		var colour: Vector3
+		if t < 0.46:
+			colour = shadow.lerp(midtone, t / 0.46)
+		else:
+			colour = midtone.lerp(highlight, (t - 0.46) / 0.54)
+		palette[value * 3] = roundi(colour.x)
+		palette[value * 3 + 1] = roundi(colour.y)
+		palette[value * 3 + 2] = roundi(colour.z)
+	var pixels := source.get_data()
+	for i in range(0, source.get_width() * source.get_height() * 4, 4):
+		var value := (int(pixels[i]) * 54 + int(pixels[i + 1]) * 183 + int(pixels[i + 2]) * 19) >> 8
+		pixels[i] = palette[value * 3]
+		pixels[i + 1] = palette[value * 3 + 1]
+		pixels[i + 2] = palette[value * 3 + 2]
+	var tinted := Image.create_from_data(source.get_width(), source.get_height(), false, Image.FORMAT_RGBA8, pixels)
+	return ImageTexture.create_from_image(tinted)
+
 func _v220_draw_natural_gallery_mouth(cave_id: int, exit_info: Dictionary, corridor: Dictionary, socket: Dictionary, aperture_screen: float, ground_anchor: Vector2, push_back: bool = false, register_only: bool = false, register_state: bool = true) -> void:
 	var outward: Vector2 = Vector2(exit_info.get("direction", Vector2.ZERO)).normalized()
 	if outward.length_squared() < 0.001:
@@ -7531,34 +7662,47 @@ func _v220_draw_natural_gallery_mouth(cave_id: int, exit_info: Dictionary, corri
 	if screen_inside.length_squared() < 0.001:
 		return
 	var pilot := _v220_test_mouth_sprite_name(cave_id, int(corridor.id))
+	var native_3d_mouth := _p81_active()
+	var biome := _biome_at_depth(current_level)
+	var reference_3d := native_3d_mouth and REFERENCE_MOUTH_PALETTES.has(biome)
+	var oxide_comparison := reference_3d and _compare_oxidized_mouths
+	var use_biome_palette := reference_3d and not oxide_comparison
 	var variant := _v220_mouth_variant(screen_inside, pilot)
 	var sprite_name: String = variant.sprite
 	var mirrored: bool = variant.mirrored
 	var is_back := sprite_name.begins_with("natural_back_")
-	var unified_mouth_path := "res://assets/sprites/gallery_entrances/oxidized/variants/%s.png" % sprite_name
-	var sprite: Texture2D = BIOME_ART.object_for_source(_biome_at_depth(current_level), unified_mouth_path)
-	if sprite != null:
-		pass # Exact source ID; geometry/rotation below is unchanged.
-	elif _biome_at_depth(current_level) == 10:
-		sprite = load("res://assets/sprites/gardens_mirror_v1/gallery_entrances/oxidized/variants/%s.png" % sprite_name) as Texture2D
-	elif _biome_at_depth(current_level) in [4, 7]:
-		var crystalline_mouth_path := "res://assets/sprites/gallery_entrances/oxidized/variants/%s.png" % sprite_name
-		sprite = _crystalline_mirror_texture(crystalline_mouth_path) if _biome_at_depth(current_level) == 4 else _glacial_mirror_texture(crystalline_mouth_path)
-	else:
-		var sprite_path: String = "res://assets/sprites/gallery_entrances/oxidized/variants/%s.png" % sprite_name
-		sprite = _environment_verified_texture(sprite_path)
+	# The reverse side is part of the room shell in 3D. A canvas sprite
+	# here would always sit over the wall, regardless of its depth.
+	if native_3d_mouth and is_back:
+		return
+	var sprite := _v220_mouth_texture(sprite_name, oxide_comparison, use_biome_palette)
 	if sprite == null:
 		return
 	var rotation := _v220_mouth_rotation_for_sprite(screen_inside, sprite_name, mirrored)
+	if reference_3d:
+		rotation = clampf(rotation, deg_to_rad(-25.0), deg_to_rad(25.0))
 	if pilot == "natural_open_08":
 		# Baixem els blocs esquerres tot girant al voltant del llindar.
 		rotation += deg_to_rad(B25_FLOOR_TILT_DEG)
 	var gallery_width: float = Generator.gallery_width_at(corridor, Vector2(exit_info.position))
 	var screen_width: float = clampf(maxf(aperture_screen * 1.12, gallery_width * zoom_level * 1.15), 42.0 * zoom_level, 118.0 * zoom_level)
+	var lateral_fit := reference_3d and absf(outward.x) > 0.72
+	if lateral_fit:
+		var end := "a" if cave_id == int(corridor.a) else "b"
+		var ring_width: float = float(corridor.get("width_" + end, corridor.width)) * _p81_preview.GALLERY_WIDTH_SCALE
+		var across := _render_project_delta(outward.orthogonal()).length()
+		# Fit the clear opening to the ring, accounting for the rock around it.
+		var fitted_width := ring_width * across / 0.43
+		screen_width = clampf(fitted_width, 28.0, 68.0) * zoom_level
 	var image_size: Vector2 = sprite.get_size()
 	if image_size.x <= 0.0 or image_size.y <= 0.0:
 		return
 	var scale: float = screen_width / image_size.x
+	var vertical_scale: float = scale * (1.16 if lateral_fit else 1.0)
+	if lateral_fit and MOUTH_SPRITE_AXES.has(sprite_name):
+		var painted_axis: Vector2 = MOUTH_SPRITE_AXES[sprite_name][1] - MOUTH_SPRITE_AXES[sprite_name][0]
+		painted_axis *= Vector2(-scale if mirrored else scale, vertical_scale)
+		rotation = clampf(painted_axis.angle_to(screen_inside), deg_to_rad(-25.0), deg_to_rad(25.0))
 	# La vora d'entrada calculada per les arestes del terra és el contacte real
 	# amb el paviment; no el centre del socket, que pot quedar suspès al mur.
 	# El punt mig de la vora queda massa amunt visualment per aquesta boca gran:
@@ -7566,20 +7710,50 @@ func _v220_draw_natural_gallery_mouth(cave_id: int, exit_info: Dictionary, corri
 	var anchor: Vector2 = _v220_mouth_art_anchor(ground_anchor, screen_width)
 	var texture_origin := Vector2(-image_size.x * 0.5, -image_size.y * 0.88)
 	var points := _v220_painted_mouth_points(sprite_name)
-	var texture_to_screen := Transform2D(rotation, Vector2(-scale if mirrored else scale, scale), 0.0, anchor)
+	var texture_to_screen := Transform2D(rotation, Vector2(-scale if mirrored else scale, vertical_scale), 0.0, anchor)
 	var light_anchor := anchor
 	var threshold_px: Vector2 = points.get("threshold", image_size * Vector2(0.5, 0.78))
-	if pilot != "natural_open_09":
+	var painted_threshold_world := Vector2(exit_info.position)
+	if not native_3d_mouth and pilot != "natural_open_09":
 		var local_threshold := texture_origin + threshold_px
 		var recess: float = B25_WALL_RECESS if pilot in ["natural_open_08", "natural_open_10"] else 0.0
 		light_anchor = _v220_wall_opening_floor(cave_id, int(corridor.id), ground_anchor, recess)
 		texture_to_screen.origin += light_anchor - texture_to_screen * local_threshold
-	if push_back:
+	if native_3d_mouth:
+		# The 3D arch is built in the plane through the corridor exit.
+		# Pin the painted threshold to that plane instead of the 2D wall.
+		var recess: float = maxf(12.0*smoothstep(0.45,0.90,absf(outward.x)),7.0*smoothstep(0.25,0.80,-outward.y))
+		if lateral_fit:
+			recess = clampf(gallery_width * 0.11, 3.0, 6.0)
+		painted_threshold_world -= outward * recess
+		light_anchor = _world_to_screen(painted_threshold_world)
+		texture_to_screen.origin += light_anchor - texture_to_screen * (texture_origin + threshold_px)
+	elif push_back:
 		# When two mouths overlap, recess the rear sprite slightly into its throat.
 		var depth_offset := screen_inside * screen_width * 0.18
 		texture_to_screen.origin -= depth_offset
 		light_anchor -= depth_offset
 	var bounds := Rect2(texture_origin, image_size)
+	var beam_axis := screen_inside
+	if native_3d_mouth and MOUTH_SPRITE_AXES.has(sprite_name):
+		var painted_axis: Vector2 = MOUTH_SPRITE_AXES[sprite_name][1] - MOUTH_SPRITE_AXES[sprite_name][0]
+		beam_axis = texture_to_screen.basis_xform(painted_axis).normalized()
+	if native_3d_mouth and register_only:
+		var projected_bounds: Rect2 = texture_to_screen * bounds
+		if get_viewport_rect().intersects(projected_bounds):
+			_painted_mouth_beams[Vector2i(cave_id, int(corridor.id))] = {
+				"threshold": painted_threshold_world,
+				"axis": Vector2(beam_axis.x, beam_axis.y / ISO_VERTICAL_RATIO).normalized(),
+			}
+			_ground_3d_clip_targets.append({
+				"room_id": cave_id, "screen_rect": projected_bounds,
+				"flat": painted_threshold_world, "screen_foot": light_anchor,
+				"mouth_sprite": true, "mouth_depth_bias": 9.0 if lateral_fit else (3.2 if outward.y < -0.25 else 1.4),
+				"mouth_lateral_fit": lateral_fit,
+				"mouth_crown_forward": smoothstep(0.55,0.88,absf(outward.x)),
+				"mouth_transform": texture_to_screen,
+				"mouth_bounds": bounds,
+			})
 	if register_state:
 		# OXIDAT_49: the gallery painter is a CanvasItem above this painted mouth.
 		# Protect only the opaque sprite of the connected rear opening, never the front collar.
@@ -7598,7 +7772,8 @@ func _v220_draw_natural_gallery_mouth(cave_id: int, exit_info: Dictionary, corri
 		var protected_opening := Rect2(texture_origin + image_size * Vector2(0.14, 0.18), image_size * Vector2(0.72, 0.72))
 		_mouth_rubble_keepouts[cave_id].append({"to_sprite": texture_to_screen.affine_inverse(),
 			"bounds": bounds, "prop_bounds": protected_opening, "corridor_id": int(corridor.id),
-			"sort_y": _procedural_test_floor_point(Vector2(exit_info.position)).y})
+			"sort_y": _procedural_test_floor_point(Vector2(exit_info.position)).y,
+			"threshold": painted_threshold_world, "outward": outward, "width": gallery_width})
 	if register_only:
 		return
 	draw_set_transform_matrix(texture_to_screen)
@@ -7606,14 +7781,37 @@ func _v220_draw_natural_gallery_mouth(cave_id: int, exit_info: Dictionary, corri
 	# clipped some calibrated rock silhouettes. Keep all original transforms.
 	# OXIDAT_38: use the calibrated mouth in its normal draw order. The
 	# lower room perimeter must be able to occlude the front-facing rim.
-	if _biome_at_depth(current_level) == 1 or is_back or pilot == "natural_open_09":
+	var cool_3d := native_3d_mouth and biome in [4, 7]
+	if biome == 1 or reference_3d or is_back or pilot == "natural_open_09":
 		draw_texture(sprite, texture_origin)
 	else:
 		draw_mesh(_v220_mouth_rim_mesh(image_size, pilot == "natural_open_08"), sprite, Transform2D(0.0, texture_origin))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if is_back:
 		pass
-	elif _is_gallery_exit_accessible(corridor, cave_id):
+	elif native_3d_mouth:
+		var strength: float = _p81_preview.portal_glow_strength() if is_instance_valid(_p81_preview) else 0.0
+		var crown_px: Vector2 = points.get("crown",threshold_px - Vector2(0,image_size.y*0.25))
+		var left_px: Vector2 = points.get("left",threshold_px - Vector2(image_size.x*0.11,0))
+		var right_px: Vector2 = points.get("right",threshold_px + Vector2(image_size.x*0.11,0))
+		var deep: Vector2 = texture_to_screen * (texture_origin+threshold_px.lerp(crown_px,0.62))
+		var left: Vector2 = texture_to_screen * (texture_origin+threshold_px.lerp(left_px,0.64))
+		var right: Vector2 = texture_to_screen * (texture_origin+threshold_px.lerp(right_px,0.64))
+		var inward_span: float = minf(light_anchor.distance_to(deep),screen_width*0.23)
+		deep = light_anchor - beam_axis * inward_span
+		var core: Vector2 = light_anchor - beam_axis * inward_span * 0.30
+		var warm := Color(1.0,0.68,0.34,0.92*strength)
+		if cool_3d:
+			var colour: Vector3 = _p81_preview.cool_portal_colour(biome)
+			warm = Color(colour.x, colour.y, colour.z, 0.82 * strength)
+		var clear := Color(warm,0.0)
+		# Paint only the open throat of the sprite. The floor shader carries
+		# the rest of the beam into the room under the 3D depth test.
+		draw_polygon(PackedVector2Array([deep,left,core]),PackedColorArray([clear,clear,warm]))
+		draw_polygon(PackedVector2Array([deep,core,right]),PackedColorArray([clear,warm,clear]))
+		draw_polygon(PackedVector2Array([left,light_anchor,core]),PackedColorArray([clear,warm,warm]))
+		draw_polygon(PackedVector2Array([core,light_anchor,right]),PackedColorArray([warm,warm,clear]))
+	elif not native_3d_mouth and _is_gallery_exit_accessible(corridor, cave_id):
 		_v220_draw_mouth_interior_light(light_anchor, screen_inside, screen_width)
 	if _show_mouth_art_directions and MOUTH_SPRITE_AXES.has(sprite_name):
 		var axis: Array = MOUTH_SPRITE_AXES[sprite_name]
@@ -7636,6 +7834,29 @@ func _rubble_overlaps_mouth(stone_rect: Rect2, mouth_keepouts: Array) -> bool:
 		if Rect2(mouth.bounds).intersects(to_sprite * stone_rect):
 			return true
 	return false
+
+func _sort_room_props_behind_mouths(objects: Array[Dictionary]) -> void:
+	for object in objects:
+		if object.kind not in ["rock", "ambience", "obstacle", "mineral", "flora", "lamp"]: continue
+		var point: Vector2 = object.point
+		var mouths: Array = _mouth_rubble_keepouts.get(_cave_at_position(point), [])
+		if mouths.is_empty(): continue
+		var foot := _world_to_screen(point)
+		for mouth in mouths:
+			var delta: Vector2 = point - Vector2(mouth.threshold)
+			var outward: Vector2 = mouth.outward
+			# Props away from the threshold can naturally stand in front of it.
+			if delta.dot(outward) < -maxf(8.0, float(mouth.width) * 0.41): continue
+			var local_foot: Vector2 = mouth.to_sprite * foot
+			var bounds: Rect2 = mouth.bounds
+			var body := Rect2(bounds.position + bounds.size * Vector2(0.06, 0.30), bounds.size * Vector2(0.88, 0.70))
+			if body.has_point(local_foot):
+				var depth: float = object.get("sort_y", point.y)
+				if object.kind == "flora" and delta.dot(outward) <= 0.0:
+					object["sort_y"] = maxf(depth, float(mouth.sort_y) + 0.01)
+					object["protect_mouth_foreground"] = true
+				else:
+					object["sort_y"] = minf(depth, float(mouth.sort_y) - 0.01)
 
 func _room_prop_overlaps_pixel_mouth(object: Dictionary) -> bool:
 	if object.is_empty() or object.kind in ["mouth", "wall", "manual_wall", "pixel_gallery_wall", "access", "player", "fixtures"]:
@@ -7722,6 +7943,7 @@ func _v220_painted_mouth_points(sprite_name: String) -> Dictionary:
 func _draw_mouth_art_diagnostics() -> void:
 	var art_color := Color("ff83df")
 	var room_color := Color("50ef79")
+	var beam_color := Color("ffbd51")
 	for marker in _mouth_art_directions:
 		var start: Vector2 = marker.start
 		var head: Vector2 = marker.tip
@@ -7742,6 +7964,14 @@ func _draw_mouth_art_diagnostics() -> void:
 			_draw_screen_debug_arrow(threshold, crown, Color("ffe28a"), 2.5)
 		draw_dashed_line(threshold, room_head, room_color, 2.0, 6.0, true, true)
 		_draw_screen_debug_arrow(room_head - room_direction * 13.0, room_head, room_color, 2.0)
+		if _p81_active():
+			var key := Vector2i(int(marker.room_id), int(marker.mouth_id) - 1)
+			if _p81_preview.mouth_beam_debug.has(key):
+				var beam: Vector4 = _p81_preview.mouth_beam_debug[key]
+				var origin := Vector2(beam.z, beam.w)
+				var beam_start := _world_to_screen(origin)
+				var beam_direction := (_world_to_screen(origin + Vector2(beam.x, beam.y)) - beam_start).normalized()
+				_draw_screen_debug_arrow(beam_start, beam_start + beam_direction * length * 1.65, beam_color, 2.5)
 		_draw_screen_debug_arrow(start, head, Color("181017"), 6.0)
 		_draw_screen_debug_arrow(start, head, art_color, 3.0)
 		draw_circle(start, 4.0, art_color, true, -1.0, true)
@@ -7782,15 +8012,15 @@ func _v220_mouth_art_anchor(floor_midpoint: Vector2, opening_width: float) -> Ve
 	# 20% de l'amplada fa coincidir el llindar fosc amb el nivell transitable.
 	return floor_midpoint + Vector2.DOWN * maxf(0.0, opening_width) * 0.20
 
-func _v220_draw_mouth_interior_light(ground_anchor: Vector2, screen_inside: Vector2, opening_width: float) -> void:
+func _v220_draw_mouth_interior_light(ground_anchor: Vector2, screen_inside: Vector2, opening_width: float, strength: float = 1.0) -> void:
 	var direction: Vector2 = screen_inside.normalized()
-	if direction.length_squared() < 0.001 or opening_width < 4.0:
+	if direction.length_squared() < 0.001 or opening_width < 4.0 or strength <= 0.0:
 		return
 	# Focus càlid dins la llinda i vessament difús pel terra cap a la sala.
 	_v220_draw_soft_mouth_light(ground_anchor + direction * opening_width * 0.16, direction,
-		opening_width * 0.40, opening_width * 0.26, 0.22)
+		opening_width * 0.40, opening_width * 0.26, 0.22 * strength)
 	_v220_draw_soft_mouth_light(ground_anchor + direction * opening_width * 0.78, direction,
-		opening_width * 0.96, opening_width * 0.62, 0.12)
+		opening_width * 0.96, opening_width * 0.62, 0.12 * strength)
 
 func _v220_draw_soft_mouth_light(center: Vector2, axis: Vector2, reach: float, spread: float, opacity: float) -> void:
 	var direction: Vector2 = axis.normalized()
@@ -8078,6 +8308,7 @@ func _draw_ravines_in_cave(cave: Dictionary, on_map: bool) -> void:
 			var ratio: float = float(art.get_height()) / maxf(1.0, float(art.get_width()))
 			var art_height: float = art_width * ratio
 			var art_rect: Rect2 = Rect2((bounds.get_center() - Vector2(art_width, art_height) * 0.5).round(), Vector2(art_width, art_height))
+			_register_ground_3d_clip(art_rect,int(cave.id))
 			draw_texture_rect(art, art_rect, false)
 		if on_map:
 			var outline: PackedVector2Array = screen.duplicate()
@@ -8105,13 +8336,18 @@ func _draw_room_surface_details(cave: Dictionary) -> void:
 	var origin := Vector2(profile % 4, floori(float(profile) / 4.0)) * cell
 	var uvs := PackedVector2Array([origin, origin + Vector2(cell.x,0), origin + cell, origin + Vector2(0,cell.y)])
 	for pool in _room_surface_details(cave):
+		if _p81_active() and not _room_3d_mouth_visible(int(cave.id), pool.position): continue
 		var shape := PackedVector2Array()
 		for point in pool.shape: shape.append(_world_to_screen(point))
+		if not shape.is_empty():
+			var pool_rect := Rect2(shape[0],Vector2.ZERO)
+			for point in shape: pool_rect = pool_rect.expand(point)
+			_register_ground_3d_clip(pool_rect,int(cave.id))
 		var mapped := PackedVector2Array()
 		for uv in pool.get("local_uvs",[]): mapped.append(origin+uv*cell)
 		draw_polygon(shape, PackedColorArray([Color.WHITE]), mapped if not mapped.is_empty() else uvs, BIOME_POOLS)
 
-func _draw_oxide_floor_fissures(cave: Dictionary) -> void:
+func _prepare_oxide_floor_fissures(cave: Dictionary) -> void:
 	_ensure_cave_render_cache()
 	if not render_oxide_floor_fissures.has(cave.id):
 		var details: Array[Dictionary] = []
@@ -8135,6 +8371,9 @@ func _draw_oxide_floor_fissures(cave: Dictionary) -> void:
 				var variant := posmod(hash([world.seed, current_level, "oxide_floor_fissures"]) + int(cave.id) * 3 + index, 10)
 				details.append({"position": point, "variant": variant, "width": rng.randf_range(24.0, 39.0)})
 		render_oxide_floor_fissures[cave.id] = details
+
+func _draw_oxide_floor_fissures(cave: Dictionary) -> void:
+	_prepare_oxide_floor_fissures(cave)
 	for detail in render_oxide_floor_fissures[cave.id]:
 		if not explored_caves.has(cave.id) and not _is_revealed(detail.position):
 			continue
@@ -8143,7 +8382,9 @@ func _draw_oxide_floor_fissures(cave: Dictionary) -> void:
 			continue
 		var width: float = detail.width * zoom_level
 		var size := Vector2(width, width * minf(0.7, art.get_size().y / art.get_size().x))
-		draw_texture_rect(art, Rect2(_world_to_screen(detail.position) - size * 0.5, size), false)
+		var fissure_rect := Rect2(_world_to_screen(detail.position) - size * 0.5, size)
+		_register_ground_3d_clip(fissure_rect,int(cave.id))
+		draw_texture_rect(art, fissure_rect, false)
 
 func _draw_gallery_exit_pin(canvas: CanvasItem, origin: Vector2, marker: Vector2,
 		reachable: bool, marker_scale: float) -> void:
@@ -8513,6 +8754,43 @@ func _fixture_point_is_clear(point: Vector2, cave: Dictionary, margin: float = 0
 			return false
 	return true
 
+func _room_3d_lamp_is_clear(point: Vector2, cave: Dictionary, compact: bool = false) -> bool:
+	if not _fixture_point_is_clear(point, cave, -5.0 if compact else 4.0):
+		return false
+	if compact:
+		for corridor in world.corridors:
+			if int(corridor.a) != int(cave.id) and int(corridor.b) != int(cave.id): continue
+			var end := "a" if int(corridor.a) == int(cave.id) else "b"
+			var threshold: Vector2 = corridor["exit_" + end]
+			var outward := Vector2(corridor["direction_" + end]).normalized()
+			var delta := point - threshold
+			var width: float = Generator.gallery_width_at(corridor, threshold)
+			if delta.dot(outward) >= -width * 0.6 and delta.dot(outward) <= 8.0 and absf(delta.cross(outward)) < width * 0.5 + 6.0:
+				return false
+	elif _lamp_blocks_mouth(point, cave):
+		return false
+	var projected := _render_project_relative(point, cave.position)
+	var lamp_bounds := Rect2(projected - Vector2(4, 15), Vector2(8, 17))
+	for ravine in world.get("ravines_v1", []):
+		if int(ravine.cave_id) != int(cave.id) or ravine.polygon.is_empty(): continue
+		var bounds := Rect2(_render_project_relative(ravine.polygon[0], cave.position), Vector2.ZERO)
+		for vertex in ravine.polygon:
+			bounds = bounds.expand(_render_project_relative(vertex, cave.position))
+		var art_extent := Vector2(bounds.size.x, maxf(bounds.size.y, bounds.size.x * 0.85))
+		if lamp_bounds.intersects(Rect2(bounds.get_center() - art_extent * 0.5, art_extent).grow(2.0 if compact else 6.0)):
+			return false
+	for sites in [flora_sites, fauna_sites, material_sites, fauna_patrol_ends]:
+		if sites.has(cave.id) and point.distance_to(Vector2(sites[cave.id])) < (14.0 if compact else 26.0):
+			return false
+	for collection in ["ambience_v1", "ancient_ruins_v1", "martian_relics_v1"]:
+		for item in world.get(collection, []):
+			var clearance := 26.0 if collection == "ambience_v1" and not item.get("landmark", false) else 42.0
+			if compact and collection == "ambience_v1":
+				clearance = _v07_entrance_prop_width(item, collection) * 0.5 + 5.0
+			if int(item.get("cave_id", -1)) == int(cave.id) and point.distance_to(Vector2(item.position)) < clearance:
+				return false
+	return true
+
 func _lamp_blocks_mouth(point: Vector2, cave: Dictionary) -> bool:
 	for corridor in world.corridors:
 		if int(corridor.a) != int(cave.id) and int(corridor.b) != int(cave.id): continue
@@ -8658,21 +8936,60 @@ func _room_lamp_delivered(cave_id: int, anchor: Vector2) -> bool:
 	var index: int = _room_light_job.targets.find(anchor)
 	return index < 0 or (float(_room_light_job.elapsed) >= 0.0 and _room_light_drone_distance() >= Vector2(_room_light_job.origin).distance_to(anchor))
 
+func _room_3d_installed_lamps(cave: Dictionary) -> Array[Vector2]:
+	var id := int(cave.id)
+	if _room_has_active_drones(id):
+		var anchors: Array[Vector2] = []
+		anchors.assign(_room_light_job.targets)
+		return anchors
+	if id == int(world.entry) or world.get("drone_lit_rooms", {}).has(id):
+		return _p81_preview.room_lamp_layout(self, cave)
+	return []
+
+func _room_wall_lamp_rect(foot: Vector2) -> Rect2:
+	var size := Vector2(4.5, 13.0 * 345.0 / 790.0) * zoom_level
+	var lift: float = _p81_preview.WALL_LAMP_HEIGHT * preload("res://scripts/scenery_occlusion.gd").COS_ELEVATION * zoom_level
+	return Rect2((foot - Vector2(size.x * 0.5, lift + size.y * 0.5)).round(), size)
+
 func _begin_room_light_install(cave: Dictionary) -> void:
-	if surface_mode or cave.id == world.entry or world.get("drone_lit_rooms", {}).has(cave.id) or not _room_light_job.is_empty():
+	if surface_mode or cave.id == world.entry or not _room_light_job.is_empty():
 		return
 	var targets: Array[Vector2] = []
-	for anchor in _room_lamp_locations(cave):
-		if not _access_overlaps_object(anchor, cave.id, 14.0):
-			targets.append(anchor)
+	var mode_3d := _p81_active() and is_instance_valid(_p81_preview)
+	if world.get("drone_lit_rooms", {}).has(cave.id) and (not mode_3d or not _room_3d_installed_lamps(cave).is_empty()):
+		return
+	if mode_3d:
+		targets.assign(_p81_preview.room_lamp_layout(self, cave))
+	else:
+		for anchor in _room_lamp_locations(cave):
+			if not _access_overlaps_object(anchor, cave.id, 14.0):
+				targets.append(anchor)
 	if not targets.is_empty():
-		_room_light_job = {"world": world, "room": cave.id, "targets": targets, "origin": unit_position, "elapsed": -1.0}
+		_room_light_job = {"world": world, "room": cave.id, "targets": targets, "origin": unit_position, "elapsed": -1.0, "mode_3d": mode_3d}
 
 func _tick_room_light_install(delta: float) -> void:
 	if _room_light_job.is_empty():
+		if _p81_active() and current_cave_id >= 0 and current_cave_id != int(world.entry) and explored_caves.has(current_cave_id):
+			_begin_room_light_install(world.caves[current_cave_id])
 		return
-	if not is_same(_room_light_job.world, world) or surface_mode or not analysis_mode or int(_room_light_job.room) != current_cave_id:
+	var room_id := int(_room_light_job.room)
+	var mode_3d: bool = _room_light_job.get("mode_3d", false)
+	if not is_same(_room_light_job.world, world) or surface_mode or (not mode_3d and (not analysis_mode or room_id != current_cave_id)):
 		_room_light_job.clear()
+		return
+	if mode_3d:
+		if float(_room_light_job.elapsed) < 0.0:
+			_room_light_job.elapsed = 0.0
+			var farthest := 0.0
+			for target in _room_light_job.targets:
+				farthest = maxf(farthest, Vector2(_room_light_job.origin).distance_to(Vector2(target)))
+			_room_light_job.farthest = farthest
+			_room_light_job.speed = maxf(1.0, farthest / 2.35)
+			_room_light_job.distance = 0.0
+		_room_light_job.distance += float(_room_light_job.speed) * delta
+		queue_redraw()
+		if _room_light_drone_distance() >= float(_room_light_job.farthest) + float(_room_light_job.speed) * ROOM_LIGHT_DRONE_FADE:
+			_finish_room_light_install(room_id)
 		return
 	if float(_room_light_job.elapsed) < 0.0:
 		var oxide54_drone_reveal: bool = _biome_at_depth(current_level) == 1
@@ -8709,10 +9026,13 @@ func _tick_room_light_install(delta: float) -> void:
 	if _room_light_drone_distance() >= float(_room_light_job.farthest) + float(_room_light_job.speed) * ROOM_LIGHT_DRONE_FADE:
 		if _biome_at_depth(current_level) == 1 and _cave_lighting.room_reveal_progress(current_cave_id) < 1.0:
 			return
-		var lit_rooms: Dictionary = world.get("drone_lit_rooms", {})
-		lit_rooms[current_cave_id] = true
-		world["drone_lit_rooms"] = lit_rooms
-		_room_light_job.clear()
+		_finish_room_light_install(room_id)
+
+func _finish_room_light_install(room_id: int) -> void:
+	var lit_rooms: Dictionary = world.get("drone_lit_rooms", {})
+	lit_rooms[room_id] = true
+	world["drone_lit_rooms"] = lit_rooms
+	_room_light_job.clear()
 
 func _draw_room_light_drones(canvas: CanvasItem = self) -> void:
 	if _room_light_job.is_empty() or not is_same(_room_light_job.world, world) or float(_room_light_job.elapsed) < 0.0:
@@ -8737,6 +9057,10 @@ func _draw_room_light_drones(canvas: CanvasItem = self) -> void:
 		var progress := clampf(traveled / maxf(0.01, length), 0.0, 1.0)
 		var origin := _world_to_screen(launch)
 		var target := _world_to_screen(destination)
+		if _room_light_job.get("mode_3d", false):
+			var room: Dictionary = world.caves[int(_room_light_job.room)]
+			if destination == _p81_preview.wall_lamp_anchor(self, room):
+				target = _room_wall_lamp_rect(target).get_center()
 		var lift := lerpf(11.0, 0.0, progress) + sin(progress * PI) * 15.0
 		var point := origin.lerp(target, progress) - Vector2(0, lift * zoom_level)
 		var opacity := 1.0 - smoothstep(length, length + fade_length, traveled)
@@ -8863,7 +9187,17 @@ func _draw_isometric_base_access(cave: Dictionary) -> void:
 	var center := _world_to_screen(_level_access_position(cave.id))
 	var extent := _underground_elevator_extent()
 	if not _is_unopened_shaft(cave.id):
-		surface_base_art.draw_elevator(self, center, extent.x * 2.1)
+		var rotation: float = 0.0
+		if _p81_active():
+			var footprint := _biome_base_footprint(world.caves[int(world.entry)])
+			var axis := Vector2.from_angle(PI / 6.0)
+			if footprint.size() >= 2:
+				axis = (footprint[1]-footprint[0]).normalized()
+			if axis.x < 0.0: axis = -axis
+			# Match the projected base axis to the painted handrail.
+			rotation = _render_project_delta(axis).angle()-Vector2(185,42).angle()
+		var visual_scale: float = 1.12 if _p81_active() else 1.0
+		surface_base_art.draw_elevator(self, center, extent.x * 2.1 * visual_scale, false, rotation)
 		return
 	draw_texture_rect(DESCENT_SHAFT_SPRITE,_descent_shaft_rect(cave.id),false)
 
@@ -9917,7 +10251,9 @@ func _draw_ground_vein_at(position: Vector2, variant: int) -> void:
 	var width: float = 18.0 * zoom_level
 	var rendered: Vector2 = Vector2(width, width * size.y / size.x)
 	var anchor: Vector2 = _world_to_screen(position)
-	draw_texture_rect(texture, Rect2((anchor - rendered * Vector2(0.5,0.70)).round(),rendered),false,Color.WHITE)
+	var vein_rect := Rect2((anchor - rendered * Vector2(0.5,0.70)).round(),rendered)
+	if _p81_active(): _register_ground_3d_clip(vein_rect,_cave_at_position(position))
+	draw_texture_rect(texture, vein_rect,false,Color.WHITE)
 
 var _unique_prop_signature := 0
 var _unique_prop_paths := {}
@@ -10593,16 +10929,21 @@ var _joined_room_wall_data: Dictionary = {}
 var _joined_mouth_light_signature := 0
 var _joined_room_visual_fog_revision:=0
 var _scenery_occlusion_targets: Array[Dictionary] = []
+var _ground_3d_clip_targets: Array[Dictionary] = []
+
+func _register_ground_3d_clip(rect: Rect2, room_id: int) -> void:
+	if not _p81_active() or room_id < 0 or not get_viewport_rect().intersects(rect): return
+	_ground_3d_clip_targets.append({"room_id":room_id,"screen_rect":rect,"on_floor":true})
 var _campaign_visible_gallery_covers: Array[Dictionary] = []
 var _campaign_visible_room_ids: Array[int] = []
 var _gallery_clip_room_ids: Array[int] = []
 var _campaign_gallery_cover_visibility_key := 0
 
-func _collect_scenery_occlusion_targets(objects: Array[Dictionary]) -> void:
+func _collect_scenery_occlusion_targets(objects: Array[Dictionary], for_3d_clip: bool = false) -> void:
 	_scenery_occlusion_targets.clear()
 	# These entries have already passed the ordinary visibility/science rules.
 	for object in objects:
-		if object.kind not in ["player","access","mineral","flora","fauna","rock","obstacle","ambience","ancient_ruin","recovery","martian_relic","lamp"]: continue
+		if object.kind not in ["player","access","mineral","flora","fauna","rock","obstacle","ambience","ancient_ruin","recovery","martian_relic","lamp"] and not (for_3d_clip and object.kind in ["fixtures","dead_explorer","ghost"]): continue
 		var foot := _world_to_screen(object.point)
 		var rect := _v19_target_visual_rect(object)
 		match object.kind:
@@ -10624,9 +10965,18 @@ func _collect_scenery_occlusion_targets(objects: Array[Dictionary]) -> void:
 					rect = Rect2(foot - Vector2(23,34) * zoom_level,Vector2(46,37) * zoom_level)
 				else:
 					rect = Rect2(foot - Vector2(12,20) * zoom_level,Vector2(24,23) * zoom_level)
-			"lamp": rect = Rect2(foot - Vector2(2.25,12.7) * zoom_level,Vector2(4.5,13) * zoom_level)
+			"lamp":
+				rect = _room_wall_lamp_rect(foot) if object.data == true else Rect2(foot - Vector2(2.25,12.7) * zoom_level,Vector2(4.5,13) * zoom_level)
 		if not rect.intersects(get_viewport_rect()): continue
 		_scenery_occlusion_targets.append({"flat": _procedural_test_floor_point(object.point), "rect": Rect2((rect.position - foot) / zoom_level,rect.size / zoom_level),"screen_rect":rect})
+		if for_3d_clip:
+			_scenery_occlusion_targets[-1]["room_id"] = _cave_at_position(object.point)
+			_scenery_occlusion_targets[-1]["screen_foot"] = foot
+			_scenery_occlusion_targets[-1]["reveal_behind_wall"] = object.kind in ["player", "access", "fixtures", "mineral", "flora", "fauna", "rock", "ambience", "ancient_ruin", "recovery", "martian_relic", "lamp"]
+			_scenery_occlusion_targets[-1]["protect_mouth_foreground"] = object.kind == "player" or bool(object.get("protect_mouth_foreground", false))
+			var powered_base: bool = object.kind == "fixtures" and _is_biome_workshop(int(object.data.id))
+			var powered_lift: bool = object.kind == "access" and int(object.data.id) == int(world.entry)
+			_scenery_occlusion_targets[-1]["light_from_scene"] = object.kind not in ["mineral","lamp"] and not powered_base and not powered_lift
 	# A mouth light never makes foreground rock transparent. Only actual
 	# objects/player above may request the existing local visibility mask.
 
@@ -11698,8 +12048,9 @@ func _oxide57_release_stratum_art() -> void:
 	# View exit also queues its 2D painter. Hide immediately before releasing.
 	for cached_view in _joined_room_wall_views.values():
 		if not is_instance_valid(cached_view): continue
-		var painter: Variant = cached_view.get_meta("scenery_image", null)
-		if is_instance_valid(painter): painter.hide()
+		if cached_view.has_meta("scenery_image"):
+			var painter: Variant = cached_view.get_meta("scenery_image")
+			if is_instance_valid(painter): painter.hide()
 		cached_view.queue_free()
 	_oxide59_discard_backup()
 	_joined_room_wall_views.clear()
@@ -11870,6 +12221,20 @@ func _oxide57_load_gallery(corridor: Dictionary) -> bool:
 
 func _prepare_stratum_room_art(arrival_cave: int = -1) -> void:
 	if not V169_PROCEDURAL_ROOMS_TEST or _isolated_campaign_preview or world.is_empty(): return
+	if _p81_enabled and is_instance_valid(_p81_preview):
+		if _p81_preparing: return
+		_p81_preparing = true
+		var room_id: int = arrival_cave if arrival_cave >= 0 else maxi(0,current_cave_id)
+		_generation_progress_open()
+		_generation_heading.text = "PREPARANT ESTRAT %d · 3D" % current_level
+		_generation_connections_bar.hide()
+		_generation_connections_label.hide()
+		_generation_update(0.0,"Carregant la geometria de les sales i galeries")
+		await get_tree().process_frame
+		await _p81_preview.prepare_stratum(self,room_id,_generation_update)
+		_p81_preparing = false
+		_generation_progress_close()
+		return
 	# Same full-preparation strategy as 53/56 for Oxidized. Extend persistent
 	# caching to the existing preparation path of other biomes, without changing
 	# their artwork or forcing an untested full render of all other biomes.
@@ -11963,6 +12328,50 @@ func _prepare_stratum_room_art(arrival_cave: int = -1) -> void:
 	_generation_update(100.0, "Estrat %d preparat · cau %d · noves %d · errors %d" % [current_level, _oxide57_cache_hits, _oxide57_cache_misses, _oxide57_cache_write_errors])
 	print("OXIDAT_57 CACHE | ", _oxide57_cache_dir, " | hits=", _oxide57_cache_hits, " disk=", _oxide57_disk_hits, " misses=", _oxide57_cache_misses, " missing_files=", _oxide89_read_missing, " invalid_files=", _oxide89_read_invalid, " errors=", _oxide57_cache_write_errors)
 	_generation_progress_close()
+
+func _prepare_3d_room_props(room: Dictionary, mouths: Array[Dictionary]) -> void:
+	var room_id := int(room.id)
+	var biome := _biome_at_depth(current_level)
+	_room_surface_details(room)
+	var organisms = preload("res://scripts/oxide_organism_sprites.gd")
+	if flora_species_by_room.has(room_id):
+		organisms.prepare(flora_species_by_room[room_id])
+	if fauna_species_by_room.has(room_id):
+		organisms.prepare(fauna_species_by_room[room_id], true)
+	if material_sites.has(room_id):
+		_mineral_texture_for_cave(room_id)
+	if biome == 1 or REFERENCE_MOUTH_PALETTES.has(biome) or BIOME_ART.has_natural_mouths(biome):
+		for entrance in mouths:
+			var axis: Vector2 = -Vector2(entrance.direction)
+			if entrance.has("socket"):
+				var socket: Dictionary = entrance.socket
+				axis = Vector2(socket.get("entry_inside", Vector2(socket.center) + axis * 12.0)) - Vector2(socket.center)
+			var pilot := _v220_test_mouth_sprite_name(room_id, int(entrance.corridor_id))
+			var screen_inside := Vector2(axis.x, axis.y * ISO_VERTICAL_RATIO).normalized()
+			var variant := _v220_mouth_variant(screen_inside, pilot)
+			var sprite_name: String = variant.sprite
+			if not sprite_name.begins_with("natural_back_"):
+				_v220_mouth_texture(sprite_name, false, REFERENCE_MOUTH_PALETTES.has(biome))
+	if biome != 1:
+		return
+	_prepare_oxide30_decals(room)
+	_prepare_oxide_floor_fissures(room)
+	for fissure in render_oxide_floor_fissures[room_id]:
+		_environment_verified_texture("res://assets/sprites/environment_hd/oxidized/crack_%02d.png" % (int(fissure.variant) + 1))
+	var rubble = preload("res://scripts/cave_rubble.gd")
+	for collection in ["solid_room_rocks_v1", "ambience_v1", "obstacles"]:
+		for item in world.get(collection, []):
+			if int(item.get("cave_id", -1)) != room_id: continue
+			if item.has("oxide_atlas_variant_v5"):
+				_oxide49_foot_uv(rubble.ATLAS, rubble.regions()[int(item.oxide_atlas_variant_v5)], 0.89)
+				continue
+			var path := str(item.get("oxide_art_v4", ""))
+			if path.is_empty():
+				path = _unique_room_prop_path(item, collection, "")
+			if path.is_empty(): continue
+			var texture := _environment_verified_texture(path)
+			if texture != null and not path.contains("/pit_"):
+				_oxide49_foot_uv(texture, _oxidized_visible_source(texture), 0.93 if collection == "ambience_v1" and not item.get("landmark", false) else 0.92)
 func _draw_joined_room_wall(cave: Dictionary, wall_pass: int) -> void:
 	var data := _ensure_joined_room_wall(cave)
 	if data.is_empty(): return
@@ -14248,7 +14657,7 @@ func _build_ui() -> void:
 	map_options_window.title = "Opcions del mapa"
 	add_child(map_options_window)
 	var map_options_content := Control.new()
-	map_options_content.custom_minimum_size = Vector2(310, 486)
+	map_options_content.custom_minimum_size = Vector2(310, 540)
 	map_options_window.add_child(map_options_content)
 	seed_edit.reparent(map_options_content, false)
 	seed_edit.position = Vector2(16, 20)
@@ -14318,7 +14727,25 @@ func _build_ui() -> void:
 		game_audio.set_music_volume(value/100.0)
 		music_caption.text="Volum de música · %d%%" % roundi(value))
 	map_options_content.add_child(music_slider)
-	var recover_button := _button("DESENCALLA L’EXPLORADOR · F8",Vector2(12,440),Vector2(286,30))
+	_add_label(map_options_content, "SORTIDA D’ÀUDIO", 11, MUTED, Vector2(16, 431), Vector2(260, 18))
+	var output_picker := OptionButton.new()
+	output_picker.position = Vector2(12, 453)
+	output_picker.size = Vector2(286, 30)
+	output_picker.fit_to_longest_item = false
+	output_picker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	map_options_content.add_child(output_picker)
+	map_options_window.about_to_popup.connect(func() -> void:
+		output_picker.clear()
+		var current_device := AudioServer.output_device
+		for device in AudioServer.get_output_device_list():
+			var index := output_picker.item_count
+			output_picker.add_item("Predeterminada del sistema" if device == "Default" else device)
+			output_picker.set_item_metadata(index, device)
+			if device == current_device:
+				output_picker.select(index))
+	output_picker.item_selected.connect(func(index: int) -> void:
+		game_audio.set_output_device(str(output_picker.get_item_metadata(index))))
+	var recover_button := _button("DESENCALLA L’EXPLORADOR · F8",Vector2(12,494),Vector2(286,30))
 	recover_button.tooltip_text="Cancel·la les ordres i busca un punt lliure proper sense canviar de sala ni recuperar reserves."
 	recover_button.pressed.connect(_recover_stuck_explorer)
 	map_options_content.add_child(recover_button)
@@ -14340,9 +14767,9 @@ func _build_ui() -> void:
 	var options_button := _button("OPCIONS", Vector2(16, 28), Vector2(248, 30), true)
 	options_button.pressed.connect(func() -> void: map_options_window.popup_centered())
 	map_options_section.add_child(options_button)
-	surface_options_button = _button("OPCIONS", Vector2.ZERO, Vector2(108, 30), true)
+	surface_options_button = _button("OPCIONS", Vector2(12, 234), Vector2(256, 27), true)
 	surface_options_button.pressed.connect(func() -> void: map_options_window.popup_centered())
-	ui_root.add_child(surface_options_button)
+	catalogs_panel.add_child(surface_options_button)
 	surface_options_button.hide()
 	var legend_icons := Control.new()
 	discovery_legend_icons = legend_icons
@@ -19661,10 +20088,6 @@ func _layout_panels() -> void:
 	level_panel.position = Vector2(maxf(0.0, extent.x - level_panel.size.x * SIDE_PANEL_SCALE), 8.0)
 	if is_instance_valid(pause_button):
 		pause_button.position = Vector2(maxf(230.0, level_panel.position.x - 108.0), 14.0)
-	if is_instance_valid(surface_options_button):
-		surface_options_button.scale = level_panel.scale
-		surface_options_button.size = Vector2(248, 30)
-		surface_options_button.position = level_panel.position + (map_options_section.position + Vector2(16, 28)) * level_panel.scale
 	# A Control keeps its previous size when its content minimum decreases.
 	# Fit the HUD to the current card rows before anchoring it to the bottom.
 	equipment_bar.size = equipment_bar.get_combined_minimum_size()
@@ -22419,7 +22842,10 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 			if event.keycode == KEY_F5:
-				_show_mouth_art_directions = not _show_mouth_art_directions
+				if event.shift_pressed and _p81_active() and REFERENCE_MOUTH_PALETTES.has(_biome_at_depth(current_level)):
+					_compare_oxidized_mouths = not _compare_oxidized_mouths
+				else:
+					_show_mouth_art_directions = not _show_mouth_art_directions
 				queue_redraw()
 				get_viewport().set_input_as_handled()
 				return
@@ -22450,12 +22876,17 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var focus := get_viewport().gui_get_focus_owner()
 		if event.keycode == KEY_F9 and not surface_mode and not focus is LineEdit and not focus is TextEdit:
+			if _p81_preparing:
+				get_viewport().set_input_as_handled()
+				return
 			if not _procedural_gallery_test:
 				_p81_enabled = not _p81_enabled
 				if not is_instance_valid(_p81_preview):
 					_p81_preview = preload("res://scripts/campaign_3d_preview.gd").new()
 					add_child(_p81_preview)
 				_p81_preview.set_active(_p81_active())
+				if _p81_active() and not _p81_preview.has_prepared_stratum(self):
+					_prepare_stratum_room_art(current_cave_id)
 			else: f52_skin_visible = not f52_skin_visible
 			queue_redraw()
 			get_viewport().set_input_as_handled()
@@ -22890,6 +23321,7 @@ func _update_view_mode_ui() -> void:
 		level_panel.visible = not surface_mode
 	if is_instance_valid(surface_options_button):
 		surface_options_button.visible = surface_mode
+		catalogs_panel.size.y = 272.0 if surface_mode else 238.0
 		level_progress_strip.visible = not surface_mode
 	_refresh_discovery_ui()
 	_update_beacon_status()
@@ -24460,13 +24892,51 @@ func _shaft_rail_x(center_x: float, width: float, side: int) -> float:
 	var sprite_scale := width * SHAFT_CARRIAGE_WIDTH_RATIO / SHAFT_CARRIAGE_REGION.size.x
 	return center_x + (guide_x - SHAFT_CARRIAGE_ANCHOR.x) * sprite_scale
 
-func _draw_shaft_carriage(view: Control, deck: Vector2, width: float) -> void:
+func _draw_shaft_carriage(view: Control, deck: Vector2, width: float, lit: bool = false) -> void:
 	var sprite_scale := width * SHAFT_CARRIAGE_WIDTH_RATIO / SHAFT_CARRIAGE_REGION.size.x
 	var origin := deck - (SHAFT_CARRIAGE_ANCHOR - SHAFT_CARRIAGE_REGION.position) * sprite_scale
+	var shaft_palette: Dictionary = _shaft_biome_palette(_biome_at_depth(current_level))
+	var carriage_tint: Color = shaft_palette.carriage
 	view.draw_texture_rect_region(SHAFT_CARRIAGE, Rect2(origin.round(), SHAFT_CARRIAGE_REGION.size * sprite_scale),
-		SHAFT_CARRIAGE_REGION, Color.WHITE, false, true)
+		SHAFT_CARRIAGE_REGION, carriage_tint, false, true)
+	if lit:
+		var fan := preload("res://scripts/cave_visual_style.gd").contact_mesh()
+		view.draw_mesh(fan, null, Transform2D(Vector2(width * 0.27, 0), Vector2(0, width * 0.085), deck),
+			Color(shaft_palette.glow.r, shaft_palette.glow.g, shaft_palette.glow.b, 0.24))
 
-func _draw_shaft_walls(view: Control, bounds: Rect2, width: float, scroll: float, wall: Texture2D, rock: Color, has_elevator: bool) -> void:
+func _shaft_biome_palette(biome: int) -> Dictionary:
+	match biome:
+		1: return {"carriage": Color(0.96, 0.82, 0.74), "glow": Color(1.0, 0.67, 0.42), "metal": Color("867461"), "bolt": Color("dfaa72")}
+		4: return {"carriage": Color(0.90, 0.82, 1.0), "glow": Color(0.72, 0.57, 1.0), "metal": Color("756a89"), "bolt": Color("c4a8f0")}
+		7: return {"carriage": Color(0.78, 0.88, 0.98), "glow": Color(0.62, 0.82, 1.0), "metal": Color("667f96"), "bolt": Color("a9dcf4")}
+		10: return {"carriage": Color(0.82, 0.94, 0.78), "glow": Color(0.70, 0.92, 0.54), "metal": Color("77836b"), "bolt": Color("b9d591")}
+	return {"carriage": Color.WHITE, "glow": Color(1.0, 0.76, 0.47), "metal": Color("867461"), "bolt": Color("dfaa72")}
+
+func _add_shaft_cave_rock(view: Control, wall: Texture2D, biome: int, elevator: bool) -> ShaderMaterial:
+	var rock := ColorRect.new()
+	rock.show_behind_parent = true
+	rock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://scripts/shaft_cave_wall.gdshader")
+	_set_shaft_cave_material(material, wall, biome)
+	material.set_shader_parameter("elevator", elevator)
+	rock.material = material
+	view.add_child(rock)
+	rock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return material
+
+func _set_shaft_cave_material(material: ShaderMaterial, wall: Texture2D, biome: int) -> void:
+	var tint := Vector3.ONE
+	match biome:
+		1: tint = Vector3(1.07, 0.82, 0.73)
+		4: tint = Vector3(0.96, 0.94, 1.05)
+		7: tint = Vector3(0.88, 0.98, 1.08)
+		10: tint = Vector3(0.91, 1.04, 0.83)
+	material.set_shader_parameter("rock_texture", wall)
+	material.set_shader_parameter("stone_grade", 0.28 if biome == 1 else 0.0)
+	material.set_shader_parameter("rock_tint", tint)
+
+func _draw_shaft_walls(view: Control, bounds: Rect2, width: float, scroll: float, wall: Texture2D, rock: Color, has_elevator: bool, deck_y: float, room_material: bool) -> void:
 	var center_x := bounds.get_center().x
 	var left_back := center_x - width * 0.25
 	var right_back := center_x + width * 0.23
@@ -24474,34 +24944,43 @@ func _draw_shaft_walls(view: Control, bounds: Rect2, width: float, scroll: float
 	var right_front := center_x + width * 0.42
 	var band := 136.0
 	var uv := PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN])
+	var cab_light_only := room_material and has_elevator
 	for row in range(-2, ceili(bounds.size.y / band) + 1):
 		var y := row * band + fposmod(scroll, band)
-		var rear_left := Vector2(left_back, y)
-		var rear_right := Vector2(right_back, y - width * 0.11)
-		var front_left := Vector2(left_front, y - width * 0.13)
-		var front_right := Vector2(right_front, y + width * 0.04)
-		var next_row := Vector2(0, band)
-		var corners := [front_left, rear_left, rear_right, front_right]
-		var face_colors := [rock.lerp(Color.WHITE, 0.28).darkened(0.24), rock.darkened(0.68), rock.lerp(Color.WHITE, 0.18).darkened(0.40)]
-		for face in range(3):
-			var first: Vector2 = corners[face]
-			var last: Vector2 = corners[face + 1]
-			var polygon := PackedVector2Array([first, last, last + next_row, first + next_row])
-			view.draw_polygon(polygon, PackedColorArray([face_colors[face]]), uv, wall)
+		if not room_material:
+			var rear_left := Vector2(left_back, y)
+			var rear_right := Vector2(right_back, y - width * 0.11)
+			var front_left := Vector2(left_front, y - width * 0.13)
+			var front_right := Vector2(right_front, y + width * 0.04)
+			var next_row := Vector2(0, band)
+			var corners := [front_left, rear_left, rear_right, front_right]
+			var face_colors := [rock.lerp(Color.WHITE, 0.28).darkened(0.24), rock.darkened(0.68), rock.lerp(Color.WHITE, 0.18).darkened(0.40)]
+			for face in range(3):
+				var first: Vector2 = corners[face]
+				var last: Vector2 = corners[face + 1]
+				var polygon := PackedVector2Array([first, last, last + next_row, first + next_row])
+				view.draw_polygon(polygon, PackedColorArray([face_colors[face]]), uv, wall)
 		if has_elevator:
 			for side in [-1, 1]:
 				var point := Vector2(_shaft_rail_x(center_x, width, side), y + width * (0.03 if side > 0 else -0.10))
+				var shaft_palette: Dictionary = _shaft_biome_palette(_biome_at_depth(current_level))
+				var metal_tint: Color = shaft_palette.metal
+				var bolt_tint: Color = shaft_palette.bolt
+				if cab_light_only:
+					var spill := 1.0 - smoothstep(16.0, 85.0, absf(point.y - deck_y))
+					metal_tint = Color("25242a").lerp(metal_tint, spill * 0.36)
+					bolt_tint = Color("3b3028").lerp(bolt_tint, spill * 0.32)
 				view.draw_rect(Rect2(point - Vector2(11, 5), Vector2(22, 10)), Color("211b20"))
-				view.draw_rect(Rect2(point - Vector2(8, 3), Vector2(16, 5)), Color("867461"))
+				view.draw_rect(Rect2(point - Vector2(8, 3), Vector2(16, 5)), metal_tint)
 				for offset in [-8.0, 8.0]:
-					view.draw_circle(point + Vector2(offset, 0), 1.5, Color("dfaa72"))
+					view.draw_circle(point + Vector2(offset, 0), 1.5, bolt_tint)
 	if has_elevator:
 		for side in [-1, 1]:
 			var x := _shaft_rail_x(center_x, width, side)
 			view.draw_rect(Rect2(x - 7, 0, 14, bounds.size.y), Color("141921"))
-			view.draw_rect(Rect2(x - 5, 0, 9, bounds.size.y), Color("5b6268"))
-			view.draw_rect(Rect2(x - 4, 0, 2, bounds.size.y), Color("a8a095"))
-			view.draw_rect(Rect2(x + 2, 0, 3, bounds.size.y), Color("39434e"))
+			view.draw_rect(Rect2(x - 5, 0, 9, bounds.size.y), Color("252a30") if cab_light_only else Color("5b6268"))
+			view.draw_rect(Rect2(x - 4, 0, 2, bounds.size.y), Color("36383b") if cab_light_only else Color("a8a095"))
+			view.draw_rect(Rect2(x + 2, 0, 3, bounds.size.y), Color("1d2229") if cab_light_only else Color("39434e"))
 
 func _play_shaft_transition(destination: int, arrival: int, ascending: bool, use_ladder: bool = false) -> void:
 	_shaft_transition_active = true
@@ -24516,9 +24995,18 @@ func _play_shaft_transition(destination: int, arrival: int, ascending: bool, use
 	layer.add_child(view)
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	view.mouse_filter = Control.MOUSE_FILTER_STOP
+	var room_material := _p81_enabled and is_instance_valid(_p81_preview) and not _procedural_gallery_test
 	var wall := _biome_cave_wall_texture()
+	var shaft_rock: ShaderMaterial
+	if room_material:
+		var source_room := current_cave_id if current_cave_id >= 0 else int(world.get("entry", 0))
+		wall = _p81_preview.room_wall_texture(self, source_room)
+		shaft_rock = _add_shaft_cave_rock(view, wall, _biome_at_depth(maxi(1, current_level)), not use_ladder)
 	var biome: Dictionary = preload("res://scripts/cave_visual_style.gd").profile(_biome_at_depth(current_level))
 	var rock: Color = biome.rock
+	var shaft_palette: Dictionary = _shaft_biome_palette(_biome_at_depth(current_level))
+	var shaft_tint: Color = shaft_palette.carriage
+	var ice_tint := Color(0.72, 0.84, 0.96)
 	var animation := {"progress": 0.0, "travel_time": 0.0, "last_frame": Time.get_ticks_usec()}
 	var climb_duration := clampf((get_viewport_rect().size.y - 185.0) / 118.0, 5.2, 8.5)
 	var ladder: Texture2D
@@ -24543,11 +25031,17 @@ func _play_shaft_transition(destination: int, arrival: int, ascending: bool, use
 		var progress := float(animation.progress)
 		var center := bounds.get_center()
 		var shaft_width := minf(440.0, bounds.size.x * 0.76)
-		view.draw_rect(bounds, Color("080e13"))
+		if shaft_rock == null:
+			view.draw_rect(bounds, Color("080e13"))
 		var travel := 1.0 if ascending else -1.0
 		var scroll := 0.0 if use_ladder else float(animation.travel_time) * 215.0 * travel
-		_draw_shaft_walls(view, bounds, shaft_width, scroll, wall, rock, not use_ladder)
 		var deck := center + Vector2(0, 24.0 + (0.5 - progress) * 92.0 * travel)
+		if shaft_rock != null:
+			shaft_rock.set_shader_parameter("view_size", bounds.size)
+			shaft_rock.set_shader_parameter("shaft_width", shaft_width)
+			shaft_rock.set_shader_parameter("scroll", scroll)
+			shaft_rock.set_shader_parameter("deck_y", deck.y)
+		_draw_shaft_walls(view, bounds, shaft_width, scroll, wall, rock, not use_ladder, deck.y, room_material)
 		if use_ladder:
 			# Bars stay vertical; the rungs follow the carriage's cross-shaft axis.
 			# The astronaut poses are already drawn in three-quarter perspective.
@@ -24567,14 +25061,14 @@ func _play_shaft_transition(destination: int, arrival: int, ascending: bool, use
 				var repeat_end := 0.626
 				var repeat_fraction := repeat_end - repeat_start
 				var head_source := Rect2(ladder_source.position, Vector2(ladder_source.size.x, ladder_source.size.y * repeat_end))
-				view.draw_texture_rect_region(ladder, Rect2(Vector2(x, top), Vector2(ladder_size.x, ladder_size.y * repeat_end)), head_source)
+				view.draw_texture_rect_region(ladder, Rect2(Vector2(x, top), Vector2(ladder_size.x, ladder_size.y * repeat_end)), head_source, shaft_tint)
 				var repeat_source := Rect2(ladder_source.position + Vector2(0.0, ladder_source.size.y * repeat_start),
 					Vector2(ladder_source.size.x, ladder_source.size.y * repeat_fraction))
 				var repeat_height := ladder_size.y * repeat_fraction
 				rung_spacing = repeat_height / 4.0
 				for y in range(ceili(bounds.size.y / repeat_height)):
 					var section_y := top + ladder_size.y * repeat_end + float(y) * repeat_height
-					view.draw_texture_rect_region(ladder, Rect2(Vector2(x, section_y), Vector2(ladder_size.x, repeat_height)), repeat_source)
+					view.draw_texture_rect_region(ladder, Rect2(Vector2(x, section_y), Vector2(ladder_size.x, repeat_height)), repeat_source, shaft_tint)
 			view.draw_set_transform_matrix(Transform2D.IDENTITY)
 			var step := posmod(floori(climb_distance / rung_spacing), 2)
 			if climb_frames.size() == 2 and climb_frames[step].has_area():
@@ -24586,7 +25080,7 @@ func _play_shaft_transition(destination: int, arrival: int, ascending: bool, use
 		else:
 			var shadow := deck + Vector2(7.0, shaft_width * 0.085)
 			view.draw_colored_polygon(_surface_ellipse_points(shadow, shaft_width * 0.29, shaft_width * 0.09, 24), Color("110b1090"))
-			_draw_shaft_carriage(view, deck, shaft_width)
+			_draw_shaft_carriage(view, deck, shaft_width, room_material)
 			_draw_explorer_sprite(deck - Vector2(0, 8), 1.65, Vector2.DOWN, false, 1.0, Color.WHITE, false, "", view)
 		var caption := "PUJANT A LA BASE EXTERIOR" if destination == 0 else (
 			("PUJANT A L’ESTRAT −%d" if ascending else "BAIXANT A L’ESTRAT −%d") % destination)
@@ -24632,6 +25126,8 @@ func _play_shaft_transition(destination: int, arrival: int, ascending: bool, use
 		await _arrive_at_level_one()
 	else:
 		await _change_underground_level(destination, arrival, use_ladder)
+	if shaft_rock != null and not surface_mode and current_level == destination:
+		_set_shaft_cave_material(shaft_rock, _p81_preview.room_wall_texture(self, current_cave_id), _biome_at_depth(current_level))
 	if use_ladder:
 		while animation.progress < 1.0:
 			await get_tree().process_frame
@@ -25969,7 +26465,7 @@ func _scan_current_cave(room_mask_already_revealed: bool = false) -> void:
 	var scan_is_new: bool = not explored_caves.has(current_cave_id)
 	explored_caves[current_cave_id] = true
 	if scan_is_new:
-		if room_mask_already_revealed:
+		if room_mask_already_revealed or _p81_active():
 			_begin_room_light_install(cave)
 		run_statistics.caves_scanned = int(run_statistics.get("caves_scanned",0)) + 1
 		run_statistics.deepest = maxi(int(run_statistics.get("deepest",0)),current_level)
@@ -26065,6 +26561,7 @@ func _update_current_cave(allow_intermediate_stop: bool = false) -> void:
 			return
 
 func _cave_at_position(position: Vector2) -> int:
+	if not world.has("caves"): return -1
 	for cave in world.caves:
 		if Geometry2D.is_point_in_polygon(position - cave.position, cave.contour):
 			return cave.id
@@ -28406,3 +28903,4 @@ func _p94_sync_fog() -> void:
 	elif _p94_fog_hidden:
 		_cave_lighting.visible = _p94_fog_previous_visible
 		_p94_fog_hidden = false
+

@@ -4,7 +4,7 @@ const Generator = preload("res://scripts/world_generator.gd")
 var _thread: Thread = Thread.new()
 var _mutex: Mutex = Mutex.new()
 var _percent: float = 0.0
-var _phase: String = "Preparant sales..."
+var _phase: String = "Creant sales i galeries"
 var _completed: bool = false
 var _result: Dictionary = {}
 

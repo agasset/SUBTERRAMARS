@@ -15,6 +15,7 @@ const MUSIC_PATHS: Array[String] = [
 var music_enabled := true
 var title_music_active := false
 var music_volume := 0.25
+var preferred_output_device := "Default"
 var music_index := 0
 var music_player: AudioStreamPlayer
 var music_tracks: Array[AudioStream] = []
@@ -35,8 +36,6 @@ var cave_ambience_player: AudioStreamPlayer
 var water_ambience_player: AudioStreamPlayer
 var elevator_player: AudioStreamPlayer
 var elevator_fade: Tween
-var ambience_room := -2
-var ambience_water_present := false
 
 
 func _ready() -> void:
@@ -54,6 +53,9 @@ func _ready() -> void:
 			0.0,
 			1.0
 		)
+		preferred_output_device = str(settings.get_value("audio", "output_device", "Default"))
+		if preferred_output_device in AudioServer.get_output_device_list():
+			AudioServer.output_device = preferred_output_device
 
 	music_player = AudioStreamPlayer.new()
 	music_player.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -221,8 +223,16 @@ func _save_settings() -> void:
 		"music_volume",
 		music_volume
 	)
+	settings.set_value("audio", "output_device", preferred_output_device)
 
 	settings.save(_settings_path())
+
+func set_output_device(device: String) -> void:
+	if device not in AudioServer.get_output_device_list():
+		return
+	preferred_output_device = device
+	AudioServer.output_device = device
+	_save_settings()
 
 
 func set_enabled(value: bool) -> void:
@@ -423,41 +433,23 @@ func _update_cave_ambience(game) -> void:
 	if not game.surface_mode:
 		room = int(game.current_cave_id)
 
-		if room >= 0:
-			for detail in game.render_surface_details.get(room, []):
+		if room >= 0 and room < game.world.get("caves", []).size():
+			for detail in game._room_surface_details(game.world.caves[room]):
 				if int(detail.get("kind", -1)) == 3:
 					wet = true
 					break
 
-	if room != ambience_room:
-		ambience_room = room
+	_sync_ambience(cave_ambience_player, enabled and room >= 0)
+	_sync_ambience(water_ambience_player, enabled and wet)
 
-		if (
-			room >= 0
-			and enabled
-			and is_instance_valid(cave_ambience_player)
-			and cave_ambience_player.stream != null
-			and not cave_ambience_player.playing
-		):
-			cave_ambience_player.play()
 
-		elif is_instance_valid(cave_ambience_player):
-			cave_ambience_player.stop()
-
-	if wet != ambience_water_present:
-		ambience_water_present = wet
-
-		if (
-			wet
-			and enabled
-			and is_instance_valid(water_ambience_player)
-			and water_ambience_player.stream != null
-			and not water_ambience_player.playing
-		):
-			water_ambience_player.play()
-
-		elif is_instance_valid(water_ambience_player):
-			water_ambience_player.stop()
+func _sync_ambience(player: AudioStreamPlayer, should_play: bool) -> void:
+	if not is_instance_valid(player) or player.stream == null:
+		return
+	if should_play and not player.playing:
+		player.play()
+	elif not should_play and player.playing:
+		player.stop()
 
 
 # ============================================================
@@ -471,13 +463,6 @@ func _process(delta: float) -> void:
 		return
 
 	_update_cave_ambience(game)
-
-	if not enabled or game.surface_mode:
-		if is_instance_valid(cave_ambience_player):
-			cave_ambience_player.stop()
-
-		if is_instance_valid(water_ambience_player):
-			water_ambience_player.stop()
 
 	if game.moving and not game.surface_mode and enabled:
 		footsteps_distance += delta

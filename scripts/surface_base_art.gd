@@ -83,12 +83,17 @@ func _sprite(canvas: CanvasItem, texture: Texture2D, source: Rect2,
 		feet: Vector2, width: float, anchor: Vector2 = Vector2(0.5, 0.96), tint: Color = Color.WHITE) -> void:
 	canvas.draw_texture_rect_region(texture, _sprite_area(source, feet, width, anchor), source, tint, false, true)
 
-func draw_elevator(canvas: CanvasItem, center: Vector2, width: float, exterior: bool = false) -> void:
+func draw_elevator(canvas: CanvasItem, center: Vector2, width: float, exterior: bool = false, rotation: float = 0.0) -> void:
 	var anchor := Vector2(0.5, 0.6)
 	if exterior:
 		_prepare_base_images()
 		_draw_sprite_contact(canvas, portal_hit_image, ELEVATOR_REGION, _sprite_area(ELEVATOR_REGION, center, width, anchor))
-	_sprite(canvas, PORTAL_ATLAS, ELEVATOR_REGION, center, width, anchor)
+	if is_zero_approx(rotation):
+		_sprite(canvas, PORTAL_ATLAS, ELEVATOR_REGION, center, width, anchor)
+	else:
+		canvas.draw_set_transform(center,rotation)
+		_sprite(canvas,PORTAL_ATLAS,ELEVATOR_REGION,Vector2.ZERO,width,anchor)
+		canvas.draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE)
 
 func _prepare_rocks(seed_value: int) -> void:
 	if decoration_seed == seed_value:
