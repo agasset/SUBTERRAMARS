@@ -2,6 +2,10 @@
 extends Node
 
 var enabled := true
+var breathing_enabled := true
+var heartbeat_enabled := true
+var distress_enabled := true
+var footstep_volume := 1.0
 var settings_enabled := true
 
 const MUSIC_DIRECTORY := "res://assets/audio/music"
@@ -31,7 +35,16 @@ var last_status := ""
 var last_light := false
 var last_photo := false
 var footsteps_distance := 0.0
+var _footstep_variant := 0
+var _footstep_voices: Array[AudioStreamPlayer] = []
 
+var _breath_player: AudioStreamPlayer
+var _breath_clock: float = 0.0
+var _oxygen_stress: float = 0.0
+var _heart_clock: float = 0.0
+var _heart_player: AudioStreamPlayer
+var _gasp_stream: AudioStreamWAV
+var _normal_breath: AudioStream
 var cave_ambience_player: AudioStreamPlayer
 var water_ambience_player: AudioStreamPlayer
 var elevator_player: AudioStreamPlayer
@@ -42,6 +55,10 @@ func _ready() -> void:
 	var settings := ConfigFile.new()
 
 	if settings.load(_settings_path()) == OK:
+		breathing_enabled = bool(settings.get_value("audio", "breathing_enabled", true))
+		heartbeat_enabled = bool(settings.get_value("audio", "heartbeat_enabled", true))
+		distress_enabled = bool(settings.get_value("audio", "distress_enabled", true))
+		footstep_volume = clampf(float(settings.get_value("audio", "footstep_volume", 1.0)), 0.0, 1.0)
 		enabled = bool(
 			settings.get_value("audio", "effects_enabled", true)
 		)
@@ -73,6 +90,21 @@ func _ready() -> void:
 		add_child(voice)
 		voices.append(voice)
 
+	for i in range(4):
+		var step_voice := AudioStreamPlayer.new()
+		step_voice.volume_db = -19.0
+		step_voice.stream = load(EFFECT_DIRECTORY.path_join("footstep_cave_%d.wav" % i)) as AudioStream
+		add_child(step_voice)
+		_footstep_voices.append(step_voice)
+
+	_breath_player = AudioStreamPlayer.new()
+	_breath_player.stream = preload("res://assets/audio/effects/helmet_breath.wav")
+	add_child(_breath_player)
+	_normal_breath = _breath_player.stream
+	_gasp_stream = preload("res://assets/audio/effects/helmet_gasp.wav")
+	_heart_player = AudioStreamPlayer.new()
+	_heart_player.stream = preload("res://assets/audio/effects/helmet_heartbeat.wav")
+	add_child(_heart_player)
 	cave_ambience_player = _ambience_player("cave_ambience")
 	water_ambience_player = _ambience_player("water_ambience")
 
@@ -225,6 +257,10 @@ func _save_settings() -> void:
 	)
 	settings.set_value("audio", "output_device", preferred_output_device)
 
+	settings.set_value("audio", "breathing_enabled", breathing_enabled)
+	settings.set_value("audio", "heartbeat_enabled", heartbeat_enabled)
+	settings.set_value("audio", "distress_enabled", distress_enabled)
+	settings.set_value("audio", "footstep_volume", footstep_volume)
 	settings.save(_settings_path())
 
 func set_output_device(device: String) -> void:
@@ -239,6 +275,8 @@ func set_enabled(value: bool) -> void:
 	enabled = value
 
 	if not enabled:
+		for step_voice in _footstep_voices:
+			step_voice.stop()
 		for voice in voices:
 			voice.stop()
 		stop_elevator()
@@ -463,15 +501,42 @@ func _process(delta: float) -> void:
 		return
 
 	_update_cave_ambience(game)
-
-	if game.moving and not game.surface_mode and enabled:
-		footsteps_distance += delta
-
-		if footsteps_distance >= 0.34:
-			footsteps_distance = 0.0
-			play("footstep")
+	var breathe: bool = enabled and not game.surface_mode and game.health > 0.0 and not is_instance_valid(game.title_screen) and not game._shaft_transition_active
+	if breathe:
+		var oxygen_ratio: float = clampf(float(game.oxygen_seconds) / maxf(float(game.call("_oxygen_capacity")), 0.01), 0.0, 1.0)
+		var target_stress: float = (1.0 - smoothstep(0.0, 0.75, oxygen_ratio)) if distress_enabled else 0.0
+		_oxygen_stress = move_toward(_oxygen_stress, target_stress, delta * 0.65)
+		var exertion: float = 1.0 - clampf(float(game.fatigue) / 100.0, 0.0, 1.0)
+		if game.moving and game._running_now(): exertion = maxf(exertion, 0.65)
+		var strain: float = clampf(exertion + _oxygen_stress * (1.0 - exertion * 0.45), 0.0, 1.0)
+		_breath_clock -= delta
+		if not breathing_enabled:
+			_breath_player.stop()
+		elif _breath_clock <= 0.0 and not _breath_player.playing:
+			_breath_player.stream = _gasp_stream if distress_enabled and oxygen_ratio < 0.10 else _normal_breath
+			_breath_player.volume_db = lerpf(-24.0, -6.0, strain)
+			_breath_player.pitch_scale = lerpf(0.85, 1.45, strain) * randf_range(0.94, 1.06)
+			_breath_player.play()
+			_breath_clock = lerpf(4.0, 1.0, strain) * randf_range(0.88, 1.12)
+		if heartbeat_enabled and oxygen_ratio < 0.15:
+			_heart_clock -= delta
+			if _heart_clock <= 0.0 and not _heart_player.playing:
+				_heart_player.volume_db = lerpf(-15.0, -25.0, oxygen_ratio / 0.15)
+				_heart_player.play()
+				_heart_clock = lerpf(0.48, 0.85, oxygen_ratio / 0.15)
+		else:
+			_heart_clock = 0.0
+			_heart_player.stop()
 	else:
-		footsteps_distance = 0.0
+		_breath_player.stop()
+		_heart_player.stop()
+		_breath_clock = 0.0
+		_heart_clock = 0.0
+		_oxygen_stress = 0.0
+	for ambience in [cave_ambience_player, water_ambience_player]:
+		if is_instance_valid(ambience):
+			ambience.volume_db = -27.0 - 8.0 * smoothstep(0.8, 1.0, _oxygen_stress)
+
 
 	if game.flashlight_on != last_light:
 		last_light = game.flashlight_on
@@ -490,11 +555,7 @@ func _process(delta: float) -> void:
 		play("scan")
 		scan_clock = 0.55
 
-	if game.mining_cave >= 0 and tool_clock <= 0:
-		play("tool")
-		tool_clock = 0.55
-
-	elif game.rockfall_clear_remaining > 0 and tool_clock <= 0:
+	if game.rockfall_clear_remaining > 0 and tool_clock <= 0:
 		play("rockfall")
 		tool_clock = 0.55
 
@@ -532,3 +593,44 @@ func _process(delta: float) -> void:
 			or status.contains("OXIGEN RE")
 		):
 			play("service")
+
+# Called only for validated physical movement, never for teleports or blocked paths.
+func walk_distance(distance: float) -> void:
+	if not enabled or distance <= 0.0 or _footstep_voices.is_empty():
+		return
+	footsteps_distance += distance
+	if footsteps_distance < 46.0:
+		return
+	footsteps_distance = fmod(footsteps_distance, 46.0)
+	var voice := _footstep_voices[_footstep_variant]
+	_footstep_variant = (_footstep_variant + 1) % _footstep_voices.size()
+	voice.play()
+
+func set_helmet_audio(value: bool, key: String) -> void:
+	match key:
+		"breathing":
+			breathing_enabled = value
+			if not value: _breath_player.stop()
+		"heartbeat":
+			heartbeat_enabled = value
+			if not value: _heart_player.stop()
+		"distress":
+			distress_enabled = value
+			if not value:
+				_oxygen_stress = 0.0
+				_breath_player.stop()
+	_save_settings()
+
+func set_footstep_volume(value: float) -> void:
+	footstep_volume = clampf(value, 0.0, 1.0)
+	if footstep_volume <= 0.0:
+		for voice in _footstep_voices: voice.stop()
+	_save_settings()
+
+func play_movement_step(running: bool) -> void:
+	if not enabled or footstep_volume <= 0.0 or _footstep_voices.is_empty(): return
+	var voice := _footstep_voices[_footstep_variant]
+	_footstep_variant = (_footstep_variant + 1) % _footstep_voices.size()
+	voice.volume_db = (-25.0 if running else -29.0) + linear_to_db(footstep_volume) + randf_range(-1.5, 1.0)
+	voice.pitch_scale = randf_range(0.96, 1.04)
+	voice.play()

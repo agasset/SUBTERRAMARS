@@ -891,8 +891,19 @@ var rockfall_hit := false
 var rockfall_inside_trap := false # Recuperacio automatica si el col·lapse atrapa l’explorador
 var health := 100.0
 var fatigue := 100.0
+var _run_locked := false
+var _last_step_ms: int = -10000
+var _walk_pose_distance: float = 0.0
+var _smooth_walk_speed: float = 0.0
+var _idle_breath_phase: float = 0.0
+var _walk_pose_index: int = 0
+var _walk_last_motion_ms: int = -10000
+var _step_distance: float = 0.0
 const FATIGUE_SECONDS := 2700.0
 const FATIGUE_HEALTH_PER_SECOND := 1.0
+var health_hud_fill: StyleBoxFlat
+var health_hud_previous: float = -1.0
+var health_hud_damage_time: float = 0.0
 var fatigue_meter: ProgressBar
 var fatigue_amount: Label
 var rest_health_highlight: Panel
@@ -1101,6 +1112,9 @@ var upgrade_bio_scanner_button: Button
 var repair_bio_scanner_button: Button
 var mining_offer: Label
 var workshop_materials_balance: Label
+var research_undo_button: Button
+var research_undo_history: Array[Dictionary] = []
+const RESEARCH_UNDO_FIELDS := ["permanent_technology_progress", "permanent_technology_minerals", "technology_research_spent", "profile_storage", "materials_in_pack", "quartz_in_pack", "magnetite_in_pack"]
 var workshop_undo_button: Button
 var workshop_undo_message: Label
 var workshop_undo_snapshot: Dictionary = {}
@@ -1598,6 +1612,7 @@ func _advance_fauna(delta: float) -> void:
 	var proposed := _fauna_position(room)
 	if proposed.distance_to(unit_position) < 22.0 and proposed.distance_to(unit_position) < previous.distance_to(unit_position):
 		fauna_pause[room] = float(fauna_pause.get(room, 0.0)) + delta
+	_emit_fauna_dust(room, previous, _fauna_position(room))
 
 func _fauna_blocks_player_step(start: Vector2, finish: Vector2) -> bool:
 	var room := _cave_at_position(finish)
@@ -2890,7 +2905,17 @@ func _open_mouth_direction_editor() -> void:
 
 var _shaft_transition_active := false
 
+var _boot_dust: Array[Dictionary] = []
+var _boot_dust_distance: float = 0.0
+var _boot_dust_level: int = -1
+var _boot_dust_side: float = 1.0
+var _fauna_dust_distance: Dictionary = {}
+
 func _process(delta: float) -> void:
+	if not moving:
+		_smooth_walk_speed = 0.0
+	_tick_boot_dust(delta)
+	_tick_health_hud(delta)
 	_process_gameplay(delta)
 	if is_instance_valid(_p81_preview):
 		var active := _p81_active()
@@ -2958,6 +2983,10 @@ func _process_gameplay(delta: float) -> void:
 	if defence_system.shot_left > 0.0:
 		queue_redraw()
 	if health<=0: return
+	if not surface_mode and not moving:
+		_idle_breath_phase = fposmod(_idle_breath_phase + delta * lerpf(1.0, 2.8, 1.0 - clampf(fatigue / 100.0, 0.0, 1.0)), TAU)
+		queue_redraw()
+		if is_instance_valid(_entry_explorer_overlay) and _entry_explorer_overlay.visible: _entry_explorer_overlay.queue_redraw()
 	# Timers advance only during active play; modal menus pause the SceneTree.
 	if not surface_mode and not world.is_empty():
 		_tick_equipment_incidents(delta)
@@ -3050,7 +3079,18 @@ func _process_gameplay(delta: float) -> void:
 				move_target = fps_target
 				moving = true
 	if moving and rockfall_clear_remaining <= 0.0 and _gallery_light_job.is_empty():
-		var remaining_distance := _movement_speed() * delta
+		var desired_speed := _movement_speed()
+		var route_left := 0.0
+		var route_point := unit_position
+		for waypoint in move_path:
+			route_left += route_point.distance_to(Vector2(waypoint))
+			route_point = Vector2(waypoint)
+			if route_left > desired_speed * 0.25: break
+		var helmet_control: bool = _p81_active() and is_instance_valid(_p81_preview) and _p81_preview.helmet_mode and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+		if not helmet_control:
+			desired_speed = minf(desired_speed, maxf(4.0, sqrt(2.0 * maxf(_movement_speed(), 1.0) / 0.20 * route_left)))
+		_smooth_walk_speed = move_toward(_smooth_walk_speed, desired_speed, maxf(_movement_speed(), _smooth_walk_speed) * delta / (0.25 if desired_speed > _smooth_walk_speed else 0.20))
+		var remaining_distance := _smooth_walk_speed * delta
 		while remaining_distance > 0.0 and not move_path.is_empty():
 			var difference: Vector2 = move_path[0] - unit_position
 			var distance := difference.length()
@@ -3117,13 +3157,12 @@ func _process_gameplay(delta: float) -> void:
 			if level_navigation_target < 0:
 				_record_gallery_step(unit_position, next_position)
 			var distance_walked := unit_position.distance_to(next_position)
+			_tick_movement_step(unit_position, next_position, distance_walked)
 			var distance_with_broken_boots := maxf(0.0, distance_walked - boots_integrity / _boots_wear_per_unit())
 			boots_integrity = maxf(0.0, boots_integrity - distance_walked * _boots_wear_per_unit())
 			if distance_with_broken_boots > 0.0:
 				health = maxf(0.0, health - distance_with_broken_boots * BROKEN_BOOTS_HEALTH_PER_UNIT)
 				_update_health_display()
-			if not unit_position.is_equal_approx(next_position):
-				explorer_facing = unit_position.direction_to(next_position)
 			unit_position = next_position
 			if not light_stop.is_empty(): _begin_gallery_light_install(light_stop)
 			_update_automatic_helmet_light(unit_position)
@@ -3306,6 +3345,7 @@ func _draw() -> void:
 		# Restore the original painted mouth queue and lamp halos on the 3D ground.
 		_prepare_pixel_mouths(mouth_rooms_3d, true)
 		_p81_preview.sync_painted_mouth_lights(self, _painted_mouth_beams)
+		_draw_oxidized_airborne_dust(rooms_3d)
 		_draw_depth_sorted_objects(rooms_3d,true,true)
 		_draw_room_light_drones()
 		for corridor in world.corridors: _draw_installed_gallery_lamps(corridor)
@@ -4012,7 +4052,8 @@ func _draw_rockfall() -> void:
 func _draw_signal_ranges(target: CanvasItem = null) -> void:
 	if not show_signal_rings or taking_field_photo:
 		return
-	_draw_signal_range(world.entry, Color("72e7d1"), target)
+	# Fixed range outline intentionally hidden; animated beacon waves remain.
+	return
 
 func _draw_signal_range(cave_id: int, color: Color, target: CanvasItem = null) -> void:
 	var painter: CanvasItem = self if target == null else target
@@ -4913,6 +4954,7 @@ func _draw_isometric_room() -> void:
 	var _v32_objects_started_us: int = Time.get_ticks_usec()
 	# V149: mantenir l'explorador dibuixat en tot moment, fins i tot quan
 	# el jugador es troba a la galeria i no esta dins de cap sala.
+	_draw_oxidized_airborne_dust(visible_rooms)
 	_draw_depth_sorted_objects(visible_rooms, true)
 	if not is_instance_valid(_entry_explorer_overlay) or not _entry_explorer_overlay.visible:
 		_draw_room_light_drones()
@@ -5838,6 +5880,157 @@ func _oxidat35_contact(foot: Vector2, width_px: float, strength: float = 1.0) ->
 	draw_mesh(fan, null, Transform2D(Vector2(outer.x, 0), Vector2(0, outer.y), center), Color(0.15, 0.075, 0.038, 0.29 * strength))
 	draw_mesh(fan, null, Transform2D(Vector2(inner.x, 0), Vector2(0, inner.y), center), Color(0.09, 0.043, 0.022, 0.40 * strength))
 
+# Oxidized ambience pilot: visual only, deterministic, no persistent world changes.
+# Cosmetic footfall dust; independent of audio settings and world generation.
+func _tick_boot_dust(delta: float) -> void:
+	if surface_mode or current_level != _boot_dust_level or is_instance_valid(title_screen) or _shaft_transition_active:
+		_boot_dust.clear()
+		_boot_dust_distance = 0.0
+		_fauna_dust_distance.clear()
+		_boot_dust_level = current_level
+		return
+	if _boot_dust.is_empty(): return
+	for i in range(_boot_dust.size() - 1, -1, -1):
+		_boot_dust[i]["age"] = float(_boot_dust[i]["age"]) + delta
+		if float(_boot_dust[i]["age"]) >= float(_boot_dust[i]["life"]):
+			_boot_dust.remove_at(i)
+	queue_redraw()
+
+func _tick_movement_step(start: Vector2, finish: Vector2, distance: float) -> void:
+	if surface_mode or distance <= 0.001: return
+	var running := _running_now()
+	var now := Time.get_ticks_msec()
+	var direction := start.direction_to(finish)
+	# Use the actual displacement, with a small dead zone around horizontal headings.
+	var projected := _render_project_delta(direction).normalized()
+	var previous := _render_project_delta(explorer_facing).normalized()
+	if absf(projected.y) < 0.12 and signf(projected.x) == signf(previous.x):
+		direction.y = 0.025 if previous.y >= 0.0 else -0.025
+	explorer_facing = direction.normalized()
+	var stride := 6.0 if not running else 11.47
+	if now - _walk_last_motion_ms > 180:
+		_walk_pose_distance = stride
+	_walk_last_motion_ms = now
+	var travelled := 0.0
+	while travelled < distance:
+		var needed := maxf(0.0, stride - _walk_pose_distance)
+		var available := distance - travelled
+		if needed > available:
+			_walk_pose_distance += available
+			break
+		travelled += needed
+		_walk_pose_distance = 0.0
+		_walk_pose_index = 1 - _walk_pose_index
+		_last_step_ms = now
+		var contact := start.lerp(finish, clampf(travelled / distance, 0.0, 1.0))
+		if _biome_at_depth(current_level) == 1:
+			var foot := contact + direction.orthogonal() * _boot_dust_side * 2.0
+			_boot_dust_side *= -1.0
+			_spawn_ground_dust(foot, direction, 34 if running else 22, 1.35 if running else 1.0)
+		if is_instance_valid(game_audio) and game_audio.has_method("play_movement_step"):
+			game_audio.play_movement_step(running)
+
+func _emit_fauna_dust(room: int, start: Vector2, finish: Vector2) -> void:
+	if surface_mode or world.is_empty() or _biome_at_depth(current_level) != 1: return
+	if not _fauna_is_visible_in_room(room): return
+	var distance: float = start.distance_to(finish)
+	if distance <= 0.001 or distance > 30.0: return
+	var accumulated: float = float(_fauna_dust_distance.get(room, 0.0)) + distance
+	if accumulated >= 16.0:
+		_spawn_ground_dust(finish, start.direction_to(finish), 12, 0.72)
+	_fauna_dust_distance[room] = fmod(accumulated, 16.0)
+
+func _spawn_ground_dust(point: Vector2, direction: Vector2, count: int, scale_factor: float) -> void:
+	for i in range(count):
+		var spread: float = float(i) / float(maxi(count - 1, 1)) * 2.0 - 1.0
+		var velocity: Vector2 = -direction * (3.0 + float(i % 3) * 1.5) + direction.orthogonal() * spread * 6.0
+		_boot_dust.append({"point": point, "velocity": velocity, "age": 0.0, "life": 2.0 + float(i % 7) * 0.15, "size": (0.95 + float(i % 3) * 0.40) * scale_factor})
+		if _boot_dust.size() > 240: _boot_dust.pop_front()
+
+func _emit_mining_impact(cave_id: int, final_hit: bool) -> void:
+	if is_instance_valid(game_audio):
+		game_audio.play("tool")
+	if surface_mode or _biome_at_depth(current_level) != 1 or not material_sites.has(cave_id): return
+	var site: Vector2 = material_sites[cave_id]
+	var direction: Vector2 = unit_position.direction_to(site)
+	var point: Vector2 = site - direction * 5.0
+	var count: int = 42 if final_hit else 30
+	var tint: Color = Color(0.82, 0.49, 0.27)
+	match _mineral_type(cave_id):
+		"quars": tint = Color(0.79, 0.73, 0.65)
+		"magnetita": tint = Color(0.53, 0.48, 0.43)
+	for i in range(count):
+		var angle: float = float(i) * 2.399963
+		var velocity: Vector2 = Vector2.from_angle(angle) * (3.0 + float(i % 7) * 1.4)
+		_boot_dust.append({"point": point, "velocity": velocity, "age": 0.0, "life": 2.0 + float(i % 7) * 0.15, "size": 1.2 + float(i % 4) * 0.35, "tint": tint})
+		if _boot_dust.size() > 240: _boot_dust.pop_front()
+	queue_redraw()
+
+func _draw_boot_dust() -> void:
+	if not analysis_mode or taking_field_photo or _wall_editor_active or _biome_at_depth(current_level) != 1: return
+	for particle in _boot_dust:
+		var age: float = float(particle.age)
+		var t: float = clampf(age / float(particle.life), 0.0, 1.0)
+		var point: Vector2 = Vector2(particle.point) + Vector2(particle.velocity) * age
+		if not _is_revealed(point): continue
+		var screen: Vector2 = _world_to_screen(point) + Vector2.UP * age * zoom_level * 3.0
+		var radius: float = clampf(float(particle.size) * zoom_level * (1.0 + t * 1.3), 0.9, 12.0)
+		var alpha: float = (1.0 - smoothstep(0.18, 1.0, t)) * 0.30
+		var tint: Color = particle.get("tint", Color(0.82, 0.49, 0.27))
+		tint.a = alpha
+		_draw_soft_effect(self, screen, radius * 1.8, tint)
+
+func _draw_soft_effect(canvas: CanvasItem, center: Vector2, radius: float, tint: Color) -> void:
+	var fan: ArrayMesh = preload("res://scripts/cave_visual_style.gd").contact_mesh()
+	canvas.draw_mesh(fan, null, Transform2D(Vector2(radius, 0), Vector2(0, radius), center), tint)
+
+func _draw_oxidized_airborne_dust(rooms: Array[Dictionary]) -> void:
+	if _biome_at_depth(current_level) != 1 or taking_field_photo or _wall_editor_active:
+		return
+	if zoom_level < 0.8:
+		return
+	var clock: float = float(Time.get_ticks_msec()) * 0.001
+	var remaining: int = 108
+	for room in rooms:
+		if not _room_is_fully_lit(int(room.id)):
+			continue
+		var center: Vector2 = room.position
+		var radius: float = float(room.radius) * 0.76
+		for i in range(28):
+			if remaining <= 0:
+				return
+			var phase: float = float(int(room.id) * 37 + i * 19)
+			var angle: float = phase * 2.399963
+			var offset: Vector2 = Vector2.from_angle(angle) * radius * sqrt(float(i + 1) / 29.0)
+			var point: Vector2 = center + offset + Vector2(sin(clock * 0.23 + phase), cos(clock * 0.19 + phase)) * 3.0
+			if not _point_inside_cave_id(point, int(room.id)) or not _is_revealed(point):
+				continue
+			var screen_point: Vector2 = _world_to_screen(point)
+			if not get_viewport_rect().has_point(screen_point):
+				continue
+			var fade: float = 0.5 + 0.5 * sin(clock * 0.65 + phase)
+			var size: float = clampf(zoom_level * (0.48 + 0.28 * fade), 1.0, 4.0)
+			_draw_soft_effect(self, screen_point, size * 1.5, Color(0.96, 0.77, 0.53, 0.23 + 0.33 * fade))
+			remaining -= 1
+
+	# Dust in revealed, lit galleries, bounded independently of room particles.
+	var gallery_budget := 36
+	for corridor in world.corridors:
+		if gallery_budget <= 0: break
+		var route: PackedVector2Array = corridor.points
+		for j in range(route.size() - 1):
+			if gallery_budget <= 0: break
+			var a := route[j]
+			var b := route[j + 1]
+			var mid := (a + b) * 0.5
+			if not get_viewport_rect().grow(80.0).has_point(_world_to_screen(mid)): continue
+			var phase := float(int(corridor.id) * 31 + j * 17)
+			var point := a.lerp(b, 0.5 + 0.30 * sin(clock * 0.16 + phase))
+			if not _is_revealed(point) or not _point_in_lit_gallery(point): continue
+			var screen := _world_to_screen(point) + Vector2(0, -sin(clock * 0.4 + phase) * 3.0)
+			_draw_soft_effect(self, screen, clampf(zoom_level * 0.85, 1.0, 4.0), Color(0.96, 0.77, 0.53, 0.32 + 0.15 * sin(clock * 0.5 + phase)))
+			gallery_budget -= 1
+
 func _draw_depth_sorted_objects(rooms: Array[Dictionary], include_player: bool, props_only_3d: bool = false) -> void:
 	_v47_art_object_projection = false
 	var _v33_build_started_us: int = Time.get_ticks_usec()
@@ -6070,7 +6263,9 @@ func _draw_depth_sorted_objects(rooms: Array[Dictionary], include_player: bool, 
 					if _biome_at_depth(current_level) == 1:
 						_oxidat35_contact(_world_to_screen(object.point), extent.x, 0.62 * lamp_alpha)
 					draw_texture_rect_region(ROOM_LANTERN, Rect2((_world_to_screen(object.point) - extent * Vector2(0.5, 0.98)).round(), extent), Rect2(310, 35, 275, 790), Color(1, 1, 1, lamp_alpha))
-			"player": _draw_isometric_explorer(unit_position)
+			"player":
+				_draw_boot_dust()
+				_draw_isometric_explorer(unit_position)
 		_v47_art_object_projection = false
 		_v33_perf_track("draw-" + str(object.kind), Time.get_ticks_usec() - _v33_draw_item_started_us, int(object.data) if object.kind in ["mineral", "flora", "fauna"] else 0)
 	if not pending_walls.is_empty():
@@ -6132,7 +6327,7 @@ func _draw_dead_explorer(corpse: Dictionary) -> void:
 		19: tint = Color("d3c28d")
 		20: tint = Color("82d3dc")
 	draw_texture_rect(DEAD_EXPLORER_SPRITE, rect, false, tint)
-	_draw_dead_explorer_biome_finish(rect, biome, int(corpse.get("id", 0)))
+	# Keep biome tint; omit opaque geometric weather overlays on the sprite.
 
 func _draw_dead_weather_patch(rect: Rect2, vertices: PackedVector2Array, color: Color) -> void:
 	var points := PackedVector2Array()
@@ -6401,9 +6596,10 @@ func _draw_mineral_rock(cave_id: int) -> void:
 	if strength > 0.0:
 		_draw_mineral_glow(area, sprite, pulse, strength)
 	var tint: Color = Color(0.65, 0.65, 0.65, 1.0).lerp(Color(1.18, 1.18, 1.18, 1.0), strength)
+	if _biome_at_depth(current_level) == 1 and not mined:
+		tint = tint.lerp(tint * Color(1.09, 1.04, 0.98, 1.0), pulse * strength)
 	_draw_object_sand(material_sites[cave_id],area.size.x/zoom_level)
-	if _biome_at_depth(current_level) == 1:
-		_oxidat35_contact(_world_to_screen(material_sites[cave_id]), area.size.x, 0.90)
+	# Mineral contact already supplied by sediment; avoid a duplicate detached ellipse.
 	draw_texture_rect(sprite, area, false, tint)
 	_draw_object_sand(material_sites[cave_id],area.size.x/zoom_level,true)
 
@@ -6580,7 +6776,7 @@ func _biome_base_footprint(cave: Dictionary) -> PackedVector2Array:
 	var access_local: Vector2 = _level_access_position(cave.id) - cave.position if cave.id == world.get("entry", -1) else Vector2.ZERO
 	positions.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(access_local) > b.distance_squared_to(access_local))
 	# Older saves retain smaller entry rooms: search progressively smaller modules too.
-	for size: float in [1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2]:
+	for size: float in [2.0, 1.9, 1.8, 1.7, 1.6, 1.5, 1.4, 1.3, 1.2, 1.1, 1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2]:
 		for inset: float in [0.62, 0.54, 0.70, 0.78, 0.44]:
 			for position: Vector2 in positions:
 				var anchor: Vector2 = position * inset
@@ -8635,7 +8831,10 @@ func _draw_beacon_waves(center: Vector2, reach: float, vertical_ratio: float, co
 		var radius := maxf(1.0, reach * phase)
 		var points := _surface_ellipse_points(center, radius, radius * vertical_ratio, 96)
 		points.append(points[0])
-		painter.draw_polyline(points, Color(color, lerpf(0.46, 0.18, smoothstep(0.8, 1.0, phase))), 1.4, true)
+		var wave_color := Color(color, lerpf(0.46, 0.0, smoothstep(0.8, 1.0, phase)))
+		for i in range(points.size() - 1):
+			if not analysis_mode or (_is_revealed(_screen_to_world(points[i])) and _is_revealed(_screen_to_world(points[i + 1]))):
+				painter.draw_line(points[i], points[i + 1], wave_color, 1.4, true)
 
 func _draw_deployed_beacon(cave_id: int) -> void:
 	var anchor := _world_to_screen(world.caves[cave_id].position)
@@ -10026,7 +10225,7 @@ func _ensure_biome_base_collision() -> void:
 	var cave: Dictionary = world.caves[world.entry]
 	if world.get("base_solid_v1", false):
 		var previous: PackedVector2Array = world.get("base_solid_footprint_v1", PackedVector2Array())
-		if _base_mouth_clearance(previous, cave): return
+		if world.get("base_size_revision", 0) == 2 and _base_mouth_clearance(previous, cave): return
 		# Only restore cells that the previous base itself removed from the
 		# walkable mask; do not reopen later obstacles, rocks or ravines.
 		var restored: PackedByteArray = world.walkable_mask.duplicate()
@@ -10041,6 +10240,9 @@ func _ensure_biome_base_collision() -> void:
 				if rock.get("blocked_cells", []).has(cell): occupied = true; break
 			for ravine in world.get("ravines_v1", []):
 				if Geometry2D.is_point_in_polygon(point, ravine.polygon): occupied = true; break
+			for group in ["ambience_v1", "ancient_ruins_v1", "martian_relics_v1"]:
+				for detail in world.get(group, []):
+					if detail.get("blocked_cells", []).has(cell): occupied = true; break
 			if not occupied: restored[index] = 1
 		world.walkable_mask = restored
 		world.erase("base_solid_v1")
@@ -10051,13 +10253,13 @@ func _ensure_biome_base_collision() -> void:
 	if original.size() != 4: return
 	# A legacy save may have the explorer inside the formerly passable module.
 	# Let it leave before enabling the collider; never teleport it during input.
-	if Geometry2D.is_point_in_polygon(unit_position, original): return
 	var center := Vector2.ZERO
 	for point in original: center += point
 	center /= 4.0
-	for factor in [1.0,0.85,0.7,0.55,0.4,0.25]:
+	for factor in [1.0,0.95,0.9,0.85,0.8,0.7,0.55,0.4,0.25]:
 		var footprint := PackedVector2Array()
 		for point in original: footprint.append(center + (point-center)*factor)
+		if Geometry2D.is_point_in_polygon(unit_position, footprint): continue
 		if not _base_mouth_clearance(footprint, cave): continue
 		var expanded := Geometry2D.offset_polygon(footprint,3.0)
 		var mask: PackedByteArray = world.walkable_mask.duplicate()
@@ -10077,6 +10279,7 @@ func _ensure_biome_base_collision() -> void:
 		world["base_solid_footprint_v1"] = footprint
 		world["base_solid_cells_v1"] = blocked
 		world["base_solid_v1"] = true
+		world["base_size_revision"] = 2
 		fauna_safe_paths.clear()
 		return
 
@@ -13688,11 +13891,11 @@ func _explorer_pose_frame(walking: bool, action: String = "") -> int:
 	if taking_field_photo:
 		return 0
 	match action:
-		"mine": return int(floor(fauna_time * 2.8)) % 2
+		"mine": return int(floor(maxf(0.0, _mining_duration(mining_tool) - mining_remaining) * 2.8)) % 2
 		"scan": return int(floor(fauna_time * 2.0)) % 2
 		"install_light": return int(floor(float(_gallery_light_job.get("elapsed", 0.0)) * 3.0)) % 2
 		"shoot": return defence_system.shot_pose_frame()
-	return int(floor(fauna_time * 7.0)) % 2 if walking else 0
+	return _walk_pose_index if walking else 0
 
 func _explorer_sprite_for_action(action: String) -> Texture2D:
 	match action:
@@ -13707,7 +13910,12 @@ func _draw_explorer_sprite(feet: Vector2, scale: float, facing: Vector2, walking
 	var frame := frame_override if frame_override >= 0 else _explorer_pose_frame(walking, action)
 	var cell := Vector2(sprite.get_size()) / Vector2(4, 2)
 	var source := Rect2(Vector2(column, frame) * cell, cell)
-	canvas.draw_texture_rect_region(sprite, _explorer_sprite_rect(feet, scale, sprite, column, frame, crouching),
+	var rect := _explorer_sprite_rect(feet, scale, sprite, column, frame, crouching)
+	if not surface_mode and not walking and action.is_empty() and not crouching and frame_override < 0 and not taking_field_photo:
+		var rise := sin(_idle_breath_phase) * 0.65 * scale
+		rect.position.y -= rise
+		rect.size.y += rise
+	canvas.draw_texture_rect_region(sprite, rect,
 		source, Color(tint, clampf(opacity, 0.0, 1.0)), false, true)
 
 func _explorer_sprite_rect(feet: Vector2, scale: float, sprite: Texture2D, column: int, frame: int, crouching: bool) -> Rect2:
@@ -13746,7 +13954,7 @@ func _explorer_world_pose(position: Vector2) -> Dictionary:
 		crouching = true
 	if action_target.distance_squared_to(position) > 0.01:
 		pose_facing = position.direction_to(action_target)
-	var walking_pose := moving and action != "install_light"
+	var walking_pose := moving and action.is_empty() and Time.get_ticks_msec() - _walk_last_motion_ms < 180
 	return {"action": action, "facing": pose_facing, "walking": walking_pose, "crouching": crouching}
 
 # Lens centers in each atlas cell, in frame order from left to right.
@@ -13795,19 +14003,26 @@ func _draw_isometric_explorer(position: Vector2, canvas: CanvasItem = self) -> v
 		_draw_air_leak(canvas, screen + Vector2(-side * 9.0, -26.0) * scale, Vector2(-side, -0.22), scale)
 	if bool(equipment_faults.get("diposit", false)):
 		_draw_air_leak(canvas, screen + Vector2(side * 13.0, -41.0) * scale, Vector2(side, -0.5), scale)
+	if health_hud_damage_time > 0.0 and health > 0.0:
+		var width := maxf(32.0, 42.0 * scale)
+		var height := maxf(4.0, 5.0 * scale)
+		var origin := screen + Vector2(-width * 0.5, -65.0 * scale)
+		var alpha := minf(1.0, health_hud_damage_time * 2.0)
+		canvas.draw_rect(Rect2(origin - Vector2.ONE, Vector2(width + 2.0, height + 2.0)), Color(0.04, 0.06, 0.08, alpha))
+		canvas.draw_rect(Rect2(origin, Vector2(width * clampf(health / 100.0, 0.0, 1.0), height)), Color(1.0, 0.28, 0.30, alpha))
 	if canvas == self:
 		_draw_explorer_photo_flash(screen, scale, opacity)
 
 func _draw_air_leak(canvas: CanvasItem, origin: Vector2, direction: Vector2, scale: float) -> void:
-	var clock := float(Time.get_ticks_msec()) / 440.0
-	var normal := direction.orthogonal()
-	for index in range(12):
-		var phase := fposmod(clock + float(index) / 12.0, 1.0)
-		var drift := sin(float(index) * 2.4 + phase * 3.0) * (1.0 + phase * 5.0)
-		var point := origin + (direction * phase * 31.0 + normal * drift + Vector2.UP * phase * phase * 10.0) * scale
-		var tint := Color("def8ff") if index % 3 == 0 else Color("8edce9")
-		tint.a = (1.0 - phase) * 0.85
-		canvas.draw_line(point, point + direction * (4.0 - phase * 2.0) * scale, tint, maxf(1.0, (1.0 + phase * 2.0) * scale))
+	var clock := float(Time.get_ticks_msec()) / 900.0
+	var normal := direction.normalized().orthogonal()
+	for index in range(42):
+		var phase := fposmod(clock + float(index) / 42.0, 1.0)
+		var drift := sin(float(index) * 2.4 + phase * 3.0) * (1.0 + phase * 11.0)
+		var point := origin + (direction * phase * 38.0 + normal * drift + Vector2.UP * phase * phase * 12.0) * scale
+		var tint := Color(0.85, 0.91, 0.93, (1.0 - phase) * 0.32)
+		_draw_soft_effect(canvas, point, maxf(0.6, (1.2 + phase * 4.0) * scale), tint)
+
 
 func _draw_explorer_photo_flash(screen: Vector2, scale: float, opacity: float) -> void:
 	if opacity <= 0.01:
@@ -14657,7 +14872,7 @@ func _build_ui() -> void:
 	map_options_window.title = "Opcions del mapa"
 	add_child(map_options_window)
 	var map_options_content := Control.new()
-	map_options_content.custom_minimum_size = Vector2(310, 540)
+	map_options_content.custom_minimum_size = Vector2(310, 570)
 	map_options_window.add_child(map_options_content)
 	seed_edit.reparent(map_options_content, false)
 	seed_edit.position = Vector2(16, 20)
@@ -14749,6 +14964,33 @@ func _build_ui() -> void:
 	recover_button.tooltip_text="Cancel·la les ordres i busca un punt lliure proper sense canviar de sala ni recuperar reserves."
 	recover_button.pressed.connect(_recover_stuck_explorer)
 	map_options_content.add_child(recover_button)
+	var helmet_options := AcceptDialog.new()
+	helmet_options.title = "Àudio · accessibilitat"
+	add_child(helmet_options)
+	var audio_box := VBoxContainer.new()
+	audio_box.custom_minimum_size = Vector2(310, 170)
+	helmet_options.add_child(audio_box)
+	var audio_rows: Array = [["Respiració", "breathing", game_audio.breathing_enabled], ["Batecs del cor", "heartbeat", game_audio.heartbeat_enabled], ["Angoixa per falta d’oxigen", "distress", game_audio.distress_enabled]]
+	for row in audio_rows:
+		var toggle := CheckButton.new()
+		toggle.text = str(row[0])
+		toggle.button_pressed = bool(row[2])
+		toggle.toggled.connect(game_audio.set_helmet_audio.bind(str(row[1])))
+		audio_box.add_child(toggle)
+	var step_caption := Label.new()
+	step_caption.text = "Volum de petjades · %d%%" % roundi(game_audio.footstep_volume * 100.0)
+	audio_box.add_child(step_caption)
+	var step_slider := HSlider.new()
+	step_slider.max_value = 100.0
+	step_slider.value = game_audio.footstep_volume * 100.0
+	step_slider.value_changed.connect(func(value: float) -> void:
+		game_audio.set_footstep_volume(value / 100.0)
+		step_caption.text = "Volum de petjades · %d%%" % roundi(value))
+	audio_box.add_child(step_slider)
+	var audio_button := _button("ÀUDIO · ACCESSIBILITAT", Vector2(12, 530), Vector2(286, 30))
+	audio_button.pressed.connect(func() -> void: helmet_options.popup_centered())
+	map_options_content.add_child(audio_button)
+
 	inspect_room_button = _button("INSPECCIONA", Vector2(16, 94), Vector2(120, 30))
 	inspect_room_button.pressed.connect(_focus_selected_cave)
 	inspect_room_button.tooltip_text = "Obre la sala on és l’explorador en vista isomètrica."
@@ -14841,8 +15083,8 @@ func _build_ui() -> void:
 	groups.add_theme_constant_override("separation", 10)
 	equipment_bar.add_child(groups)
 	inventory_strip_values.resize(SUPPLY_DRONE_SLOT + 1)
-	_add_inventory_strip_group(groups, "RECURSOS", [0, STRIP_QUARTZ_SLOT, STRIP_MAGNETITE_SLOT, 6])
 	_add_inventory_strip_group(groups, "SALUT", [STRIP_HEALTH_SLOT])
+	_add_inventory_strip_group(groups, "RECURSOS", [0, STRIP_QUARTZ_SLOT, STRIP_MAGNETITE_SLOT, 6])
 	_add_inventory_strip_group(groups, "DEFENSA", [20, 19])
 	_add_inventory_strip_group(groups, "EQUIP", [5, 4, -2, STRIP_OXYGEN_SLOT, 9])
 	_add_inventory_strip_group(groups, "MATERIAL DE CAMP", [3, STRIP_BIO_SCANNER_SLOT, 1, STRIP_LADDER_SLOT, 10, STRIP_MEDKIT_SLOT, SUPPLY_DRONE_SLOT])
@@ -15235,7 +15477,8 @@ func _build_inventory_and_workshop() -> void:
 	undo_row.add_child(workshop_rest_button)
 	inventory_window.visibility_changed.connect(func() -> void:
 		if not inventory_window.visible:
-			_clear_workshop_undo())
+			_clear_workshop_undo()
+			_clear_research_undo())
 
 	# Pestanyes amb una franja de color quan falta adquirir un modificador.
 	inventory_tabs.get_tab_bar().draw.connect(_draw_pending_modifier_tab_highlight.bind(inventory_tabs.get_tab_bar(), false))
@@ -15472,6 +15715,8 @@ func _build_inventory_and_workshop() -> void:
 	inventory_tabs.current_tab = 3
 
 func _on_inventory_section_changed(tab: int) -> void:
+	if tab != 4:
+		_clear_research_undo()
 	if tab == 0:
 		_refresh_inventory_overview()
 	elif tab == 1:
@@ -16897,6 +17142,19 @@ func _add_inventory_strip_group(groups: HBoxContainer, title: String, slots: Arr
 				_add_equipment_label(body, "POTÈNCIA DEL SENYAL", 10, CYAN)
 				meter.tooltip_text = "Potència del senyal de la base o balisa més propera"
 			if index == STRIP_HEALTH_SLOT:
+				# Reuse the existing health meter, but place it horizontally in the card.
+				meter.get_parent().remove_child(meter)
+				body.add_child(meter)
+				body.move_child(meter, 3)
+				meter.fill_mode = ProgressBar.FILL_BEGIN_TO_END
+				meter.custom_minimum_size = Vector2(0, 15)
+				meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				meter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				health_hud_fill = meter.get_theme_stylebox("fill").duplicate() as StyleBoxFlat
+				meter.add_theme_stylebox_override("fill", health_hud_fill)
+				inventory_strip_values[index].add_theme_font_size_override("font_size", 22)
+				item_title.text = "SALUT"
+				card.custom_minimum_size.x = 150.0
 				rest_health_highlight = Panel.new()
 				var recovery_frame := StyleBoxFlat.new()
 				recovery_frame.draw_center = false
@@ -16912,7 +17170,7 @@ func _add_inventory_strip_group(groups: HBoxContainer, title: String, slots: Arr
 				var readout := _add_hud_percent_meter(body, Color("ffd48a"))
 				fatigue_meter = readout.meter
 				fatigue_amount = readout.amount
-				fatigue_meter.tooltip_text = "Energia disponible. Al 0%, perds vida. Descansa a la base per recuperar-la."
+				fatigue_meter.tooltip_text = "Energia disponible. Majúscules: córrer. Recupera energia caminant o descansant."
 		if index in [0, STRIP_QUARTZ_SLOT, STRIP_MAGNETITE_SLOT, 6]:
 			footer.hide()
 			var body := contents.get_child(0) as VBoxContainer
@@ -17604,11 +17862,17 @@ func _can_use_workshop() -> bool:
 
 func _tick_expedition_fatigue(delta: float) -> bool:
 	if _can_use_workshop():
+		var old_energy := ceili(fatigue)
+		fatigue = minf(100.0, fatigue + delta * 8.0)
+		if fatigue >= 30.0: _run_locked = false
+		if old_energy != ceili(fatigue): _update_health_display()
 		return false
 	var rate := _fatigue_rate()
-	var exhausted_time := maxf(0.0, delta - fatigue / rate)
+	var exhausted_time := 0.0
 	var previous := ceili(fatigue)
-	fatigue = maxf(0.0, fatigue - delta * rate)
+	fatigue = clampf(fatigue - delta * rate, 0.0, 100.0)
+	if fatigue <= 10.0: _run_locked = true
+	if fatigue >= 30.0: _run_locked = false
 	if previous > 0 and fatigue <= 0.0:
 		_action_notice("ESGOTAMENT · Descansa a la base", true)
 	if exhausted_time > 0.0:
@@ -17618,7 +17882,12 @@ func _tick_expedition_fatigue(delta: float) -> bool:
 	return health <= 0.0
 
 func _fatigue_rate() -> float:
-	return (100.0 / FATIGUE_SECONDS) * (1.5 if moving or mining_cave >= 0 else 1.0)
+	if _running_now() and moving: return 3.0
+	if mining_cave >= 0 or bio_scan_room >= 0: return 0.0
+	return -0.8 if moving else -2.0
+
+func _running_now() -> bool:
+	return not surface_mode and not _run_locked and fatigue > 10.0 and Input.is_physical_key_pressed(KEY_SHIFT)
 
 func _open_rest_room() -> void:
 	if not _can_use_workshop() or health <= 0.0:
@@ -18164,7 +18433,51 @@ func _technology_ui_progress() -> ProgressBar:
 	bar.add_theme_stylebox_override("fill", fill)
 	return bar
 
+func _research_undo_active() -> bool:
+	return is_instance_valid(inventory_window) and inventory_window.visible and is_instance_valid(inventory_tabs) and inventory_tabs.current_tab == 4
+
+func _research_undo_snapshot() -> Dictionary:
+	var snapshot: Dictionary = {}
+	for field in RESEARCH_UNDO_FIELDS:
+		var value: Variant = get(field)
+		snapshot[field] = value.duplicate(true) if value is Dictionary or value is Array else value
+	snapshot["milestone_count"] = expedition_record.get("milestones", []).size()
+	return snapshot
+
+func _refresh_research_undo_button() -> void:
+	if is_instance_valid(research_undo_button):
+		research_undo_button.disabled = research_undo_history.is_empty()
+		research_undo_button.text = "DESFÉS · Ctrl+Z (%d)" % research_undo_history.size()
+
+func _clear_research_undo() -> void:
+	research_undo_history.clear()
+	_refresh_research_undo_button()
+
+func _undo_research_action() -> void:
+	if not _research_undo_active() or not _can_use_workshop() or research_undo_history.is_empty():
+		return
+	var entry: Dictionary = research_undo_history.back()
+	if entry.profile != active_profile_id or entry.depth != current_level or entry.seed != seed_value or entry.after != _research_undo_snapshot():
+		_clear_research_undo()
+		return
+	research_undo_history.pop_back()
+	var previous: Dictionary = entry.before
+	for field in RESEARCH_UNDO_FIELDS:
+		var value: Variant = previous[field]
+		set(field, value.duplicate(true) if value is Dictionary or value is Array else value)
+	if expedition_record.has("milestones"):
+		expedition_record.milestones.resize(int(previous.milestone_count))
+	for row in technology_research_rows.values():
+		var feedback: Label = row.get("feedback")
+		if is_instance_valid(feedback):
+			feedback.hide()
+	_update_research_panel()
+	_refresh_permanent_technology_tab()
+	_refresh_research_undo_button()
+	_save_active_profile()
+
 func _technology_invest_and_notify(equipment_id: String, resource: String) -> void:
+	var undo_before := _research_undo_snapshot()
 	var level: int = _technology_next_level(equipment_id)
 	if level > _technology_max_level(equipment_id):
 		return
@@ -18175,6 +18488,9 @@ func _technology_invest_and_notify(equipment_id: String, resource: String) -> vo
 		_invest_permanent_technology_mineral(equipment_id, resource, 5 if resource == "iron" else 1)
 	var after: int = _technology_paid(equipment_id, level) if resource == "points" else _technology_mineral_paid(equipment_id, level, resource)
 	var spent: int = after - before
+	if spent > 0 and _research_undo_active():
+		research_undo_history.append({"before": undo_before, "after": _research_undo_snapshot(), "profile": active_profile_id, "depth": current_level, "seed": seed_value})
+		_refresh_research_undo_button()
 	var feedback: Label = technology_research_rows.get(equipment_id, {}).get("feedback")
 	if spent > 0 and is_instance_valid(feedback):
 		if _technology_unlocked(equipment_id, level):
@@ -18245,7 +18561,16 @@ func _build_permanent_technology_tab() -> void:
 	inventory_tabs.add_child(content)
 	content.add_child(_technology_ui_label("LABORATORI · INVESTIGACIÓ PERMANENT", 19, CYAN))
 	technology_research_summary = _technology_ui_label("", 14, CYAN)
-	content.add_child(technology_research_summary)
+	var research_header := HBoxContainer.new()
+	content.add_child(research_header)
+	technology_research_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	research_header.add_child(technology_research_summary)
+	research_undo_button = _button("DESFÉS · Ctrl+Z (0)", Vector2.ZERO, Vector2(220, 30), true)
+	research_undo_button.tooltip_text = "Desfés aportacions de punts i minerals d’aquesta sessió. En sortir, es consoliden."
+	research_undo_button.pressed.connect(_undo_research_action)
+	research_header.add_child(research_undo_button)
+	_refresh_research_undo_button()
+	inventory_window.window_input.connect(_research_undo_input)
 	var totals := HFlowContainer.new()
 	totals.add_theme_constant_override("h_separation", 12)
 	content.add_child(totals)
@@ -18815,7 +19140,9 @@ func _boots_speed(tier: int) -> float:
 func _movement_speed() -> float:
 	var terrain := _room_environment(_cave_at_position(unit_position))
 	var traction := 1.0 if _modifier_protects("botes", terrain) else (0.75 if terrain == "aigua" or terrain == "gel" else 1.0)
-	return _boots_speed(equipped_boots) * lerpf(0.7, 1.0, boots_integrity / 100.0) * traction
+	var pace := 0.30
+	if _running_now(): pace = lerpf(0.30, 0.65, smoothstep(10.0, 50.0, fatigue))
+	return _boots_speed(equipped_boots) * lerpf(0.7, 1.0, boots_integrity / 100.0) * traction * pace
 
 func _show_entry_explorer() -> bool:
 	if not analysis_mode or surface_mode or world.is_empty() or taking_field_photo or mining_cave >= 0:
@@ -19425,6 +19752,23 @@ func _buy_helmet_battery() -> void:
 
 func _draw_medkit_button() -> void:
 	_draw_supply_instances(medkit_button, medkits, 12)
+
+func _tick_health_hud(delta: float) -> void:
+	if not is_instance_valid(health_hud_fill):
+		return
+	if health_hud_previous >= 0.0 and health < health_hud_previous - 0.001:
+		health_hud_damage_time = 3.0
+	health_hud_previous = health
+	health_hud_damage_time = maxf(0.0, health_hud_damage_time - delta)
+	var tint := Color("f07779") if health >= 75.0 else (Color("ffad55") if health >= 50.0 else Color("ff454e"))
+	if health < 25.0:
+		tint = tint.lerp(Color("ffb0a0"), 0.35 * (0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.008)))
+	if health_hud_damage_time > 2.75:
+		tint = tint.lerp(Color.WHITE, 0.65 * (health_hud_damage_time - 2.75) / 0.25)
+	health_hud_fill.bg_color = tint
+	inventory_strip_values[STRIP_HEALTH_SLOT].add_theme_color_override("font_color", tint)
+	if health < 25.0 or health_hud_damage_time > 0.0:
+		queue_redraw()
 
 func _update_health_display() -> void:
 	inventory_strip_meters[STRIP_HEALTH_SLOT].value = health
@@ -20122,6 +20466,24 @@ func _layout_depth_stack() -> void:
 	if underground:
 		depth_minimap_view.queue_redraw()
 		proximity_radar.queue_redraw()
+
+func _compact_catalog_buttons() -> void:
+	if not is_instance_valid(catalogs_panel): return
+	var buttons: Array[Button] = []
+	for child in catalogs_panel.get_children():
+		if child is Button: buttons.append(child)
+	buttons.sort_custom(func(a: Button, b: Button) -> bool:
+		var order := ["INVENTARI", "RELÍQUIES", "CATÀLEG", "EQUIP I MILLORES", "INVESTIGACIÓ", "PORTALS · RECERCA", "OPCIONS"]
+		return order.find(a.text) < order.find(b.text))
+	var y := 30.0
+	for button in buttons:
+		if not button.visible: continue
+		button.position.y = y
+		y += 34.0
+	var height := y + 4.0
+	if catalogs_panel.size.y != height:
+		catalogs_panel.size.y = height
+		_layout_catalogs_panel.call_deferred()
 
 func _layout_catalogs_panel() -> void:
 	if not is_instance_valid(equipment_bar):
@@ -21702,6 +22064,7 @@ func _update_mining(delta: float) -> void:
 		status_label.text = "EXTRACCIÓ ATURADA · IL·LUMINA LA VETA"
 		return
 	var elapsed := minf(delta, mining_remaining)
+	var previous_mining_time: float = _mining_duration(mining_tool) - mining_remaining
 	var previous_integrity := ceili(mining_tool_integrity)
 	var wear_per_second: float = _mining_wear(mining_tool) / _mining_duration(mining_tool)
 	var wear := elapsed * wear_per_second
@@ -21714,6 +22077,11 @@ func _update_mining(delta: float) -> void:
 	mining_tool_integrity = maxf(0.0, mining_tool_integrity - wear)
 	mining_remaining = maxf(0.0, mining_remaining - elapsed)
 	if mining_remaining < 0.001: mining_remaining = 0.0
+	var mining_time: float = _mining_duration(mining_tool) - mining_remaining
+	var previous_hit: int = floori((previous_mining_time * 2.8 + 1.0) / 2.0)
+	var current_hit: int = floori((mining_time * 2.8 + 1.0) / 2.0)
+	if current_hit > previous_hit and mining_remaining > 0.0:
+		_emit_mining_impact(mining_cave, false)
 	if mining_remaining > 0.0:
 		if mining_tool_integrity <= 0.0:
 			_cancel_mining()
@@ -21728,6 +22096,7 @@ func _update_mining(delta: float) -> void:
 		_cancel_mining()
 		_action_notice("NO HI HA PROU ESPAI A LA MOTXILLA · VETA INTACTA")
 		return
+	_emit_mining_impact(mining_cave, true)
 	collected_materials[mining_cave] = true
 	_add_achievement_counter("mineral_veins")
 	field_action_completed_until[STRIP_MINING_SLOT] = Time.get_ticks_msec() + 450
@@ -22104,7 +22473,7 @@ func _draw_flora_symbol(canvas: CanvasItem, base: Vector2, scale: float, species
 			active = offset.length() <= _flashlight_radius() * zoom_level and facing.dot(offset.normalized()) > 0.62
 	var animation_clock := fauna_time if canvas == self and analysis_mode and not taking_field_photo else -1.0
 	if preload("res://scripts/oxide_organism_sprites.gd").draw(canvas, base, species_id, 30.0 * scale, active,
-			Color.WHITE, false, 1.0, animation_clock):
+			Color.WHITE, false, 1.0, animation_clock, 1.65 if canvas == self and _biome_at_depth(current_level) == 1 else 1.0):
 		return
 	var recipe := OrganismPixelArt.plant_recipe(species_id)
 	if OrganismPixelArt.supports_plant(species_id):
@@ -22714,6 +23083,7 @@ func _refresh_discovery_ui() -> void:
 	var hidden := _hidden_surface_services()
 	relic_catalog_button.visible = not surface_mode or "relics" not in hidden
 	teleport_console_button.visible = "portals" not in hidden
+	_compact_catalog_buttons()
 
 func _update_map_stats() -> void:
 	_refresh_discovery_ui()
@@ -22767,7 +23137,16 @@ var _v41_art_cache: Dictionary = {}
 func _v41_draw_art_preview(cave: Dictionary) -> void:
 	pass # Retired illustrated-room preview; F2 opens procedural test.
 
+func _research_undo_input(event: InputEvent) -> void:
+	if _research_undo_active() and event is InputEventKey and event.pressed and not event.echo and event.ctrl_pressed and event.keycode == KEY_Z:
+		_undo_research_action()
+		inventory_window.set_input_as_handled()
+
 func _input(event: InputEvent) -> void:
+	if _research_undo_active() and event is InputEventKey and event.pressed and not event.echo and event.ctrl_pressed and event.keycode == KEY_Z:
+		_undo_research_action()
+		get_viewport().set_input_as_handled()
+		return
 	if _lab73 and _lab74_exporting:
 		get_viewport().set_input_as_handled()
 		return
@@ -23485,6 +23864,8 @@ func _equipment_oxygen_rate() -> float:
 		rate *= 0.85
 	elif _modifier_protects("oxigen", "rest") and not moving:
 		rate *= 0.75
+	if not surface_mode and moving:
+		rate *= 0.85 if _running_now() else 0.30
 	return maxf(0.01, rate)
 
 func _equipment_suit_wear_rate() -> float:
@@ -23533,7 +23914,7 @@ func _build_equipment_report(content: VBoxContainer) -> void:
 	var suit_rate := _equipment_suit_wear_rate()
 	var suit_eta := suit_integrity / suit_rate if suit_rate > 0.00001 else INF
 	var darkness_eta := _equipment_dark_battery_danger_eta()
-	var fatigue_eta := fatigue / _fatigue_rate() if not _can_use_workshop() else INF
+	var fatigue_eta := fatigue / _fatigue_rate() if not _can_use_workshop() and _fatigue_rate() > 0.0 else INF
 	var exhaustion_eta := fatigue_eta + health / FATIGUE_HEALTH_PER_SECOND
 	var vital_eta := minf(minf(asphyxia_eta, suit_eta), minf(darkness_eta, exhaustion_eta))
 
@@ -24612,7 +24993,7 @@ func _request_depth_trip(destination: int) -> void:
 		if depth == current_level:
 			leg_distance += unit_position.distance_to(state.world.caves[origin].position)
 		distance += leg_distance
-		var seconds := leg_distance / maxf(1.0, _boots_speed(equipped_boots) * 0.7 * 0.75)
+		var seconds := leg_distance / maxf(1.0, _boots_speed(equipped_boots) * 0.30 * 0.75)
 		var pressure: float = [0.0, 0.03, 0.10, 0.15][mini(depth, 3)]
 		var thermal_wear := 0.06 if depth >= 2 else 0.0
 		if _modifier_protects("vestit", "calent"):
@@ -24644,15 +25025,15 @@ func _request_depth_trip(destination: int) -> void:
 		var thermal_wear := 0.06
 		if _modifier_protects("vestit", "calent"):
 			thermal_wear *= 0.2
-		suit_wear += workshop_distance / maxf(1.0, _boots_speed(equipped_boots) * 0.7 * 0.75) * (pressure + thermal_wear) * _equipment_durability_factor(suit_tier)
+		suit_wear += workshop_distance / maxf(1.0, _boots_speed(equipped_boots) * 0.30 * 0.75) * (pressure + thermal_wear) * _equipment_durability_factor(suit_tier)
 		rockfall_on_route = rockfall_on_route or bool(leg.blocked)
 	if ladders_needed > _ladder_uses_left():
 		_show_depth_requirement("No tens prou escales plegables per completar el descens.")
 		return
 	var warnings := PackedStringArray()
-	var travel_seconds := distance / maxf(1.0, _boots_speed(equipped_boots) * 0.7 * 0.75)
+	var travel_seconds := distance / maxf(1.0, _boots_speed(equipped_boots) * 0.30 * 0.75)
 	var available_oxygen := oxygen_seconds + oxygen_cartridges * _oxygen_capacity()
-	if travel_seconds > 0.0 and travel_seconds + 15.0 >= available_oxygen:
+	if travel_seconds > 0.0 and travel_seconds * 0.30 + 15.0 >= available_oxygen:
 		warnings.append("L’oxigen i les reserves podrien esgotar-se durant el trajecte.")
 	if distance > 0.0 and distance * BOOT_WEAR_PER_UNIT * 1.8 * _equipment_durability_factor(equipped_boots) >= boots_integrity:
 		warnings.append("Les botes es podrien trencar abans d’arribar.")

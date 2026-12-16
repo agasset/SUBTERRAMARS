@@ -83,6 +83,7 @@ var portal_glow_mode: int = 0
 
 func portal_glow_strength() -> float:
 	return [0.65, 1.0, 0.0][portal_glow_mode]
+var free_headlamp_strength: float = 0.0
 var sprite_light_material: ShaderMaterial
 var previous_game_material: Material
 var sprite_material_owner: CanvasItem
@@ -532,14 +533,21 @@ func _sync_local_lights(game: Node, view_center: Vector2) -> void:
 		mat.set_shader_parameter("helmet_view",helmet_mode)
 		mat.set_shader_parameter("lamp_count",count)
 		mat.set_shader_parameter("lamp_pools",pools)
-	var room_id: int = game._cave_at_position(player)
-	var courtesy: bool = room_id >= 0 and game.explored_caves.has(room_id)
-	var headlamp_strength: float = 1.0 if game.flashlight_on else (0.32 if courtesy else 0.0)
+	# Free local helmet fill: explored rooms can still have dark corners.
+	# This is visual only; do not activate the battery-powered exploration beam.
+	var local_exposure: float = 0.0
+	for i in range(count):
+		var pool: Vector4 = pools[i]
+		var distance: float = player.distance_to(Vector2(pool.x, pool.y)) / maxf(pool.z, 1.0)
+		local_exposure += (1.0 - smoothstep(0.0, 1.0, distance)) * pool.w
+	var courtesy: float = 0.90 * (1.0 - smoothstep(0.30, 0.90, local_exposure))
+	var headlamp_strength: float = 1.0 if game.flashlight_on else courtesy
 	if helmet_mode or diagnostic: headlamp_strength = 0.0
+	free_headlamp_strength = headlamp_strength
 	var facing: Vector2 = Vector2(game.explorer_facing).normalized()
 	if facing.is_zero_approx(): facing = Vector2.DOWN
 	explorer_light.visible = headlamp_strength > 0.0
-	explorer_light.light_energy = 1.25 * headlamp_strength
+	explorer_light.light_energy = 2.0 * headlamp_strength
 	explorer_light.position = Vector3(player.x,7.0,player.y)
 	for mat in fog_materials:
 		mat.set_shader_parameter("contact_enabled",not helmet_mode and not diagnostic)
@@ -845,7 +853,7 @@ func sync_prop_clip(game: CanvasItem, targets: Array[Dictionary], zoom: float) -
 	var mouth_count := mouth_sent
 	var lamp_count := lamp_sent
 	var beam_strength: float = portal_glow_strength()
-	var key: int = hash([signature,dims,zoom,targets,mouth_count,mouth_positions,mouth_axes,lamp_count,lamp_pools,beam_strength])
+	var key: int = hash([signature,dims,zoom,targets,mouth_count,mouth_positions,mouth_axes,lamp_count,lamp_pools,beam_strength,free_headlamp_strength,game.unit_position])
 	if prop_clip_material == null:
 		prop_clip_material = ShaderMaterial.new()
 		prop_clip_material.shader = preload("res://scripts/campaign_prop_occlusion.gdshader")
@@ -905,7 +913,8 @@ func sync_prop_clip(game: CanvasItem, targets: Array[Dictionary], zoom: float) -
 				var core: float = 1.0-smoothstep(spread*0.18,spread,side)
 				var fade: float = smoothstep(0.0,0.07,forward)*(1.0-smoothstep(1.45,6.4,forward))
 				beam_light = maxf(beam_light,core*fade)
-		var sprite_light: int = roundi(255.0*clampf(lantern_light*1.35+beam_light*beam_strength*1.7,0.0,1.0))
+		var helmet_near: float = (1.0 - smoothstep(3.0, 29.0, foot.distance_to(game.unit_position))) * free_headlamp_strength
+		var sprite_light: int = roundi(255.0*clampf(lantern_light*1.35+beam_light*beam_strength*1.7+helmet_near*0.72,0.0,1.0))
 		var projected_foot: Vector2 = helper.project(Vector3(foot.x,0.0,foot.y))
 		var screen_foot: Vector2 = game._world_to_screen(Vector2.ZERO) if on_floor else target.screen_foot
 		var rect: Rect2 = target.screen_rect
@@ -940,7 +949,9 @@ func sync_prop_clip(game: CanvasItem, targets: Array[Dictionary], zoom: float) -
 					if not target.get("light_from_scene",false):
 						pixels[index+2] = 255
 					else:
-						pixels[index+1] = 255
+						var edge_distance := ((Vector2(x,y) + Vector2(0.5,0.5) - grid_center) / grid_radius).abs()
+						var soft_mask := roundi(255.0 * (1.0 - smoothstep(0.72,1.0,maxf(edge_distance.x,edge_distance.y))))
+						pixels[index+1] = maxi(pixels[index+1],soft_mask)
 						pixels[index+3] = maxi(pixels[index+3],sprite_light)
 				var raster_x := roundi((projection_origin.x + float(x) * pixel_to_world.x) * 2.0) - raster_origin.x
 				var wall_depth: float = raster_values[raster_row + raster_x] if row_in_raster and raster_x >= 0 and raster_x < raster_size.x else -INF

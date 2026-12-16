@@ -23,6 +23,8 @@ var decoration_seed := -1
 var rocks: Array[Dictionary] = []
 var base_hit_image: Image
 var contact_samples: Dictionary = {}
+var rock_contact_anchors: Dictionary = {}
+var rock_image: Image
 const MODULE_ENTRIES := [
 	{"source": Rect2(939,27,340,405), "point": Vector2(0,-325), "width":148.0, "action":"catalog", "label":"CATÀLEG"},
 	{"source": Rect2(452,113,424,300), "point": Vector2(-185,-176), "width":175.0, "action":"inventory", "label":"INVENTARI"},
@@ -148,6 +150,23 @@ func _draw_sprite_contact(canvas: CanvasItem, image: Image, source: Rect2, area:
 		_draw_ground_tint(canvas, center,
 			Vector2(area.size.x * 0.054, area.size.x * 0.015), Color("28171987"))
 
+func _rock_anchor(source: Rect2) -> Vector2:
+	if rock_contact_anchors.has(source): return rock_contact_anchors[source]
+	if rock_image == null: rock_image = ROCKS.get_image()
+	var bottom := 0
+	for y in range(int(source.size.y) - 1, -1, -1):
+		var found := false
+		for x in range(int(source.size.x)):
+			if rock_image.get_pixel(int(source.position.x) + x, int(source.position.y) + y).a >= 0.6:
+				found = true
+				break
+		if found:
+			bottom = y
+			break
+	var anchor := Vector2(0.5, float(bottom + 1) / source.size.y)
+	rock_contact_anchors[source] = anchor
+	return anchor
+
 func _draw_building_label(canvas: CanvasItem, module: Dictionary, hatch: Vector2, scale: float) -> void:
 	var center := _point(module.point, hatch, scale) + Vector2(0, module.width * 0.15) * scale
 	var font := ThemeDB.fallback_font
@@ -171,8 +190,11 @@ func draw(canvas: CanvasItem, viewport_size: Vector2, hatch: Vector2, scale: flo
 		var variant: int = rock.variant
 		var source := Rect2(Vector2(variant % 4, floori(float(variant) / 4)) * cell, cell)
 		var feet := _point(rock.point, hatch, scale)
-		_draw_ground_contact(canvas, feet, float(rock.width) * 0.70 * scale, scale)
-		_sprite(canvas, ROCKS, source, feet, float(rock.width) * scale, Vector2(0.5, 0.9), Color("ad7056"))
+		var anchor := _rock_anchor(source)
+		var area := _sprite_area(source, feet, float(rock.width) * scale, anchor)
+		_draw_ground_tint(canvas, feet, Vector2(area.size.x * 0.30, area.size.x * 0.075), Color("3c211f55"))
+		# Separate cache from building atlas regions.
+		_sprite(canvas, ROCKS, source, feet, float(rock.width) * scale, anchor, Color("ad7056"))
 	_prepare_base_images()
 	for module in BUILDINGS:
 		if module.action in hidden_services:

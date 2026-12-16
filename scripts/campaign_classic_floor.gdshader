@@ -159,10 +159,12 @@ void fragment() {
     vec2 headlamp_delta = world_xz - headlamp_origin;
     float reach = dot(headlamp_delta, headlamp_axis);
     float side = abs(dot(headlamp_delta, vec2(-headlamp_axis.y, headlamp_axis.x)));
-    float spread = 3.0 + max(reach, 0.0) * 0.31;
-    float headlamp = smoothstep(0.0, 4.0, reach) * (1.0 - smoothstep(7.0, 32.0, reach))
+    float spread = 5.0 + max(reach, 0.0) * 0.42;
+    float headlamp = smoothstep(0.0, 4.0, reach) * (1.0 - smoothstep(12.0, 48.0, reach))
         * (1.0 - smoothstep(spread * 0.20, spread, side)) * headlamp_strength;
-    vec3 headlamp_glow = mix(rock, vec3(0.32), 0.35) * vec3(0.78, 0.87, 1.0) * headlamp;
+    // Soft near-field fill keeps the explorer's feet and nearby rock readable.
+    float helmet_fill = (1.0 - smoothstep(3.0, 29.0, length(headlamp_delta))) * headlamp_strength * 0.85;
+    vec3 headlamp_glow = mix(rock, vec3(0.32), 0.35) * vec3(0.88, 0.93, 1.0) * max(headlamp, helmet_fill) * 1.35;
     vec3 base_glow = vec3(0.0);
     if (base_lights_enabled) {
         float access = 1.0 - smoothstep(2.0, 27.0, distance(world_xz, base_access_light));

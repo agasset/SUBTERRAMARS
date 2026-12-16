@@ -28,6 +28,7 @@ var combat_warning_left := 0.0
 var combat_alarm_left := 0.0
 var radar_ping_left: float = 0.0
 const RADAR_RANGE: float = 225.0
+const RADAR_DISPLAY_RANGE: float = 675.0
 const RADAR_BEARINGS := ["EST", "SUD-EST", "SUD", "SUD-OEST", "OEST", "NORD-OEST", "NORD", "NORD-EST"]
 var roam_clock := 22.0
 const ARMOR_START: int = 2
@@ -953,61 +954,84 @@ func _radar_direction(game, target: Vector2) -> int:
 	var bearing: Vector2 = game._world_to_screen(target) - game._world_to_screen(game.unit_position)
 	return posmod(roundi(bearing.angle() / (TAU / 8.0)), 8)
 
-func _radar_echo(center: Vector2, radius: float, distance: float, direction: int) -> Vector2:
-	var angle := PI + PI * (float(direction) + 0.5) / 8.0
-	return center + Vector2.from_angle(angle) * clampf(distance / RADAR_RANGE * radius, 6.0, radius)
+func _radar_echo(game, center: Vector2, radius: float, target: Vector2) -> Vector2:
+	var bearing: Vector2 = game._world_to_screen(target) - game._world_to_screen(game.unit_position)
+	var distance: float = game.unit_position.distance_to(target)
+	return center + bearing.normalized() * clampf(distance / RADAR_DISPLAY_RANGE * radius, 0.0, radius)
 
 func draw_radar(game, canvas: CanvasItem) -> void:
 	if game.surface_mode or game.taking_field_photo or game.world.is_empty():
 		return
-	var hint: Dictionary = radar_hint(game)
 	var width: float = game.CORPSE_NOTICE_SIZE.x
 	var height: float = game.CORPSE_NOTICE_SIZE.y
 	var origin := Vector2.ZERO
 	var panel := Rect2(origin, Vector2(width, height))
-	var center := origin + Vector2(width * 0.5, height - 23.0)
-	var radius := 68.0
+	var center := origin + Vector2(width * 0.5, (height - 4.0) * 0.5)
+	var radius := minf(width * 0.5 - 8.0, (height - 42.0) * 0.5)
 	canvas.draw_rect(panel, Color("07131f"))
 	canvas.draw_rect(panel, Color("366780"), false, 2.0)
 	for fraction: float in [0.35, 0.68, 1.0]:
-		canvas.draw_arc(center, radius * fraction, PI, TAU, 48, Color("3299d1"), 1.4, true)
-	for division in range(9):
-		var ray := Vector2.from_angle(PI + PI * division / 8.0)
+		canvas.draw_arc(center, radius * fraction, 0.0, TAU, 64, Color("3299d1"), 1.4, true)
+	for division in range(8):
+		var ray := Vector2.from_angle(TAU * division / 8.0)
 		canvas.draw_line(center + ray * 7.0, center + ray * radius, Color("23577b"), 1.0, true)
-	var sweep := PI + fposmod(float(game.fauna_time) * 1.8, PI)
-	var trailing := maxf(PI, sweep - 0.24)
+	var sweep := fposmod(float(game.fauna_time) * 1.8, TAU)
+	var trailing := sweep - 0.24
 	var tip := center + Vector2.from_angle(sweep) * radius
 	if sweep > trailing:
 		canvas.draw_colored_polygon(PackedVector2Array([center, center + Vector2.from_angle(trailing) * radius, tip]), Color("269ce84d"))
 	canvas.draw_line(center, tip, Color("77dfff"), 1.5, true)
 	canvas.draw_circle(center, 2.5, Color("77dfff"), true, -1.0, true)
 	var caption := "SENSE CONTACTE"
-	if not hint.is_empty():
-		var direction := int(hint.direction)
-		var distance := float(hint.distance)
-		var echo := _radar_echo(center, radius, distance, direction)
-		var pulse := 0.75 + 0.25 * sin(float(game.fauna_time) * 8.0)
-		canvas.draw_circle(echo, 6.0, Color(0.25, 0.74, 1.0, pulse * 0.30), true, -1.0, true)
-		canvas.draw_circle(echo, 2.8, Color(0.72, 0.96, 1.0, pulse), true, -1.0, true)
-		caption = "%d u · %s" % [roundi(distance), RADAR_BEARINGS[direction]]
+	var contacts := 0
+	var predators: Dictionary = game.world.get("predators_v1", {})
+	for enemy: Dictionary in predators.values():
+		if float(enemy.hp) <= 0.0:
+			continue
+		var point: Vector2 = enemy.position
+		var distance: float = game.unit_position.distance_to(point)
+		if distance > RADAR_DISPLAY_RANGE:
+			continue
+		var tint := Color("f56d70") if bool(enemy.get("alert", false)) else Color("ffc477")
+		if not game._is_revealed(point): tint = Color("eeeeee")
+		canvas.draw_circle(_radar_echo(game, center, radius, point), 3.0, tint, true, -1.0, true)
+		contacts += 1
+	for room in game.fauna_sites:
+		if predators.has(room) or str(game.fauna_species_by_room.get(room, "")).begins_with("depredador_"):
+			continue
+		var point: Vector2 = game._fauna_position(int(room))
+		var distance: float = game.unit_position.distance_to(point)
+		if distance > RADAR_DISPLAY_RANGE:
+			continue
+		var tint := Color("83e59b") if game.seen_fauna.has(room) else Color("eeeeee")
+		canvas.draw_circle(_radar_echo(game, center, radius, point), 2.8, tint, true, -1.0, true)
+		contacts += 1
+	if contacts > 0:
+		caption = "%d CONTACTES · 675 u" % contacts
 	var heading := "RADAR DE PROXIMITAT"
 	var heading_color := Color("86c7ec")
 	var corpse: Dictionary = game.world.get("dead_explorer_v1", {})
 	if corpse.has("position") and not bool(corpse.get("recovered", false)):
 		var body_position: Vector2 = corpse.position
 		var distance: float = game.unit_position.distance_to(body_position)
-		if distance <= RADAR_RANGE:
-			var direction := _radar_direction(game, body_position)
-			var echo := _radar_echo(center, radius, distance, direction)
-			heading_color = Color("ffc477")
-			canvas.draw_polyline(PackedVector2Array([
-				echo + Vector2.UP * 5.0, echo + Vector2.RIGHT * 5.0,
-				echo + Vector2.DOWN * 5.0, echo + Vector2.LEFT * 5.0,
-				echo + Vector2.UP * 5.0,
-			]), heading_color, 1.5, true)
-			heading = "ASTRONAUTA · %d u · %s" % [roundi(distance), RADAR_BEARINGS[direction]]
-			if hint.is_empty():
-				caption = "SENSE CONTACTE HOSTIL"
+		var direction := _radar_direction(game, body_position)
+		var echo := _radar_echo(game, center, radius, body_position)
+		heading_color = Color("ffd35a")
+		var pulse: float = 0.5 + 0.5 * sin(float(game.fauna_time) * 3.0)
+		canvas.draw_circle(echo, 7.0 + pulse * 2.0, Color(1.0, 0.82, 0.35, 0.35 + pulse * 0.35), false, 1.0, true)
+		canvas.draw_circle(echo + Vector2(0, -1), 4.0, heading_color, true, -1.0, true)
+		canvas.draw_rect(Rect2(echo + Vector2(-2, 1), Vector2(4, 4)), heading_color)
+		for eye: float in [-1.6, 1.6]:
+			canvas.draw_circle(echo + Vector2(eye, -1), 0.9, Color("07131f"))
+		heading = "COS · %d u · %s" % [roundi(distance), RADAR_BEARINGS[direction]]
+		if distance > RADAR_DISPLAY_RANGE:
+			heading += " +"
+	var facing: Vector2 = game._world_to_screen(game.unit_position + game.explorer_facing) - game._world_to_screen(game.unit_position)
+	var forward := facing.normalized()
+	if forward.is_zero_approx():
+		forward = Vector2.DOWN
+	var side := forward.orthogonal()
+	canvas.draw_colored_polygon(PackedVector2Array([center + forward * 6.0, center - forward * 4.0 + side * 3.5, center - forward * 2.0, center - forward * 4.0 - side * 3.5]), Color("77dfff"))
 	canvas.draw_string(ThemeDB.fallback_font, origin + Vector2(9, 15), heading, HORIZONTAL_ALIGNMENT_CENTER, width - 18, 10, heading_color)
 	canvas.draw_rect(Rect2(origin + Vector2(3, height - 20), Vector2(width - 6, 17)), Color("103f66"))
 	canvas.draw_string(ThemeDB.fallback_font, origin + Vector2(9, height - 7), caption, HORIZONTAL_ALIGNMENT_CENTER, width - 18, 10, Color("bcefff"))
