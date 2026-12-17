@@ -3,6 +3,8 @@ extends Node
 
 var enabled := true
 var breathing_enabled := true
+var breathing_volume: float = 1.0
+var visor_effects_enabled: bool = true
 var heartbeat_enabled := true
 var distress_enabled := true
 var footstep_volume := 1.0
@@ -56,6 +58,8 @@ func _ready() -> void:
 
 	if settings.load(_settings_path()) == OK:
 		breathing_enabled = bool(settings.get_value("audio", "breathing_enabled", true))
+		breathing_volume = clampf(float(settings.get_value("audio", "breathing_volume", 1.0)), 0.0, 1.0)
+		visor_effects_enabled = bool(settings.get_value("visual", "visor_effects", true))
 		heartbeat_enabled = bool(settings.get_value("audio", "heartbeat_enabled", true))
 		distress_enabled = bool(settings.get_value("audio", "distress_enabled", true))
 		footstep_volume = clampf(float(settings.get_value("audio", "footstep_volume", 1.0)), 0.0, 1.0)
@@ -261,6 +265,8 @@ func _save_settings() -> void:
 	settings.set_value("audio", "heartbeat_enabled", heartbeat_enabled)
 	settings.set_value("audio", "distress_enabled", distress_enabled)
 	settings.set_value("audio", "footstep_volume", footstep_volume)
+	settings.set_value("audio", "breathing_volume", breathing_volume)
+	settings.set_value("visual", "visor_effects", visor_effects_enabled)
 	settings.save(_settings_path())
 
 func set_output_device(device: String) -> void:
@@ -510,18 +516,18 @@ func _process(delta: float) -> void:
 		if game.moving and game._running_now(): exertion = maxf(exertion, 0.65)
 		var strain: float = clampf(exertion + _oxygen_stress * (1.0 - exertion * 0.45), 0.0, 1.0)
 		_breath_clock -= delta
-		if not breathing_enabled:
+		if not breathing_enabled or breathing_volume <= 0.0:
 			_breath_player.stop()
 		elif _breath_clock <= 0.0 and not _breath_player.playing:
 			_breath_player.stream = _gasp_stream if distress_enabled and oxygen_ratio < 0.10 else _normal_breath
-			_breath_player.volume_db = lerpf(-24.0, -6.0, strain)
+			_breath_player.volume_db = lerpf(-34.0, -14.0, strain) + linear_to_db(maxf(breathing_volume, 0.001))
 			_breath_player.pitch_scale = lerpf(0.85, 1.45, strain) * randf_range(0.94, 1.06)
 			_breath_player.play()
 			_breath_clock = lerpf(4.0, 1.0, strain) * randf_range(0.88, 1.12)
 		if heartbeat_enabled and oxygen_ratio < 0.15:
 			_heart_clock -= delta
 			if _heart_clock <= 0.0 and not _heart_player.playing:
-				_heart_player.volume_db = lerpf(-15.0, -25.0, oxygen_ratio / 0.15)
+				_heart_player.volume_db = lerpf(-21.0, -31.0, oxygen_ratio / 0.15)
 				_heart_player.play()
 				_heart_clock = lerpf(0.48, 0.85, oxygen_ratio / 0.15)
 		else:
@@ -555,7 +561,11 @@ func _process(delta: float) -> void:
 		play("scan")
 		scan_clock = 0.55
 
-	if game.rockfall_clear_remaining > 0 and tool_clock <= 0:
+	if game.mining_cave >= 0 and tool_clock <= 0:
+		play("tool")
+		tool_clock = 0.55
+
+	elif game.rockfall_clear_remaining > 0 and tool_clock <= 0:
 		play("rockfall")
 		tool_clock = 0.55
 
@@ -634,3 +644,12 @@ func play_movement_step(running: bool) -> void:
 	voice.volume_db = (-25.0 if running else -29.0) + linear_to_db(footstep_volume) + randf_range(-1.5, 1.0)
 	voice.pitch_scale = randf_range(0.96, 1.04)
 	voice.play()
+
+func set_breathing_volume(value: float) -> void:
+	breathing_volume = clampf(value, 0.0, 1.0)
+	if is_instance_valid(_breath_player): _breath_player.stop()
+	_save_settings()
+
+func set_visor_effects(value: bool) -> void:
+	visor_effects_enabled = value
+	_save_settings()

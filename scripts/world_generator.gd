@@ -67,6 +67,15 @@ static func generate(seed_value: int, final_level: bool = false, biome: int = 1,
 	var geometry: Array[Dictionary] = []
 	for i in range(count):
 		geometry.append(_cave_shape(seed_value, i, style, biome, final_level, larger_rooms))
+	# Reserve one larger workshop chamber before placement and routing.
+	if biome in BASE_BIOMES and not final_level:
+		var workshop: Dictionary = geometry[2]
+		var enlarged: PackedVector2Array = workshop.contour.duplicate()
+		for i in range(enlarged.size()): enlarged[i] *= 1.55
+		workshop["contour"] = enlarged
+		workshop["radius"] = float(workshop.radius) * 1.55
+		workshop["bound_radius"] = float(workshop.bound_radius) * 1.55
+		geometry[2] = workshop
 	var generated: Dictionary = {}
 	var used_fallback := false
 	var attempts := 0
@@ -294,13 +303,7 @@ static func _assemble_layout(seed_value: int, points: Array[Vector2], shapes: Ar
 	# En nivells sense base conservem la seleccio anterior.
 	var root := 0
 	if biome in BASE_BIOMES and not final_level:
-		var found_large := false
-		for i in range(points.size()):
-			if int(shapes[i].size_class) != 2:
-				continue
-			if not found_large or points[i].x < points[root].x:
-				root = i
-				found_large = true
+		root = 2
 	else:
 		for i in range(points.size()):
 			if points[i].x < points[root].x:

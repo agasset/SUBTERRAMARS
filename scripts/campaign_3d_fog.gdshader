@@ -36,6 +36,7 @@ uniform float texture_scale = 0.035;
 uniform float stone_grade = 0.0;
 uniform float rock_detail = 0.0;
 uniform float wall_bounce = 0.0;
+uniform bool oxide_wall_lighting = false;
 varying vec2 world_xz;
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -175,6 +176,30 @@ void fragment() {
             base_glow += mix(rock, vec3(0.35), 0.5) * vec3(1.0, 0.72, 0.35) * lift * 0.98;
         }
         equipment_glow = headlamp_glow + base_glow;
+    }
+    // Oxidized caves: directional surface response using procedural world normals.
+    if (oxide_wall_lighting && !floor_surface && !helmet_view && use_texture) {
+        vec3 n = normalize(world_normal);
+        vec2 delta = world_xz - headlamp_origin;
+        float forward = dot(delta, headlamp_axis);
+        float side = abs(dot(delta, vec2(-headlamp_axis.y, headlamp_axis.x)));
+        float spread = 5.0 + max(forward, 0.0) * 0.52;
+        vec3 to_helmet = vec3(-delta.x, 7.0 - world_pos.y, -delta.y);
+        float incidence = abs(dot(n, normalize(to_helmet + vec3(0.0001))));
+        float beam = smoothstep(0.0, 3.0, forward) * (1.0 - smoothstep(18.0, 58.0, length(to_helmet)))
+            * (1.0 - smoothstep(spread * 0.18, spread, side)) * headlamp_strength;
+        vec3 wall_light = vec3(0.90, 0.95, 1.0) * beam * mix(0.18, 1.0, incidence) * 1.15;
+        for (int i = 0; i < lamp_count; i++) {
+            vec4 source = lamp_pools[i];
+            vec3 ray = vec3(source.x - world_xz.x, 7.0 - world_pos.y, source.y - world_xz.y);
+            float attenuation = 1.0 - smoothstep(0.0, 1.0, length(ray) / max(source.z, 1.0));
+            wall_light += vec3(1.0, 0.79, 0.55) * attenuation * source.w * mix(0.12, 0.75, abs(dot(n, normalize(ray + vec3(0.0001)))));
+        }
+        if (base_lights_enabled) {
+            wall_light += vec3(1.0, 0.64, 0.32) * (1.0 - smoothstep(2.0, 32.0, length(vec3(world_xz - base_access_light, world_pos.y - 7.0)))) * 0.6;
+            wall_light += vec3(0.26, 0.72, 0.90) * (1.0 - smoothstep(2.0, 24.0, length(vec3(world_xz - base_equipment_light, world_pos.y - 7.0)))) * 0.4;
+        }
+        equipment_glow += rock * min(wall_light, vec3(1.35));
     }
     EMISSION = equipment_glow + mineral_reflection + portal_floor_glow + reflected_wall_light + glow
         + ((helmet_view || (cool_material && floor_surface)) ? local_glow : vec3(0.0));

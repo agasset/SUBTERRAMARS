@@ -572,43 +572,40 @@ func room_lamp_layout(game: Node, room: Dictionary) -> Array[Vector2]:
 			var point := center + vertex * float(fraction)
 			if game._room_3d_lamp_is_clear(point, room):
 				candidates.append(point)
-	var target: int = mini(4, game._room_lamp_target(room) + 1)
-	var spacing: float = maxf(31.0, float(room.radius) * 0.58)
-	while result.size() < target and not candidates.is_empty():
+	# Sample the interior, not just the perimeter. Prefer strict clearances,
+	# then compact placements when the room is cluttered.
+	var bounds := Rect2(center, Vector2.ZERO)
+	for vertex in contour:
+		bounds = bounds.expand(center + vertex)
+	var cell: float = maxf(8.0, maxf(bounds.size.x, bounds.size.y) / 30.0)
+	var samples: Array[Vector2] = []
+	for y in range(ceili(bounds.size.y / cell)):
+		for x in range(ceili(bounds.size.x / cell)):
+			var point: Vector2 = bounds.position + (Vector2(x,y) + Vector2(0.5,0.5)) * cell
+			if not Geometry2D.is_point_in_polygon(point - center, contour): continue
+			samples.append(point)
+			if room_lamp_is_clear(game, room, point, true): candidates.append(point)
+	var target: int = clampi(ceili(samples.size() * cell * cell / 5500.0), 1, 8)
+	var uncovered: Array[Vector2] = samples.duplicate()
+	while result.size() < 8 and not candidates.is_empty():
+		if result.size() >= target and uncovered.size() <= samples.size() * 0.12: break
 		var best := Vector2.INF
 		var best_score := -INF
 		for point in candidates:
 			var distance := INF
-			for anchor in result:
-				distance = minf(distance, point.distance_to(anchor))
-			if distance < spacing: continue
-			var score := point.distance_to(center) if result.is_empty() else distance
+			for anchor in result: distance = minf(distance, point.distance_to(anchor))
+			if distance < 25.0: continue
+			var gain := 0
+			for sample in uncovered:
+				if point.distance_squared_to(sample) <= 48.0 * 48.0: gain += 1
+			var score: float = float(gain) + minf(distance, 100.0) * 0.005
 			if score > best_score:
 				best = point
 				best_score = score
 		if not best.is_finite(): break
 		result.append(best)
 		candidates.erase(best)
-	if result.is_empty():
-		# Irregular or cluttered rooms can miss every point on the normal ring.
-		var bounds := Rect2(center, Vector2.ZERO)
-		for vertex in room.contour:
-			bounds = bounds.expand(center + Vector2(vertex))
-		var cell: float = minf(4.0, float(game.world.cell_size))
-		var start := Vector2i((bounds.position / cell).floor())
-		var finish := Vector2i((bounds.end / cell).ceil())
-		var best := Vector2.INF
-		var best_distance := INF
-		for compact in [false, true]:
-			for y in range(start.y, finish.y):
-				for x in range(start.x, finish.x):
-					var point := (Vector2(x, y) + Vector2(0.5, 0.5)) * cell
-					var distance := point.distance_squared_to(center)
-					if distance < best_distance and game._room_3d_lamp_is_clear(point, room, compact):
-						best = point
-						best_distance = distance
-			if best.is_finite(): break
-		if best.is_finite(): result.append(best)
+		uncovered = uncovered.filter(func(sample: Vector2) -> bool: return sample.distance_squared_to(best) > 48.0 * 48.0)
 	if result.is_empty(): result.append(wall_lamp_anchor(game, room))
 	room_lamp_layout_cache[id] = result
 	return result
@@ -1115,6 +1112,8 @@ func _apply_materials() -> void:
 			mat.set_shader_parameter("rock_texture",tex)
 			mat.set_shader_parameter("use_texture",not diagnostic and tex != null)
 			mat.set_shader_parameter("floor_surface",surface == 0)
+			if surface != 0:
+				mat.set_shader_parameter("oxide_wall_lighting", biome == 1 and not diagnostic)
 			mat.set_shader_parameter("cool_material", cool)
 			if cool:
 				mat.set_shader_parameter("cool_portal_colour", cool_portal_colour(biome))

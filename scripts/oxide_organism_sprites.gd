@@ -262,6 +262,10 @@ static func draw(canvas: CanvasItem, anchor: Vector2, id: String, extent: float,
 	size *= _species_scale(id)
 	if id.contains("~"):
 		tint *= [Color("f7ddc5"), Color.WHITE, Color("dce9ef")][variant]
+	var oxide: bool = FLORA_A.has(family) or FLORA_B.has(family) or FAUNA_A.has(family) or FAUNA_B.has(family)
+	if oxide and not centered and clock >= 0.0 and (plant or motion < 0.08):
+		var breath: float = sin(clock * (1.6 if plant else 2.8) + float(posmod(hash(id), 17)))
+		size.y *= 1.0 + breath * (0.025 if plant else 0.018)
 	var footing := Vector2(0.5, 0.5 if centered else (0.95 if plant else 1.0))
 	var ground := anchor
 	if not plant and not centered:

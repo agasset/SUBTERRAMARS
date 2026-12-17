@@ -35,7 +35,7 @@ const SERVICE_ENTRIES := [
 	{"source": Rect2(55,92,333,299), "point": Vector2(-350,-302), "width":142.0, "action":"relics", "label":"RELÍQUIES"},
 	{"source": Rect2(1367,52,371,363), "point": Vector2(350,-302), "width":150.0, "action":"refinery", "label":"REFINADORA"},
 	{"source": Rect2(27,495,398,341), "point": Vector2(-358,198), "width":145.0, "action":"storage", "label":"MAGATZEM"},
-	{"source": Rect2(452,113,424,300), "point": Vector2(151,172), "width":115.0, "action":"rest", "label":"DESCANS", "tint":Color("b1cfcd")},
+	{"source": Rect2(452,113,424,300), "point": Vector2(151,172), "width":150.0, "action":"rest", "label":"DESCANS", "tint":Color("b1cfcd")},
 	{"point": Vector2(307,186), "width":170.0, "action":"portals", "label":"PORTALS"},
 ]
 const BUILDINGS := MODULE_ENTRIES + SERVICE_ENTRIES
@@ -212,7 +212,7 @@ func draw(canvas: CanvasItem, viewport_size: Vector2, hatch: Vector2, scale: flo
 			_sprite(canvas, PORTAL_ATLAS, PORTAL_REGIONS[portal_state], feet, module.width * scale)
 		else:
 			_sprite(canvas, BASE_ATLAS, module.source, feet, module.width * scale, Vector2(0.5, 0.96), module.get("tint", Color.WHITE))
-	for lamp in [Vector2(-261, -91), Vector2(261, -91), Vector2(-118, 101), Vector2(111, 101)]:
+	for lamp in [Vector2(-261, -91), Vector2(261, -91), Vector2(-118, 101), Vector2(245, 220)]:
 		var feet := _point(lamp, hatch, scale)
 		_draw_ground_tint(canvas, feet, Vector2(19, 8) * scale, Color("eda96445"))
 		_draw_ground_contact(canvas, feet, 12.0 * scale, scale)
