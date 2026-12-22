@@ -21,8 +21,11 @@ static func zone_index_at_depth(depth: int) -> int:
 static func equipment_level_cap(depth: int) -> int:
 	return EQUIPMENT_LEVEL_CAPS[zone_index_at_depth(depth)]
 
+static func starting_supplies_for_depth(depth: int) -> int:
+	return clampi(zone_index_at_depth(depth), 1, 5)
+
 static func order_for_seed(seed_value: int) -> Array:
-	var middle := [4,7,10,13]
+	var middle := [4,7,10,13,16]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([seed_value,"campaign_biome_order_v1"])
 	for i in range(middle.size()-1,0,-1):
@@ -30,15 +33,15 @@ static func order_for_seed(seed_value: int) -> Array:
 		var swap: int = middle[i]
 		middle[i] = middle[j]
 		middle[j] = swap
-	return [1] + middle + [16,19,20]
+	return [1] + middle + [19,20]
 
 static func valid_order(order: Array) -> bool:
 	for value in order:
 		if not value is int: return false
-	if order.size()!=8 or order[0]!=1 or order.slice(5)!=[16,19,20]: return false
-	var middle := order.slice(1,5)
+	if order.size()!=8 or order[0]!=1 or order.slice(6)!=[19,20]: return false
+	var middle := order.slice(1,6)
 	middle.sort()
-	return middle == [4,7,10,13]
+	return middle == [4,7,10,13,16]
 
 static func block_start(depth: int) -> int:
 	return clampi(depth,19,20) if depth>=19 else 1+floori(float(maxi(1,depth)-1)/3.0)*3
@@ -51,22 +54,28 @@ static func is_boundary(depth: int) -> bool:
 
 static func requirement(biome: int) -> String:
 	match biome:
-		1: return "Escàner biològic Nv. 2 operatiu"
+		1: return "Escàner Nv. 2 recomanat"
 		4: return "Capçal de precisió actiu · eina de mineria operativa"
 		16: return "Filtre de bioluminescència actiu · escàner operatiu"
 		19: return "Escàner biològic Nv. 3 operatiu"
 	return ""
 
-static func requirement_met(game, biome: int) -> bool:
-	var modifiers: Array = BIOME_PROTECTION.get(biome, [])
-	if not modifiers.is_empty():
-		if game.helmet_integrity <= 0.0 or game.suit_integrity <= 0.0 or game.boots_integrity <= 0.0:
-			return false
-		if game.equipped_modifiers.get("casc") != modifiers[0] or game.equipped_modifiers.get("vestit") != modifiers[1] or game.equipped_modifiers.get("botes") != modifiers[2]:
+static func required_modifiers(biome: int) -> Array:
+	var ids: Array = BIOME_PROTECTION.get(biome, []).duplicate()
+	match biome:
+		4: ids.append("mining_crystal")
+		16: ids.append("scanner_abyss")
+	return ids
+
+static func requirement_met(game, biome: int, allow_certified: bool = false) -> bool:
+	if game.helmet_integrity <= 0.0 or game.suit_integrity <= 0.0 or game.boots_integrity <= 0.0:
+		return false
+	for id in required_modifiers(biome):
+		var slot: String = game.EQUIPMENT_MODIFIERS[id][0]
+		if game.equipped_modifiers.get(slot) != id and not (allow_certified and game.owned_modifiers.has(id)):
 			return false
 	match biome:
-		1: return game.bio_scanner_tier>=1 and game.bio_scanner_integrity>0
-		4: return game._modifier_protects("mineria","quars") and game.mining_tool_integrity>0
-		16: return game._modifier_protects("escaner","abyss") and game.bio_scanner_integrity>0
+		4: return game.mining_tool_integrity > 0
+		16: return game.bio_scanner_integrity > 0
 		19: return game.bio_scanner_tier>=2 and game.bio_scanner_integrity>0
 	return true

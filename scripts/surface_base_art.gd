@@ -1,8 +1,21 @@
 extends RefCounted
 
 # Passive exterior dressing. The elevator/player and all world state stay in main.
-const LANDSCAPE = preload("res://assets/textures/terreny_marcia_isometric.png")
+const LANDSCAPES := [
+	preload("res://assets/textures/terreny_marcia_isometric.png"),
+	preload("res://assets/textures/superficie_basalt.png"),
+	preload("res://assets/textures/superficie_dunes.png"),
+]
+const ROCK_TINTS := [Color("ad7056"), Color("875759"), Color("d19359")]
+
+static func landscape_index(seed_value: int) -> int:
+	return posmod(seed_value, LANDSCAPES.size())
 const BASE_ATLAS = preload("res://assets/sprites/base_superficie_v2.png")
+const SHUTTLE = preload("res://assets/sprites/nau_trasllat.png")
+const TRANSFER := {"point": Vector2(-182, -510), "width": 172.0, "label": "TRASLLAT"}
+var shuttle_image: Image
+# Exclou els marges amb píxels residuals gairebé transparents.
+const SHUTTLE_SOURCE := Rect2(332, 12, 1104, 842)
 const ROCKS = preload("res://assets/sprites/roques_variants.png")
 const LANTERN = preload("res://assets/sprites/fanals.png")
 
@@ -36,7 +49,7 @@ const SERVICE_ENTRIES := [
 	{"source": Rect2(1367,52,371,363), "point": Vector2(350,-302), "width":150.0, "action":"refinery", "label":"REFINADORA"},
 	{"source": Rect2(27,495,398,341), "point": Vector2(-358,198), "width":145.0, "action":"storage", "label":"MAGATZEM"},
 	{"source": Rect2(452,113,424,300), "point": Vector2(151,172), "width":150.0, "action":"rest", "label":"DESCANS", "tint":Color("b1cfcd")},
-	{"point": Vector2(307,186), "width":170.0, "action":"portals", "label":"PORTALS"},
+	{"point": Vector2(352,186), "width":170.0, "action":"portals", "label":"PORTALS"},
 ]
 const BUILDINGS := MODULE_ENTRIES + SERVICE_ENTRIES
 const WORKLIGHT_SOURCE := Rect2(1434,543,254,269)
@@ -53,6 +66,13 @@ func facility_texture(action: String) -> AtlasTexture:
 
 func module_action_at(point: Vector2, hatch: Vector2, scale: float, portal_state: int = 0, hidden_services: Array[String] = []) -> String:
 	_prepare_base_images()
+	var shuttle := _shuttle_area(hatch, scale)
+	if _label_rect(TRANSFER, hatch, scale).has_point(point):
+		return "transfer"
+	if shuttle.has_point(point):
+		var uv := (point - shuttle.position) / shuttle.size
+		if shuttle_image.get_pixelv(Vector2i(SHUTTLE_SOURCE.position + uv * SHUTTLE_SOURCE.size)).a >= 0.2:
+			return "transfer"
 	for index in range(BUILDINGS.size() - 1, -1, -1):
 		var module: Dictionary = BUILDINGS[index]
 		if module.action in hidden_services:
@@ -76,6 +96,10 @@ func _prepare_base_images() -> void:
 	if base_hit_image == null:
 		base_hit_image = BASE_ATLAS.get_image()
 		portal_hit_image = PORTAL_ATLAS.get_image()
+		shuttle_image = SHUTTLE.get_image()
+
+func _shuttle_area(hatch: Vector2, scale: float) -> Rect2:
+	return _sprite_area(SHUTTLE_SOURCE, _point(TRANSFER.point, hatch, scale), TRANSFER.width * scale, Vector2(0.5, 0.96))
 
 func _sprite_area(source: Rect2, feet: Vector2, width: float, anchor: Vector2) -> Rect2:
 	var size := Vector2(width, width * source.size.y / source.size.x)
@@ -97,6 +121,9 @@ func draw_elevator(canvas: CanvasItem, center: Vector2, width: float, exterior: 
 		_sprite(canvas,PORTAL_ATLAS,ELEVATOR_REGION,Vector2.ZERO,width,anchor)
 		canvas.draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE)
 
+var terrain_focus := Vector2(0.5, 0.5)
+var terrain_zoom := 1.0
+
 func _prepare_rocks(seed_value: int) -> void:
 	if decoration_seed == seed_value:
 		return
@@ -109,6 +136,9 @@ func _prepare_rocks(seed_value: int) -> void:
 		if Rect2(-385, -505, 770, 740).has_point(point):
 			continue
 		rocks.append({"point": point, "width": rng.randf_range(25, 55), "variant": rng.randi_range(0, 6)})
+	# Variació local sense consumir l'atzar del món ni canviar la posició dels edificis.
+	terrain_focus = Vector2(rng.randf_range(0.2, 0.8), rng.randf_range(0.2, 0.8))
+	terrain_zoom = rng.randf_range(1.0, 1.08)
 
 var ground_falloff: GradientTexture2D
 
@@ -167,24 +197,31 @@ func _rock_anchor(source: Rect2) -> Vector2:
 	rock_contact_anchors[source] = anchor
 	return anchor
 
-func _draw_building_label(canvas: CanvasItem, module: Dictionary, hatch: Vector2, scale: float) -> void:
+func _label_rect(module: Dictionary, hatch: Vector2, scale: float) -> Rect2:
 	var center := _point(module.point, hatch, scale) + Vector2(0, module.width * 0.15) * scale
-	var font := ThemeDB.fallback_font
+	var font := preload("res://scripts/interface_theme.gd").body_font()
 	var font_size := roundi(11 * clampf(scale, 0.95, 1.8))
-	var width := font.get_string_size(module.label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 16
-	var plate := Rect2(center - Vector2(width, font_size + 8) * 0.5, Vector2(width, font_size + 8))
+	var width := font.get_string_size(tr(module.label), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 16
+	return Rect2(center - Vector2(width, font_size + 8) * 0.5, Vector2(width, font_size + 8))
+
+func _draw_building_label(canvas: CanvasItem, module: Dictionary, hatch: Vector2, scale: float) -> void:
+	var plate := _label_rect(module, hatch, scale)
+	var font_size := int(plate.size.y) - 8
 	canvas.draw_rect(plate, Color("141e26ef"))
 	canvas.draw_rect(plate, Color("6b8990"), false)
-	canvas.draw_string(font, Vector2(plate.position.x, center.y + font_size * 0.34), module.label,
-		HORIZONTAL_ALIGNMENT_CENTER, width, font_size, Color("d3e6e8"))
+	canvas.draw_string(preload("res://scripts/interface_theme.gd").body_font(), Vector2(plate.position.x, plate.get_center().y + font_size * 0.34), canvas.tr(module.label),
+		HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, font_size, Color("d3e6e8"))
 
-func draw(canvas: CanvasItem, viewport_size: Vector2, hatch: Vector2, scale: float, seed_value: int, portal_state: int, hidden_services: Array[String] = []) -> void:
-	var image_size := Vector2(LANDSCAPE.get_size())
-	var projected_size := image_size * Vector2(1.0, 0.76)
-	var cover := maxf(viewport_size.x / projected_size.x, viewport_size.y / projected_size.y)
-	var backdrop_size := projected_size * cover
-	canvas.draw_texture_rect(LANDSCAPE, Rect2((viewport_size - backdrop_size) * 0.5, backdrop_size), false)
+func draw_ground(canvas: CanvasItem, viewport_size: Vector2, hatch: Vector2, scale: float, seed_value: int) -> void:
 	_prepare_rocks(seed_value)
+	var terrain := landscape_index(seed_value)
+	var landscape: Texture2D = LANDSCAPES[terrain]
+	var projected_size := Vector2(landscape.get_size())
+	if terrain == 0:
+		projected_size.y *= 0.76
+	var cover := maxf(viewport_size.x / projected_size.x, viewport_size.y / projected_size.y)
+	var backdrop_size := projected_size * cover * terrain_zoom
+	canvas.draw_texture_rect(landscape, Rect2((viewport_size - backdrop_size) * terrain_focus, backdrop_size), false)
 	var cell := Vector2(ROCKS.get_size()) / Vector2(4, 2)
 	for rock in rocks:
 		var variant: int = rock.variant
@@ -194,8 +231,16 @@ func draw(canvas: CanvasItem, viewport_size: Vector2, hatch: Vector2, scale: flo
 		var area := _sprite_area(source, feet, float(rock.width) * scale, anchor)
 		_draw_ground_tint(canvas, feet, Vector2(area.size.x * 0.30, area.size.x * 0.075), Color("3c211f55"))
 		# Separate cache from building atlas regions.
-		_sprite(canvas, ROCKS, source, feet, float(rock.width) * scale, anchor, Color("ad7056"))
+		_sprite(canvas, ROCKS, source, feet, float(rock.width) * scale, anchor, ROCK_TINTS[terrain])
+
+func draw(canvas: CanvasItem, viewport_size: Vector2, hatch: Vector2, scale: float, seed_value: int, portal_state: int, hidden_services: Array[String] = []) -> void:
+	draw_ground(canvas, viewport_size, hatch, scale, seed_value)
 	_prepare_base_images()
+	var shuttle := _shuttle_area(hatch, scale)
+	_draw_ground_tint(canvas, shuttle.get_center() + Vector2(0, shuttle.size.y * 0.24), shuttle.size * Vector2(0.53, 0.27), Color("28161aa0"))
+	_draw_sprite_contact(canvas, shuttle_image, SHUTTLE_SOURCE, shuttle)
+	canvas.draw_texture_rect_region(SHUTTLE, shuttle, SHUTTLE_SOURCE, Color.WHITE, false, true)
+	_draw_building_label(canvas, TRANSFER, hatch, scale)
 	for module in BUILDINGS:
 		if module.action in hidden_services:
 			continue
@@ -212,7 +257,7 @@ func draw(canvas: CanvasItem, viewport_size: Vector2, hatch: Vector2, scale: flo
 			_sprite(canvas, PORTAL_ATLAS, PORTAL_REGIONS[portal_state], feet, module.width * scale)
 		else:
 			_sprite(canvas, BASE_ATLAS, module.source, feet, module.width * scale, Vector2(0.5, 0.96), module.get("tint", Color.WHITE))
-	for lamp in [Vector2(-261, -91), Vector2(261, -91), Vector2(-118, 101), Vector2(245, 220)]:
+	for lamp in [Vector2(-261, -91), Vector2(261, -91), Vector2(-118, 101), Vector2(260, 242)]:
 		var feet := _point(lamp, hatch, scale)
 		_draw_ground_tint(canvas, feet, Vector2(19, 8) * scale, Color("eda96445"))
 		_draw_ground_contact(canvas, feet, 12.0 * scale, scale)

@@ -8,9 +8,10 @@ func _run() -> void:
 	var game = Harness.PreviewGame.new()
 	root.add_child(game)
 	game.set_process(false)
-	game.call("_new_world",134027)
-	while game.world.is_empty():
-		await process_frame
+	game._isolated_campaign_preview = true
+	assert(await game._new_world(134027))
+	# Reveal both discovery-gated facilities before checking every building.
+	game.known_martian_relics[0] = true
 	game.surface_mode = true
 	game.current_level = 0
 	game.game_audio.call("set_enabled",false)
@@ -47,6 +48,9 @@ func _run() -> void:
 			game.call("_input",click)
 			await process_frame
 			match module.action:
+				"rest":
+					assert(game.rest_room_dialog.visible)
+					game.rest_room_dialog.hide()
 				"portals":
 					assert(game.teleport_console_window.visible)
 					game.teleport_console_window.hide()
@@ -59,7 +63,7 @@ func _run() -> void:
 					menu.hide()
 				_:
 					assert(game.inventory_window.visible)
-					assert(game.inventory_tabs.current_tab == {"inventory": 3, "relics": 1, "catalog": 2, "equipment": 3, "research": 4}[module.action])
+					assert(game.inventory_tabs.current_tab == {"inventory": 0, "relics": 1, "catalog": 2, "equipment": 3, "research": 4}[module.action])
 					game.inventory_window.hide()
 			clicks += 1
 		assert(unchanged == var_to_bytes([game.world.seed, game.world.caves, game.world.corridors, game.unit_position, game.revealed_mask]))

@@ -121,11 +121,11 @@ static func facing_index(direction: Vector2) -> int:
 	return 3 if direction.x >= 0 else 2
 
 static func draw_animal(canvas: CanvasItem, base: Vector2, scale: float, recipe: Dictionary,
-		direction: Vector2, clock: float, walking: bool, colors: Array) -> void:
+		direction: Vector2, clock: float, walking: bool, colors: Array, ghost := false) -> void:
 	if recipe.has("body_plan"):
-		_draw_library_animal(canvas,base,scale,recipe,direction,clock,walking)
+		_draw_library_animal(canvas,base,scale,recipe,direction,clock,walking,ghost)
 		return
-	var tint := Color(colors[int(recipe.color)])
+	var tint := Color(0.72,0.9,0.96,0.52) if ghost else Color(colors[int(recipe.color)])
 	var unit := scale * (0.78 + 0.11 * int(recipe.size))
 	var facing := facing_index(direction)
 	var axis := Vector2(0.85 if facing in [0, 3] else -0.85, 0.5 if facing < 2 else -0.5)
@@ -204,10 +204,11 @@ static func _draw_library_plant(canvas: CanvasItem,base: Vector2,scale: float,r:
 		if int(r.glow)>0:
 			canvas.draw_circle(tip,2*scale,Color(tint,0.10+0.02*sin(clock)))
 
-static func _draw_library_animal(canvas: CanvasItem,base: Vector2,scale: float,r: Dictionary,direction: Vector2,clock: float,walking: bool) -> void:
+static func _draw_library_animal(canvas: CanvasItem,base: Vector2,scale: float,r: Dictionary,direction: Vector2,clock: float,walking: bool,ghost: bool) -> void:
 	var plan:=int(r.body_plan)
 	var adaptation:=int(r.adaptation)
 	var tint:=Library.tint(r)
+	if ghost: tint = Color(0.72,0.9,0.96,0.52)
 	var palette: Array=[tint,tint,tint,tint,tint,tint]
 	var core:=r.duplicate()
 	core.erase("body_plan")

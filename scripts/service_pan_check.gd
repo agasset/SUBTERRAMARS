@@ -30,6 +30,10 @@ func _run() -> void:
 	assert(game.defence_state.enabled)
 	assert(not game.defence_system.shield_inventory_toggle.visible)
 	game.oxygen_seconds=1.0
+	game.oxygen_cartridges=1
+	game._update_low_supply_warning(0)
+	assert(not game.warned_low_supplies.has(game.STRIP_OXYGEN_SLOT))
+	game.oxygen_cartridges=0
 	game._update_low_supply_warning(0)
 	assert(game.warned_low_supplies.has(game.STRIP_OXYGEN_SLOT))
 	game.oxygen_seconds=game._oxygen_capacity()

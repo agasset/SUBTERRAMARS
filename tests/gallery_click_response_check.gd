@@ -9,7 +9,7 @@ func run():
 	current_scene=game
 	while game.world.is_empty() or game._generation_busy: await process_frame
 	game.set_process(false)
-	game._descend_to_level_one()
+	await game._descend_to_level_one()
 	game.discovery_dialog.hide()
 	game.achievement_toast.hide()
 	game.flashlight_on=true

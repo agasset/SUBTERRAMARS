@@ -25,10 +25,12 @@ uniform vec2 beam_origin;
 uniform vec2 facing;
 uniform float beam_radius;
 uniform bool beam_on = false;
+uniform bool spatial_beam = false;
 uniform bool hostile_on = false;
 uniform vec2 hostile;
 uniform int light_count = 0;
 uniform vec2 lamps[32];
+uniform int fixture_bits = 0;
 uniform float radii[32];
 uniform vec4 inks[32];
 uniform int object_fill_count = 0;
@@ -94,17 +96,50 @@ void fragment() {
  vec3 col = texture(scene,SCREEN_UV).rgb;
  float illumination=preview_all_drawn_visible ? 0.46 : mix(0.72,0.27,dim);
  vec3 tint=vec3(0.0);
+ float glass=0.0;
+ float bloom=0.0;
+ float fixture_fill=0.0;
  for(int i=0;i<32;i++) {
   if(i>=light_count) break;
+  bool fixture=(fixture_bits & (1 << i)) != 0;
+  if (fixture) {
+   vec2 local=(p-lamps[i])/zoom;
+   float r2=dot(local,local);
+   if(r2<64.0) {
+    float power=smoothstep(0.0,0.58,inks[i].a)*smoothstep(1.6,3.2,zoom);
+    glass=max(glass,power*(1.0-smoothstep(1.4,2.1,r2)));
+    bloom=max(bloom,power*exp(-r2*0.095));
+   }
+  }
   vec2 d=(p-lamps[i])/vec2(radii[i],radii[i]*0.55);
   float strength=pow(max(0.0,1.0-length(d)),preview_all_drawn_visible ? 1.5 : 1.30);
   strength*=inks[i].a;
   strength*=0.97+0.03*sin(TIME*2.1+float(i)*1.7);
   if(strength>0.005) strength*=transmission(lamps[i],p);
+  // The spatial floor already blends the overlapping pools. Restore only
+  // the missing exposure here, once, even between closely spaced posts.
+  if(fixture) {
+   fixture_fill=max(fixture_fill,strength);
+   continue;
+  }
   illumination+=strength*(preview_all_drawn_visible ? 1.55 : 0.80);
   tint+=inks[i].rgb*strength*(preview_all_drawn_visible ? 0.05 : 0.075);
  }
+ illumination=max(illumination,mix(illumination,1.0,smoothstep(0.0,0.55,fixture_fill)));
  float beam=0.0;
+ // The 3D surfaces already carry the light. Adjust exposure only, without
+ // adding colour to empty pixels or expanding the discovery mask.
+ if(spatial_beam) {
+  vec2 offset=(p-beam_origin)/vec2(1.0,iso_vertical_ratio);
+  vec2 axis=normalize(facing+vec2(0.00001));
+  float along=dot(offset,axis);
+  float side=abs(dot(offset,vec2(-axis.y,axis.x)));
+  float width=8.0*zoom+max(0.0,along)*0.55;
+  float cone=(1.0-smoothstep(0.12,1.0,side/width))*smoothstep(0.0,8.0*zoom,along);
+  cone*=1.0-smoothstep(0.36,1.0,along/(beam_radius*2.0));
+  float local=1.0-smoothstep(3.0,26.0,length(offset)/zoom);
+  illumination=max(illumination,mix(illumination,1.0,max(cone,local*0.8)));
+ }
  if(beam_on) {
   vec2 delta=p-beam_origin;
   float dist=length(delta);
@@ -132,6 +167,10 @@ void fragment() {
  vec3 base=mix(col,col*0.86+shadow_ink*0.14,shade*0.52);
  vec3 lit=base*exposure+tint*0.70+vec3(0.02,0.35,0.40)*beam*(preview_all_drawn_visible ? 0.12 : 0.32);
  lit=mix(lit,vec3(0.08,0.68,0.76),beam*(preview_all_drawn_visible ? 0.04 : 0.15));
+ // Only restore bright pane pixels. The sprite pass owns the metalwork and wall cutout.
+ float pane=glass*smoothstep(0.48,0.85,col.g);
+ lit=max(lit,col*pane);
+ lit+=vec3(1.0,0.58,0.19)*bloom*0.24*smoothstep(0.04,0.24,col.r);
  // The explorer is already known: fog must not crop its elevated helmet.
  float explorer=1.0-smoothstep(0.75,1.0,length((p-helmet)/vec2(6.0*zoom,9.0*zoom)));
  fog=max(fog,explorer);

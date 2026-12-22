@@ -10,4 +10,4 @@ func _draw() -> void:
 	game._draw_signal_ranges(self)
 	game._draw_beacon_waves(game._world_to_screen(game.world.caves[game.world.entry].position), game._beacon_range() * game.zoom_level, game.ISO_VERTICAL_RATIO, game.LEVEL_EXIT_BEACON_COLOR, self)
 	for room in game.deployed_beacons:
-		game._draw_beacon_waves(game._world_to_screen(game.world.caves[room].position), game._beacon_range() * game.zoom_level, game.ISO_VERTICAL_RATIO, Color("abbeff"), self)
+		game._draw_beacon_waves(game._world_to_screen(game._deployed_beacon_position(room)), game._beacon_range() * game.zoom_level, game.ISO_VERTICAL_RATIO, Color("abbeff"), self)

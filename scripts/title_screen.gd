@@ -2,21 +2,28 @@ extends Control
 
 signal enter_requested(open_profiles: bool)
 signal options_requested
+signal hall_requested
+signal intro_requested
 
 const COVER := preload("res://assets/ui/portada_subterra_mars.png")
-const MENU_PLATE := preload("res://assets/ui/placa_menu_portada.png")
-const MENU_FONT := preload("res://assets/ui/subterra_display.ttf")
+const UI := preload("res://scripts/interface_theme.gd")
 const MARS_WORDMARK_CENTER := 0.252
 var menu_panel: PanelContainer
+var play: Button
+var reveal: Tween
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
+	add_cover(self)
+	_build_buttons()
+
+static func add_cover(parent: Control) -> void:
 	var backdrop := ColorRect.new()
 	backdrop.color = Color("100f18")
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(backdrop)
+	parent.add_child(backdrop)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var landscape := TextureRect.new()
@@ -24,24 +31,43 @@ func _ready() -> void:
 	landscape.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	landscape.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	landscape.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(landscape)
+	parent.add_child(landscape)
 	landscape.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+func _build_buttons() -> void:
 	menu_panel = PanelContainer.new()
 	menu_panel.custom_minimum_size.x = 300
-	menu_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var frame := UI.flat(Color("08151ef5"),Color("517888"))
+	frame.set_content_margin_all(12)
+	menu_panel.add_theme_stylebox_override("panel",frame)
 	add_child(menu_panel)
 	var contents := VBoxContainer.new()
 	contents.add_theme_constant_override("separation", 9)
 	menu_panel.add_child(contents)
-	var play := _add_menu_button(contents, "ENTRA AL JOC", true)
+	play = _add_menu_button(contents, "ENTRA AL JOC", true)
 	play.pressed.connect(func() -> void: enter_requested.emit(false))
 	_add_menu_button(contents, "PERFILS I PARTIDES").pressed.connect(func() -> void: enter_requested.emit(true))
+	_add_menu_button(contents, "SALÓ DE LA FAMA").pressed.connect(func() -> void: hall_requested.emit())
+	_add_menu_button(contents, "VEURE LA INTRODUCCIÓ").pressed.connect(func() -> void: intro_requested.emit())
 	_add_menu_button(contents, "OPCIONS").pressed.connect(func() -> void: options_requested.emit())
 	_add_menu_button(contents, "SURT DEL JOC").pressed.connect(func() -> void: get_tree().quit())
 	resized.connect(_layout_menu)
+	menu_panel.minimum_size_changed.connect(_layout_menu, CONNECT_DEFERRED)
 	_layout_menu.call_deferred()
-	play.grab_focus.call_deferred()
+	show_buttons(0.85)
+
+func hide_buttons() -> void:
+	if reveal: reveal.kill()
+	menu_panel.hide()
+	menu_panel.modulate.a = 0.0
+
+func show_buttons(delay := 0.0) -> void:
+	hide_buttons()
+	reveal = create_tween()
+	reveal.tween_interval(delay)
+	reveal.tween_callback(menu_panel.show)
+	reveal.tween_property(menu_panel,"modulate:a",1.0,0.45)
+	reveal.tween_callback(play.grab_focus)
 
 func _layout_menu() -> void:
 	var art_size := Vector2(COVER.get_size())
@@ -57,24 +83,10 @@ func _layout_menu() -> void:
 func _add_menu_button(parent: VBoxContainer, caption: String, primary: bool = false) -> Button:
 	var button := Button.new()
 	button.text = caption
-	button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	button.custom_minimum_size.y = 58 if primary else 52
-	button.add_theme_font_override("font", MENU_FONT)
-	button.add_theme_font_size_override("font_size", 16)
-	var texture_size := Vector2(MENU_PLATE.get_size())
-	var plate_region := Rect2(Vector2(0.0, texture_size.y * 0.10), texture_size * Vector2(1.0, 0.80))
-	var normal_tint := Color.WHITE if primary else Color("ac9c90")
-	var tints := {"normal": normal_tint, "hover": Color(1.18, 1.14, 1.09),
-		"pressed": Color("c29c7a"), "focus": Color(1.10, 1.04, 0.96)}
-	for state in tints:
-		var plate := StyleBoxTexture.new()
-		plate.texture = MENU_PLATE
-		plate.region_rect = plate_region
-		plate.modulate_color = tints[state]
-		plate.content_margin_left = 24
-		plate.content_margin_right = 24
-		button.add_theme_stylebox_override(state, plate)
-	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		button.add_theme_color_override(state, Color("fff0da") if primary else Color("dfc9b5"))
+	UI.action(button, false, UI.ButtonSkin.INDUSTRIAL if primary else UI.ButtonSkin.MECHANICAL)
+	button.add_theme_font_override("font",theme.get_font("title_font","Window"))
+	button.add_theme_font_size_override("font_size",19)
 	parent.add_child(button)
 	return button

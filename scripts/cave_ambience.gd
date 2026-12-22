@@ -61,7 +61,7 @@ static func draw_floor_relief(game, cave: Dictionary, tint: Color) -> void:
 		if meshes[i].get_surface_count()>0: game.draw_mesh(meshes[i],null if i==0 else texture,transform,tint)
 
 # Persistent deterministic placements; rendering never changes navigation.
-static func ensure(game) -> void:
+static func ensure(game, animated := false) -> void:
 	var room_profiles = preload("res://scripts/room_profile_distribution.gd")
 	room_profiles.ensure(game.world, game.current_level)
 	if game.world.has("ambience_v1"):
@@ -77,6 +77,7 @@ static func ensure(game) -> void:
 	var grid: Vector2i = game.world.grid_size
 	var step: float = game.world.cell_size
 	for cave in game.world.caves:
+		if animated: await game.get_tree().process_frame
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash([game.world.seed, cave.id, "biome_ambience_v1"])
 		var profile_name: String = room_profiles.profile(game.world, game.current_level, cave)

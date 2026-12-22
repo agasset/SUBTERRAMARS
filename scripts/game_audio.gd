@@ -2,6 +2,8 @@
 extends Node
 
 var enabled := true
+var dubbing_enabled := true
+var voice_volume := 1.0
 var breathing_enabled := true
 var breathing_volume: float = 1.0
 var visor_effects_enabled: bool = true
@@ -51,12 +53,20 @@ var cave_ambience_player: AudioStreamPlayer
 var water_ambience_player: AudioStreamPlayer
 var elevator_player: AudioStreamPlayer
 var elevator_fade: Tween
+var _chip_bus: StringName
+var _chip_reverb: AudioEffectReverb
+var _chip_pan: AudioEffectPanner
+var _chip_players: Array[AudioStreamPlayer] = []
+var wall_audio := preload("res://scripts/oxidized_wall_audio.gd").new()
+var gallery_wind := preload("res://scripts/oxidized_gallery_wind.gd").new()
 
 
 func _ready() -> void:
 	var settings := ConfigFile.new()
 
 	if settings.load(_settings_path()) == OK:
+		dubbing_enabled = bool(settings.get_value("audio", "dubbing_enabled", true))
+		voice_volume = clampf(float(settings.get_value("audio", "voice_volume", 1.0)), 0.0, 1.0)
 		breathing_enabled = bool(settings.get_value("audio", "breathing_enabled", true))
 		breathing_volume = clampf(float(settings.get_value("audio", "breathing_volume", 1.0)), 0.0, 1.0)
 		visor_effects_enabled = bool(settings.get_value("visual", "visor_effects", true))
@@ -78,6 +88,7 @@ func _ready() -> void:
 		if preferred_output_device in AudioServer.get_output_device_list():
 			AudioServer.output_device = preferred_output_device
 
+	_apply_voice_volume()
 	music_player = AudioStreamPlayer.new()
 	music_player.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(music_player)
@@ -110,6 +121,8 @@ func _ready() -> void:
 	_heart_player.stream = preload("res://assets/audio/effects/helmet_heartbeat.wav")
 	add_child(_heart_player)
 	cave_ambience_player = _ambience_player("cave_ambience")
+	add_child(wall_audio)
+	add_child(gallery_wind)
 	water_ambience_player = _ambience_player("water_ambience")
 
 	get_tree().node_added.connect(_node_added)
@@ -224,6 +237,21 @@ func _refresh_music_playback() -> void:
 		else:
 			music_player.stream_paused = true
 
+func _apply_voice_volume() -> void:
+	var bus := preload("res://scripts/dubbing.gd").ensure_bus()
+	AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(voice_volume,0.0001)))
+	AudioServer.set_bus_mute(bus, not dubbing_enabled or voice_volume==0.0)
+
+func set_dubbing_enabled(value: bool) -> void:
+	dubbing_enabled = value
+	_apply_voice_volume()
+	_save_settings()
+
+func set_voice_volume(value: float) -> void:
+	voice_volume = clampf(value,0.0,1.0)
+	_apply_voice_volume()
+	_save_settings()
+
 func set_music_volume(value: float) -> void:
 	music_volume = clampf(value, 0.0, 1.0)
 	_apply_music_volume()
@@ -260,6 +288,8 @@ func _save_settings() -> void:
 		music_volume
 	)
 	settings.set_value("audio", "output_device", preferred_output_device)
+	settings.set_value("audio", "dubbing_enabled", dubbing_enabled)
+	settings.set_value("audio", "voice_volume", voice_volume)
 
 	settings.set_value("audio", "breathing_enabled", breathing_enabled)
 	settings.set_value("audio", "heartbeat_enabled", heartbeat_enabled)
@@ -281,6 +311,9 @@ func set_enabled(value: bool) -> void:
 	enabled = value
 
 	if not enabled:
+		wall_audio.silence()
+		gallery_wind.silence()
+		_release_chip_audio()
 		for step_voice in _footstep_voices:
 			step_voice.stop()
 		for voice in voices:
@@ -295,21 +328,28 @@ func set_enabled(value: bool) -> void:
 # ============================================================
 
 func _node_added(node: Node) -> void:
-	if node is Button and get_parent().is_ancestor_of(node):
-		node.pressed.connect(
-			func() -> void:
-				play("ui")
-		)
+	if not (node is Button or node is TabBar): return
+	if not get_parent().is_ancestor_of(node): return
+	if node is Button:
+		if not node.button_down.is_connected(_key_sound):
+			node.button_down.connect(_key_sound)
+	elif node is TabBar and not node.tab_clicked.is_connected(_key_sound):
+		node.tab_clicked.connect(_key_sound)
 
+func _key_sound(_index := -1) -> void:
+	play("key")
 
 func _clip(kind: String) -> AudioStreamWAV:
 	if clips.has(kind):
 		return clips[kind]
 
 	var spec: Array = {
+		"key": [0.056, 340.0, 115.0],
 		"ui": [0.045, 750.0, 1050.0],
 		"denied": [0.22, 240.0, 130.0],
 		"scan": [0.12, 950.0, 1450.0],
+		"echo_metal": [2.4, 645.0, 645.0],
+		"echo_radio": [1.4, 920.0, 330.0],
 		"tool": [0.1, 110.0, 65.0],
 		"rockfall": [0.18, 180.0, 52.0],
 		"footstep": [0.07, 115.0, 78.0],
@@ -354,6 +394,19 @@ func _clip(kind: String) -> AudioStreamWAV:
 			* exp(-t * 2.0)
 		)
 
+		if kind == "echo_metal":
+			var seconds := float(i) / 22050.0
+			var hit := fposmod(seconds,0.28) if seconds < 0.84 else seconds-0.56
+			if seconds >= 1.65: hit = seconds-1.65 if seconds < 1.93 else seconds-1.93
+			value = (sin(phase)+0.4*sin(phase*2.71))*exp(-hit*18.0)*minf(1.0,hit*600.0)
+		elif kind == "echo_radio":
+			value = (sin(phase)*0.45+sin(i*0.81+sin(i*0.109)*30)*0.3)*sin(PI*t)*absf(sin(17*t))
+		elif kind == "key":
+			# Short switch snap followed by a damped, lower body resonance.
+			var snap := sin(i*1.37) * 0.6 + sin(i*0.81) * 0.4
+			value = snap * exp(-t*36.0) + sin(phase) * exp(-t*7.5) * 0.65
+			if t > 0.24:
+				value += sin((t-0.24)*125.0) * exp(-(t-0.24)*17.0) * 0.32
 		if kind == "tool" or kind == "photo":
 			value += (
 				sin(phase * 7.31)
@@ -395,6 +448,68 @@ func _effect_clip(kind: String) -> AudioStream:
 	return _clip(kind)
 
 
+func _release_chip_audio() -> void:
+	if _chip_players.is_empty(): return
+	for player in _chip_players:
+		player.stop()
+		player.queue_free()
+	_chip_players.clear()
+	var index := AudioServer.get_bus_index(_chip_bus)
+	if index > 0: AudioServer.remove_bus(index)
+
+func _exit_tree() -> void:
+	_release_chip_audio()
+
+func _prepare_chip_audio() -> void:
+	# Isolate the reflections from footsteps, voices and the rest of the mix.
+	_chip_bus = "WallChips_%d" % get_instance_id()
+	var index := AudioServer.bus_count
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(index,_chip_bus)
+	_chip_pan = AudioEffectPanner.new()
+	_chip_reverb = AudioEffectReverb.new()
+	_chip_reverb.dry = 1.0
+	_chip_reverb.damping = 0.62
+	AudioServer.add_bus_effect(index,_chip_pan)
+	AudioServer.add_bus_effect(index,_chip_reverb)
+	# Short granular attack with two rapidly damped, inharmonic resonances.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 572
+	var pcm := PackedByteArray()
+	pcm.resize(2*2646)
+	var previous := 0.0
+	for i in 2646:
+		var t := i/22050.0
+		var noise := rng.randf_range(-1.0,1.0)
+		var tap := (noise-previous*0.52)*exp(-125.0*t)*0.46
+		previous = noise
+		tap += (0.32*sin(TAU*614.0*t)+0.19*sin(TAU*1537.0*t))*exp(-58.0*t)
+		pcm.encode_s16(i*2,roundi(tap*minf(1.0,t*1800.0)*26000.0))
+	var clip := AudioStreamWAV.new()
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	clip.mix_rate = 22050
+	clip.data = pcm
+	for i in 3:
+		var player := AudioStreamPlayer.new()
+		player.bus = _chip_bus
+		player.stream = clip
+		add_child(player)
+		_chip_players.append(player)
+
+func play_wall_chip(offset: Vector2, radius: float, fragment: int, bounce: int, visibility: float) -> void:
+	if not enabled or visibility <= 0.0: return
+	if _chip_players.is_empty(): _prepare_chip_audio()
+	var player := _chip_players[fragment]
+	var space := smoothstep(45.0,120.0,radius)
+	_chip_reverb.room_size = lerpf(0.28,0.83,space)
+	_chip_reverb.wet = lerpf(0.12,0.34,space)
+	_chip_reverb.predelay_msec = lerpf(9.0,42.0,space)
+	_chip_pan.pan = clampf(offset.x/maxf(12.0,offset.length()),-1.0,1.0)*0.84
+	var gain := visibility/sqrt(1.0+offset.length_squared()/2500.0)
+	player.volume_db = -17.0+linear_to_db(gain)-fragment*2.0-bounce*6.0
+	player.pitch_scale = 0.87+fragment*0.19+bounce*0.07
+	player.play()
+
 func play(kind: String) -> void:
 	if not enabled or voices.is_empty():
 		return
@@ -412,7 +527,7 @@ func play(kind: String) -> void:
 
 			voice.volume_db = (
 				-14.0 if kind == "alarm"
-				else -24.0 if kind == "ui"
+				else -24.0 if kind in ["ui","key"]
 				else -28.0 if kind == "footstep"
 				else -19.0
 			)
@@ -509,7 +624,7 @@ func _process(delta: float) -> void:
 	_update_cave_ambience(game)
 	var breathe: bool = enabled and not game.surface_mode and game.health > 0.0 and not is_instance_valid(game.title_screen) and not game._shaft_transition_active
 	if breathe:
-		var oxygen_ratio: float = clampf(float(game.oxygen_seconds) / maxf(float(game.call("_oxygen_capacity")), 0.01), 0.0, 1.0)
+		var oxygen_ratio: float = 1.0 if game.oxygen_cartridges>0 else clampf(float(game.oxygen_seconds) / maxf(float(game.call("_oxygen_capacity")), 0.01), 0.0, 1.0)
 		var target_stress: float = (1.0 - smoothstep(0.0, 0.75, oxygen_ratio)) if distress_enabled else 0.0
 		_oxygen_stress = move_toward(_oxygen_stress, target_stress, delta * 0.65)
 		var exertion: float = 1.0 - clampf(float(game.fatigue) / 100.0, 0.0, 1.0)
@@ -574,17 +689,17 @@ func _process(delta: float) -> void:
 		and alarm_clock <= 0
 		and (
 			game.health <= 15.0
-			or game.oxygen_seconds
-			<= game.call("_oxygen_capacity") * 0.1
-			or (
-				game.flashlight_on
-				and game.call("_flashlight_charge_percent") <= 10.0
-			)
+			or game.suit_integrity <= 10.0
+			or game._low_charge_alarm(game.STRIP_OXYGEN_SLOT)
+			or (game.flashlight_on and game._low_charge_alarm(5))
 		)
 	):
 		play("alarm")
 		alarm_clock = 6.0
 
+	var quiet: bool = not breathe or alarm_clock > 0.0 or game.mining_cave >= 0 or game.bio_scan_room >= 0 or game.rockfall_clear_remaining > 0
+	wall_audio.tick(game,delta,quiet)
+	gallery_wind.tick(game,delta,quiet)
 	var status: String = game.status_label.text
 
 	if status != last_status:

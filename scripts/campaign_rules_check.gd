@@ -17,7 +17,7 @@ func _run() -> void:
 		for depth in range(1,21):
 			var biome := Rules.biome_at_depth(depth,order)
 			if depth<=3: assert(biome==1)
-			if depth>=16: assert(biome==Rules.biome_at_depth(depth,Rules.CLASSIC_ORDER))
+			if depth>=19: assert(biome==Rules.biome_at_depth(depth,Rules.CLASSIC_ORDER))
 	assert(orders.size()>1)
 	root.size = Vector2i(1440,900)
 	var game = Harness.PreviewGame.new()
@@ -27,8 +27,9 @@ func _run() -> void:
 	game._clear_profile_progress()
 	game._new_world(134027)
 	var expected: Array = game.campaign_biome_order.duplicate()
-	assert(game.discovered_biomes.is_empty())
-	for heading in game.depth_zone_headings.values(): assert(heading.text=="Bioma per descobrir")
+	assert(game.discovered_biomes == {1: true})
+	for depth in game.depth_zone_headings:
+		assert(game.depth_zone_headings[depth].text == game._profile_biome_name(depth))
 	var baseline: Dictionary = game._capture_saved_game()
 	game.surface_mode = false
 	var checked_gates := 0
@@ -120,7 +121,7 @@ func _run() -> void:
 	var original_world := var_to_bytes(baseline.level.world)
 	game._restore_saved_game(baseline)
 	assert(game.campaign_biome_order==Rules.CLASSIC_ORDER)
-	assert(game.discovered_biomes.has(1) and game.discovered_biomes.has(4) and not game.discovered_biomes.has(7))
+	assert(game.discovered_biomes == {1: true})
 	assert(original_world==var_to_bytes(game.world))
 	var report := FileAccess.open("res://reports/campanya_ordre_requisits.json",FileAccess.WRITE)
 	report.store_string(JSON.stringify({"order_seed":134027,"order":expected,"tested_seeds":50,"unique_orders":orders.size(),"levels":budgets,"minimum_gate_equipment_cost":{"iron":20,"research":7},"excludes":["consumables","repairs","optional upgrades"],"legacy_world_unchanged":true},"\t"))

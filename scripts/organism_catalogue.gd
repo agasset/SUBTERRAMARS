@@ -109,7 +109,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("09151c"))
-	var font:=ThemeDB.fallback_font
+	var font:=preload("res://scripts/interface_theme.gd").body_font()
 	if section==0:
 		_draw_objects(font)
 		return
@@ -172,9 +172,8 @@ func _gui_input(event: InputEvent) -> void:
 		queue_redraw()
 		accept_event()
 
-var _style: StyleBoxFlat
-func _cell_style() -> StyleBoxFlat:
+var _style: StyleBox
+func _cell_style() -> StyleBox:
 	if _style==null:
-		_style=StyleBoxFlat.new()
-		_style.bg_color=Color("10242b")
+		_style=preload("res://scripts/interface_theme.gd").flat(Color("0a1a22"),Color("386371"))
 	return _style

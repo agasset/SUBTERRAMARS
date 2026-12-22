@@ -6,9 +6,14 @@ func _run() -> void:
 	root.size = Vector2i(1440, 900)
 	root.content_scale_size = root.size
 	var game = Harness.PreviewGame.new()
+	game._isolated_campaign_preview = true
 	root.add_child(game)
 	game.set_process(false)
-	game.call("_new_world", 134027)
+	var preview := preload("res://scripts/campaign_3d_preview.gd").new()
+	game._p81_preview = preview
+	game.add_child(preview)
+	preview.show_legend = false
+	assert(await game._new_world(134027))
 	game.surface_mode = false
 	game.current_level = 1
 	game.analysis_mode = true
@@ -26,22 +31,22 @@ func _run() -> void:
 	var room: int = rock.cave_id
 	game.material_sites[room] = rock.position
 	game.explored_caves[room] = true
-	game.world.erase("material_clearance_v1")
+	game.world.erase("material_clearance_v2")
 	game.call("_ensure_material_clearance")
 	assert(game.call("_material_position_is_clear", game.material_sites[room], room))
 	var sites_before := var_to_bytes(game.material_sites)
 	game.call("_ensure_material_clearance")
 	assert(sites_before == var_to_bytes(game.material_sites))
-	# The oxygen reserve remains usable, but does not pulse at high charge.
+	# Només ressaltem la reserva quan el canvi manual és possible.
 	game.oxygen_cartridges = 1
 	game.oxygen_seconds = game.call("_oxygen_capacity") * 0.91
 	game.call("_update_equipment_display")
-	game.call("_update_equipment_action_pulses")
-	assert(not game.pulsing_equipment_actions.has(game.oxygen_reserve_card_button))
+	game.call("_update_equipment_highlights")
+	assert(not game.highlighted_equipment_actions.has(game.oxygen_reserve_card_button))
 	game.oxygen_seconds = game.call("_oxygen_capacity") * 0.1
 	game.call("_update_equipment_display")
-	game.call("_update_equipment_action_pulses")
-	assert(game.pulsing_equipment_actions.has(game.oxygen_reserve_card_button))
+	game.call("_update_equipment_highlights")
+	assert(game.highlighted_equipment_actions.has(game.oxygen_reserve_card_button))
 	game.selected_cave = room
 	game.current_cave_id = room
 	game.unit_position = game.world.caves[room].position
@@ -55,9 +60,14 @@ func _run() -> void:
 	game.selected_cave = corridor.a
 	game.explored_caves[corridor.a] = true
 	game.call("_focus_world_position", game.rockfall_position, 5.0)
+	await preview.prepare_stratum(game,room)
+	preview.set_active(true)
+	preview.sync(game)
 	game.queue_redraw()
 	await process_frame
 	await RenderingServer.frame_post_draw
 	assert(root.get_texture().get_image().save_png("res://reports/despreniment_pixel_art.png") == OK)
 	print("FAUNA_COLLISION_MINERAL_CLEARANCE_OXYGEN_OK samples=%d" % samples)
+	game.queue_free()
+	for i in range(4): await process_frame
 	quit()

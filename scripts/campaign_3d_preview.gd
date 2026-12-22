@@ -1,10 +1,14 @@
 extends Node
 const BIOME_ART = preload("res://scripts/biome_art.gd")
 const OXIDIZED_CAVE_WALL_3D = "res://assets/biomes/oxidized/textures/paret_cova_3d.png"
+const OXIDE_STRATA = preload("res://assets/biomes/oxidized/textures/paret_relief_height_15.png")
 var surface_vertex_counts: Array[int] = [0,0,0,0]
 var vp: SubViewport
 var cam: Camera3D
 var mesh_node: MeshInstance3D
+var track_batch: MultiMesh
+var track_floors := {}
+var _step_strata: Image
 var screen: TextureRect
 var legend: Label
 var layer: CanvasLayer
@@ -13,6 +17,64 @@ var cut: float = 0.83
 var diagnostic: bool = false
 const CACHE_VERSION: int = 130
 const CACHE_DIR: String = "user://subterra_mesh_cache/v130"
+const Geology = preload("res://scripts/room_geology.gd")
+const GEOLOGY_VERSION := 131
+const BLOCK_VERSION := 132
+const OUTCROP_VERSION := 133
+const PAINTED_SCREE_VERSION := 134
+const CROWN_VERSION := 140
+const FORMATION_VERSION := 160
+var vault_blocks := 0
+var vault_dust_sites: Dictionary[int,PackedVector3Array] = {}
+var wall_chip_sites: Dictionary[int,PackedVector3Array] = {}
+var visible_chip_sites: Dictionary[int,PackedVector3Array] = {}
+var formations_enabled := true
+var formations_active := false
+var crown_enabled := true
+var vault_finish_enabled := true
+var crown_active := false
+const LEDGE_VERSION := 137
+var ledges_enabled := true
+var ledges_active := false
+var ledge_detail_enabled := true
+var unified_rock_enabled := true
+var visible_scree: Dictionary = {}
+var scree_details: Dictionary = {}
+var displaced_chips: Dictionary = {}
+var rolling_chips: Array[Dictionary] = []
+const FOOT_BLOCK_VERSION := 136
+var painted_faces_enabled := true
+var pixel_wall_enabled := true
+var foot_blocks_enabled := true
+var foot_blocks_active := false
+const FACET_VERSION := 135
+var facets_enabled := true
+var facets_active := false
+var joint_noise := FastNoiseLite.new()
+var facet_noise := FastNoiseLite.new()
+var facet_uv: Dictionary[Vector3,Vector2] = {}
+var painted_scree_enabled := true
+var painted_scree_active := false
+var room_scree: Dictionary = {}
+var outcrops_enabled := true
+var outcrops_active := false
+var foreground_enabled := true
+var wall_detail_enabled := true
+var chipped_edges_enabled := true
+var wall_detail_texture: Texture2D
+var foreground_materials: Dictionary = {}
+var foreground_profiles: Dictionary = {}
+var blocks_enabled := true
+var blocks_active := false
+var block_noise := FastNoiseLite.new()
+var block_weights: Dictionary[Vector3, Vector2] = {}
+var gallery_banks: Dictionary[Vector3, Vector2] = {}
+var gallery_contacts := PackedVector4Array()
+var geology_enabled := true
+var geology_active := false
+var room_profiles: Dictionary[int, Geology] = {}
+var tunnel_profiles: Dictionary[int, Geology] = {}
+var mesh_cache_dir := CACHE_DIR
 const DEPTH_CACHE_VERSION: int = 2
 var signature: String = ""
 var memory_meshes: Dictionary = {}
@@ -37,6 +99,7 @@ var fog_cell: float = 1.0
 var fog_materials: Array[ShaderMaterial] = []
 var wall_fog_materials: Array[ShaderMaterial] = []
 var gallery_shell_materials: Dictionary = {}
+var gallery_opening_radii: Dictionary = {}
 var gallery_floor_materials: Dictionary = {}
 var open_gallery_floors: Dictionary = {}
 var prop_wall_indices: Dictionary = {}
@@ -72,8 +135,10 @@ var explorer_light: OmniLight3D
 var local_lights: Array[OmniLight3D] = []
 var room_lamp_layout_cache: Dictionary = {}
 var wall_lamp_anchors: Dictionary = {}
+var mounted_lamps: Dictionary = {}
 const WALL_LAMP_HEIGHT := 16.0
 var room_mouth_cache: Dictionary = {}
+var trail_bends: Dictionary[Vector2i,float] = {}
 var room_lamp_clearance_cache: Dictionary = {}
 var room_fog_cells: Dictionary = {}
 var base_lights: Array[OmniLight3D] = []
@@ -84,6 +149,7 @@ var portal_glow_mode: int = 0
 func portal_glow_strength() -> float:
 	return [0.65, 1.0, 0.0][portal_glow_mode]
 var free_headlamp_strength: float = 0.0
+var prop_beam := Vector3.ZERO
 var sprite_light_material: ShaderMaterial
 var previous_game_material: Material
 var sprite_material_owner: CanvasItem
@@ -104,11 +170,7 @@ const HELMET_LOOK_AHEAD: float = 18.0
 
 func _ready() -> void:
 	wall_fog_shader = Shader.new()
-	var wall_shader_code: String = FOG_SHADER.code
-	wall_fog_shader.code = wall_shader_code.replace("uniform float texture_scale = 0.035;", "uniform float texture_scale = 0.035;\nuniform sampler2D object_cutaway_mask : filter_linear, repeat_disable;\nuniform bool object_cutaway_enabled = false;\nuniform vec3 tunnel_cutaway = vec3(0.0);").replace("    vec3 local_glow", "    if (object_cutaway_enabled) {\n        ALPHA = min(ALPHA, 1.0 - 0.62 * texture(object_cutaway_mask, SCREEN_UV).r);\n    }\n    if (tunnel_cutaway.z > 0.0) {\n        float distance_to_player = length(world_xz - tunnel_cutaway.xy);\n        ALPHA = min(ALPHA, mix(0.035, 1.0, smoothstep(tunnel_cutaway.z * 0.48, tunnel_cutaway.z, distance_to_player)));\n    }\n    vec3 local_glow")
-	# Keep rock in the opaque depth pass. Only the faded pixels are removed,
-	# so the gallery shell cannot sort in front of a closer room wall.
-	wall_fog_shader.code = wall_fog_shader.code.replace("void fragment() {", "void fragment() {\n    float coverage = 1.0;").replace("ALPHA =", "coverage =").replace("min(ALPHA,", "min(coverage,").replace("    vec3 local_glow", "    if (coverage < 1.0) {\n        float pattern = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));\n        if (pattern >= coverage) { discard; }\n    }\n    vec3 local_glow")
+	wall_fog_shader.code = FOG_SHADER.code.replace("shader_type spatial;", "shader_type spatial;\n#define WALL_CUTAWAY")
 	vp = SubViewport.new()
 	vp.own_world_3d = true
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -193,6 +255,7 @@ func _ready() -> void:
 	screen.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	back.add_child(screen)
+	screen.draw.connect(_draw_helmet_pulse)
 	layer = CanvasLayer.new()
 	layer.layer = 109
 	add_child(layer)
@@ -215,6 +278,7 @@ func _exit_helmet() -> void:
 		helmet_mode = false
 		Input.mouse_mode = previous_mouse_mode
 		back.layer = -1
+		screen.queue_redraw()
 		if is_instance_valid(_last_game): _last_game.queue_redraw()
 
 func _input(event: InputEvent) -> void:
@@ -268,12 +332,137 @@ func set_active(on: bool) -> void:
 	back.layer = 108 if helmet_mode else -1
 	layer.visible = on and show_legend
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+func _draw_helmet_pulse() -> void:
+	if not helmet_mode or not is_instance_valid(_last_game): return
+	var defence = _last_game.defence_system
+	if defence.shot_left<=0.0 or defence.shot_room!=_last_game.current_cave_id: return
+	var age: float = defence.SHOT_ANIMATION_SECONDS-defence.shot_left
+	var recoil := preload("res://scripts/explorer_motion.gd").kick(age)
+	var aim := Vector3(defence.shot_to.x,7.0,defence.shot_to.y)
+	if cam.is_position_behind(aim): return
+	var end := cam.unproject_position(aim)*screen.size/Vector2(vp.size)
+	var size := screen.size.y*0.36
+	var lift := smoothstep(0,0.085,age)*(1.0-smoothstep(0.26,0.42,age))
+	var rect := Rect2(Vector2(screen.size.x*0.5+size*(0.32+0.07*recoil),screen.size.y-size*(0.78*lift-0.09*recoil)),Vector2.ONE*size)
+	screen.draw_texture_rect(_last_game._technology_equipment_icon("weapon"),rect,false)
+	defence.draw_pulse(screen,rect.position+rect.size*Vector2(0.15,0.46),end,screen.size.y/210.0)
+
+# Repeat and bilinear filtering match the strata sampler in oxidized_tracks.
+func _strata_sample(uv: Vector2) -> float:
+	var size := _step_strata.get_size()
+	var pixel := uv*Vector2(size)-Vector2(0.5,0.5)
+	var f := pixel-pixel.floor()
+	var x := posmod(floori(pixel.x),size.x)
+	var y := posmod(floori(pixel.y),size.y)
+	var right := (x+1)%size.x
+	var down := (y+1)%size.y
+	var a := lerpf(_step_strata.get_pixel(x,y).r,_step_strata.get_pixel(right,y).r,f.x)
+	var b := lerpf(_step_strata.get_pixel(x,down).r,_step_strata.get_pixel(right,down).r,f.x)
+	return lerpf(a,b,f.y)
+
+func step_sediment(foot: Vector2, room: int, link: int) -> float:
+	var profile: Geology = room_profiles.get(room) if room >= 0 else tunnel_profiles.get(link)
+	if profile == null or _step_strata == null: return 0.5
+	var p := (foot*3.0).floor()/3.0
+	var fines := _strata_sample(p*0.025)
+	var relief := _strata_sample(Vector2(p.y,p.x)*0.006+Vector2.ONE*profile.phase)
+	var deposit := smoothstep(0.27,0.71,relief*0.7+fines*0.3)
+	return smoothstep(0.12,0.82,lerpf(deposit,profile.sediment,0.42))
+
+func _create_track_batch(game: Node) -> MultiMesh:
+	# A single sole shared by every step. Draw against the cave depth buffer.
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rim: PackedVector2Array = game._boot_rim.duplicate()
+	for i in range(rim.size()-1,-1,-1):
+		rim.append(rim[i]*1.14)
+	for outline in [game._boot_heel,game._boot_tread,game._boot_toe,rim]:
+		tool.set_color(Color(0.90,0.57,0.32,0.24) if outline == rim else Color(0.10,0.045,0.025,0.50))
+		for i in Geometry2D.triangulate_polygon(outline):
+			tool.add_vertex(Vector3(outline[i].x,0.0,outline[i].y))
+	var ink := ShaderMaterial.new()
+	ink.shader = preload("res://scripts/oxidized_tracks.gdshader")
+	ink.set_shader_parameter("strata_map",OXIDE_STRATA)
+	tool.set_material(ink)
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.use_colors = true
+	batch.use_custom_data = true
+	batch.mesh = tool.commit()
+	batch.instance_count = game.BOOT_TRACK_LIMIT
+	batch.visible_instance_count = 0
+	var prints := MultiMeshInstance3D.new()
+	prints.multimesh = batch
+	prints.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	vp.add_child(prints)
+	return batch
+
+func _track_origin(track: Dictionary, axis: Vector2, across: Vector2) -> Vector3:
+	# Follow the camera ray so the print stays aligned with the 2D boot
+	# even on raised ground. Sample only the floor, never the arch above it.
+	var p: Vector2 = track.pos
+	var ray := cam.global_basis.z
+	var origin := v(p)
+	var room: int = track.room
+	if room < 0: return origin + ray*0.06
+	if not track_floors.has(room):
+		var surface: int = mesh_node.mesh.surface_find_by_name("room:%d:0" % room)
+		if surface < 0: return origin + ray*0.06
+		track_floors[room] = mesh_node.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+	var floor_points: PackedVector3Array = track_floors[room]
+	var samples := [origin,origin+v(axis)*1.7,origin-v(axis)*1.7,origin+v(across)*0.9,origin-v(across)*0.9]
+	var lift := 0.0
+	for i in range(0,floor_points.size(),3):
+		var a := floor_points[i]
+		# Room floor triangles have a maximum edge of 10 units.
+		if a.distance_squared_to(origin) > 256.0: continue
+		for sample: Vector3 in samples:
+			var hit: Variant = Geometry3D.segment_intersects_triangle(sample+ray*4.0,sample-ray*4.0,a,floor_points[i+1],floor_points[i+2])
+			if hit != null: lift = maxf(lift,ray.dot(hit-sample))
+	return origin + ray*(lift+0.06)
+
+func step_visibility(zoom: float, link: int, delta: Vector2, lift: float = 0.0) -> float:
+	var detail := smoothstep(0.85,1.35,zoom)
+	if link < 0 or detail <= 0.0: return detail
+	var radius: float = gallery_opening_radii.get(link,0.0)
+	if radius < 1.0: return 0.0
+	# Match the projected roof cut. Particle lift is already in screen-plane units.
+	var projected := delta-Vector2.DOWN*(lift/preload("res://scripts/scenery_occlusion.gd").SIN_ELEVATION)
+	return detail*(1.0-smoothstep(radius*0.32,radius*0.58,projected.length()))
+
+func _sync_tracks(game: Node) -> void:
+	if not formations_active or helmet_mode or diagnostic or game.zoom_level <= 0.85 or game._boot_tracks.is_empty():
+		if track_batch != null: track_batch.visible_instance_count = 0
+		return
+	if track_batch == null: track_batch = _create_track_batch(game)
+	var count := 0
+	for track: Dictionary in game._boot_tracks:
+		var point: Vector2 = track.pos
+		if not game._is_revealed(point): continue
+		var fade := 1.0-smoothstep(3.0,18.0,track.age)
+		fade *= step_visibility(game.zoom_level,track.link,point-game.unit_position)
+		if fade < 0.02: continue
+		var axis: Vector2 = track.axis
+		var across: Vector2 = axis.orthogonal()*track.side
+		if not track.has("origin_3d"):
+			track.origin_3d = _track_origin(track,axis,across)
+		track_batch.set_instance_transform(count,Transform3D(v(axis),Vector3.UP,v(across),track.origin_3d))
+		track_batch.set_instance_color(count,Color(1.0,1.0,1.0,fade))
+		var profile: Geology = room_profiles.get(track.room) if track.room >= 0 else tunnel_profiles.get(track.link)
+		# Keep instance channels in [0,1] even far from the world origin.
+		var origin: Vector3 = track.origin_3d
+		var correction := (point-Vector2(origin.x,origin.z))/8.0+Vector2(0.5,0.5)
+		track_batch.set_instance_custom_data(count,Color(correction.x,correction.y,profile.phase if profile else 0.0,profile.sediment if profile else 0.5))
+		count += 1
+	track_batch.visible_instance_count = count
+
 func sync(game: Node) -> void:
 	_last_game = game
 	var size: Vector2 = game.get_viewport_rect().size
-	vp.size = Vector2i(size)
+	vp.size = game.display_options.world_render_size(size) if is_instance_valid(game.display_options) else Vector2i(size)
 	vp.scaling_3d_scale = 1.0
 	screen.size = size
+	if helmet_mode: screen.queue_redraw()
 	layer.visible = screen.visible and show_legend
 	game._v47_art_object_projection = false
 	var zero: Vector2 = game._world_to_screen(Vector2.ZERO)
@@ -320,6 +509,7 @@ func sync(game: Node) -> void:
 		last_material_mode = material_mode
 	_sync_classic_floor(game)
 	_sync_gallery_cutaway(game)
+	_sync_tracks(game)
 	_sync_3d_fog(game)
 	_sync_local_lights(game,Vector2(target.x,target.z))
 	_sync_base_lights(game)
@@ -328,7 +518,7 @@ func sync(game: Node) -> void:
 		_sync_mouth_lights(game, general_view_center)
 	_sync_mineral_glow(game,Vector2(target.x,target.z))
 	if helmet_mode or diagnostic: _restore_sprite_light()
-	legend.text = "OXIDAT_153 · 3D %s\n%d sales · %d galeries\nRetall: %d%%\nCache: %s (%d ms)\nRAM: %d/%d\nF7 Boira 3D: %s\nF9 Original / 3D\nF11 General / casc\nJ/K Retall -/+\nT Materials\nF10 Llegenda\nWASD: caminar (casc)\nRatoli: mirar (casc)\nEsc: cursor / clic: capturar" % ["CASC" if helmet_mode else "GENERAL",game.world.caves.size(),game.world.corridors.size(),roundi(cut*100),cache_status,cache_ms,memory_meshes.size(),RAM_CACHE_LIMIT,"OFF" if (fog_test_off or game.dev_mode) else "ON"]
+	legend.text = "OXIDAT_579 · 3D %s\n%d sales · %d galeries\nRetall: %d%%\nCache: %s (%d ms)\nRAM: %d/%d\nF7 Boira 3D: %s\nF9 Original / 3D\nF11 General / casc\nJ/K Retall -/+\nT Materials\nF10 Llegenda\nWASD: caminar (casc)\nRatoli: mirar (casc)\nEsc: cursor / clic: capturar" % ["CASC" if helmet_mode else "GENERAL",game.world.caves.size(),game.world.corridors.size(),roundi(cut*100),cache_status,cache_ms,memory_meshes.size(),RAM_CACHE_LIMIT,"OFF" if (fog_test_off or game.dev_mode) else "ON"]
 
 	if not helmet_mode:
 		if game.REFERENCE_MOUTH_PALETTES.has(game._biome_at_depth(game.current_level)):
@@ -342,7 +532,10 @@ func has_prepared_stratum(game: Node) -> bool:
 	return is_same(geometry_world,game.world) and (helmet_mode or prop_wall_indices.size() == game.world.caves.size())
 
 func prepare_stratum(game: Node, arrival_room: int, progress: Callable = Callable()) -> void:
-	_prepare_mesh(game)
+	var key := _configure_mesh(game)
+	if key != signature:
+		await _prepare_mesh_async(game.world,key,progress)
+		if signature != key or not is_same(geometry_world,game.world): return
 	if helmet_mode: return
 	_last_game = game
 	var prepared_signature: String = signature
@@ -354,11 +547,11 @@ func prepare_stratum(game: Node, arrival_room: int, progress: Callable = Callabl
 	for i in range(rooms.size()):
 		if signature != prepared_signature or not is_same(geometry_world, game.world): return
 		if progress.is_valid():
-			progress.call(92.0 * float(i) / rooms.size(), "Preparant sala %02d · %d/%d · boques i objectes" % [rooms[i] + 1, i + 1, rooms.size()])
+			progress.call(65.0 + 27.0 * float(i) / rooms.size(), "Preparant sala %02d · %d/%d · boques i objectes" % [rooms[i] + 1, i + 1, rooms.size()])
 		_prop_wall_index(rooms[i])
 		var room: Dictionary = game.world.caves[rooms[i]]
 		wall_lamp_anchor(game, room)
-		game._prepare_3d_room_props(room, room_mouths(game, rooms[i]))
+		await game._prepare_3d_room_props(room, room_mouths(game, rooms[i]))
 		_room_fog_cells(room, game.world.grid_size, float(game.world.cell_size))
 		room_lamp_layout(game, room)
 		await get_tree().process_frame
@@ -368,16 +561,43 @@ func prepare_stratum(game: Node, arrival_room: int, progress: Callable = Callabl
 		game._v34_pump_environment_images()
 		await get_tree().process_frame
 		if signature != prepared_signature or not is_same(geometry_world, game.world): return
-	_apply_materials()
+	await _apply_materials(true)
+	if signature != prepared_signature or not is_same(geometry_world, game.world): return
 	last_material_mode = str(diagnostic) + ":" + signature
 	_sync_gallery_cutaway(game)
 	_sync_3d_fog(game)
-	if progress.is_valid(): progress.call(100.0, "Estrat 3D preparat")
+	if progress.is_valid(): progress.call(100.0, "Preparant l’arribada" if game._shaft_transition_active else "Estrat 3D preparat")
 
 func _prepare_mesh(game: Node) -> void:
+	var key := _configure_mesh(game)
+	if key != signature:
+		_load_or_build(game.world,key)
+
+func _configure_mesh(game: Node) -> String:
 	# Only geometry fields contribute to the key; discovery and other mutable
 	# gameplay data must not invalidate meshes.
-	var mode_key: Array = [game.world.get("seed",0),game.current_level,helmet_mode,0 if helmet_mode else roundi(cut*100)]
+	geology_active = geology_enabled and not helmet_mode and game._biome_at_depth(game.current_level) == 1
+	var version := GEOLOGY_VERSION if geology_active else CACHE_VERSION
+	blocks_active = geology_active and blocks_enabled
+	if blocks_active: version = BLOCK_VERSION
+	outcrops_active = blocks_active and outcrops_enabled
+	if outcrops_active: version = OUTCROP_VERSION
+	painted_scree_active = outcrops_active and painted_scree_enabled
+	if painted_scree_active: version = PAINTED_SCREE_VERSION
+	facets_active = painted_scree_active and facets_enabled
+	if facets_active: version = FACET_VERSION
+	foot_blocks_active = facets_active and foot_blocks_enabled
+	if foot_blocks_active: version = FOOT_BLOCK_VERSION
+	ledges_active = foot_blocks_active and ledges_enabled
+	if ledges_active: version = LEDGE_VERSION
+	crown_active = ledges_active and crown_enabled
+	if crown_active: version = CROWN_VERSION
+	formations_active = crown_active and formations_enabled
+	if formations_active and not helmet_mode and _step_strata == null:
+		_step_strata = OXIDE_STRATA.get_image()
+		if _step_strata != null: _step_strata.convert(Image.FORMAT_R8)
+	if formations_active: version = FORMATION_VERSION
+	var mode_key: Array = [game.world.get("seed",0),game.current_level,helmet_mode,0 if helmet_mode else roundi(cut*100),version]
 	var now: int = Time.get_ticks_msec()
 	if not is_same(geometry_world,game.world) or mode_key != geometry_mode_key or now-geometry_checked_ms >= 500:
 		geometry_world = game.world
@@ -388,7 +608,7 @@ func _prepare_mesh(game: Node) -> void:
 			geometry_data.append([room.id,room.position,room.radius,room.contour])
 		for corridor in game.world.corridors:
 			geometry_data.append([corridor.a,corridor.b,corridor.exit_a,corridor.exit_b,corridor.direction_a,corridor.direction_b,corridor.width,corridor.get("width_a",corridor.width),corridor.get("width_b",corridor.width),corridor.points])
-		var key_data: Array = [CACHE_VERSION,mode_key[0],mode_key[1],geometry_data,mode_key[2],mode_key[3]]
+		var key_data: Array = [version,mode_key[0],mode_key[1],geometry_data,mode_key[2],mode_key[3]]
 		var fast_key: int = hash(key_data)
 		if not cache_fast_valid or fast_key != cache_fast_key:
 			var digest := HashingContext.new()
@@ -399,7 +619,17 @@ func _prepare_mesh(game: Node) -> void:
 			cache_fast_valid = true
 	var key: String = cache_disk_key
 	if key != signature:
-		_load_or_build(game.world,key)
+		mesh_cache_dir = "user://subterra_mesh_cache/v%d" % version
+		room_profiles.clear()
+		tunnel_profiles.clear()
+		if formations_active:
+			var gallery_seed := hash([game.world.seed,"gallery"])
+			for index in game.world.corridors.size():
+				tunnel_profiles[index] = Geology.new(gallery_seed,game.current_level,index)
+		if geology_active:
+			for room in game.world.caves:
+				room_profiles[int(room.id)] = Geology.new(mode_key[0], game.current_level, room.id)
+	return key
 
 func _room_visible(game: Node, room_id: int) -> bool:
 	return game.dev_mode or game.explored_caves.has(room_id) or room_id == game.current_cave_id
@@ -483,6 +713,7 @@ func _sync_local_lights(game: Node, view_center: Vector2) -> void:
 	var candidates: Array[Dictionary] = []
 	var player: Vector2 = game.unit_position
 	var reference: Vector2 = player if helmet_mode else view_center
+	var room_energy := {}
 	for room in game.world.caves:
 		var room_id: int = int(room.id)
 		if not (game.dev_mode or game.explored_caves.has(room_id) or room_id == game.current_cave_id): continue
@@ -496,9 +727,11 @@ func _sync_local_lights(game: Node, view_center: Vector2) -> void:
 			var p: Vector2 = anchor
 			if not game._room_lamp_delivered(room_id,p): continue
 			var strength: float = game._room_drone_light_ramp(room_id,p)
+			if foreground_profiles.has(room_id):
+				room_energy[room_id] = float(room_energy.get(room_id,0.0)) + clampf(strength,0.0,1.0) / anchors.size()
 			# Slightly stronger than the raw 3D version so the room reads like the original 2D lighting.
-			var wall_fixture: bool = not helmet_mode and p == wall_lamp_anchor(game, room)
-			var height := WALL_LAMP_HEIGHT if wall_fixture else 10.5
+			var wall_fixture: bool = not helmet_mode and is_wall_fixture(game,room,p)
+			var height := wall_fixture_height(p) if wall_fixture else 10.5
 			candidates.append({"p":p,"h":height,"energy":1.18*strength,"range":20.0,"color":Color(1.0,0.79,0.57),"distance":p.distance_squared_to(reference)})
 	for corridor in game.world.corridors:
 		for site in game._gallery_light_sites(corridor):
@@ -506,6 +739,13 @@ func _sync_local_lights(game: Node, view_center: Vector2) -> void:
 			var p: Vector2 = site.position
 			candidates.append({"p":p,"h":5.0,"energy":0.92,"range":22.0,"color":Color(0.98,0.73,0.47),"distance":p.distance_squared_to(reference)})
 	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a.distance) < float(b.distance))
+	if formations_active:
+		var clock := floorf(game.fauna_time * 12.0) / 12.0
+		for i in range(mini(candidates.size(),LOCAL_LIGHT_LIMIT)):
+			var anchor: Vector2 = candidates[i].p
+			var phase := anchor.dot(Vector2(0.73,0.31))
+			var pulse := sin(clock*2.7+phase)*0.016 + sin(clock*5.3-phase)*0.009
+			candidates[i].energy *= 0.975 + pulse
 	for i in range(local_lights.size()):
 		var lamp: OmniLight3D = local_lights[i]
 		lamp.visible = i < candidates.size() and not diagnostic
@@ -528,6 +768,16 @@ func _sync_local_lights(game: Node, view_center: Vector2) -> void:
 		pools[i] = Vector4(p.x,p.y,radius,clampf(float(item.energy)/1.15,0.0,1.0))
 	lamp_sent = count
 	lamp_pools = pools
+	# Only delivered lamps in this room contribute to its indirect light.
+	for room_id in foreground_profiles:
+		var profile: Vector3 = foreground_profiles[room_id]
+		var energy := minf(room_energy.get(room_id,0.0),1.0)
+		if profile.z == energy: continue
+		prop_clip_key = -1
+		profile.z = energy
+		foreground_profiles[room_id] = profile
+		for material in foreground_materials[room_id]:
+			material.set_shader_parameter("foreground_light",profile)
 	for mat in fog_materials:
 		mat.set_shader_parameter("lighting_test",lighting_test)
 		mat.set_shader_parameter("helmet_view",helmet_mode)
@@ -541,11 +791,14 @@ func _sync_local_lights(game: Node, view_center: Vector2) -> void:
 		var distance: float = player.distance_to(Vector2(pool.x, pool.y)) / maxf(pool.z, 1.0)
 		local_exposure += (1.0 - smoothstep(0.0, 1.0, distance)) * pool.w
 	var courtesy: float = 0.90 * (1.0 - smoothstep(0.30, 0.90, local_exposure))
-	var headlamp_strength: float = 1.0 if game.flashlight_on else courtesy
+	var powered: bool = game.flashlight_on and game.flashlight_charge > 0.0 and not helmet_mode and not diagnostic
+	var beam_range: float = game._flashlight_radius() * 2.0 if powered else 0.0
+	var headlamp_strength: float = 1.0 if powered else courtesy
 	if helmet_mode or diagnostic: headlamp_strength = 0.0
 	free_headlamp_strength = headlamp_strength
 	var facing: Vector2 = Vector2(game.explorer_facing).normalized()
 	if facing.is_zero_approx(): facing = Vector2.DOWN
+	prop_beam = Vector3(facing.x,facing.y,beam_range) if beam_range > 0 else Vector3.ZERO
 	explorer_light.visible = headlamp_strength > 0.0
 	explorer_light.light_energy = 2.0 * headlamp_strength
 	explorer_light.position = Vector3(player.x,7.0,player.y)
@@ -556,6 +809,7 @@ func _sync_local_lights(game: Node, view_center: Vector2) -> void:
 		mat.set_shader_parameter("headlamp_origin",player)
 		mat.set_shader_parameter("headlamp_axis",facing)
 		mat.set_shader_parameter("headlamp_strength",headlamp_strength)
+		mat.set_shader_parameter("headlamp_range",beam_range)
 
 func room_lamp_layout(game: Node, room: Dictionary) -> Array[Vector2]:
 	var id: int = int(room.id)
@@ -606,9 +860,198 @@ func room_lamp_layout(game: Node, room: Dictionary) -> Array[Vector2]:
 		result.append(best)
 		candidates.erase(best)
 		uncovered = uncovered.filter(func(sample: Vector2) -> bool: return sample.distance_squared_to(best) > 48.0 * 48.0)
-	if result.is_empty(): result.append(wall_lamp_anchor(game, room))
+	if result.is_empty():
+		result.append(wall_lamp_anchor(game, room))
+	elif crown_active and vault_finish_enabled:
+		# A draw can precede the asynchronous mesh. Only cache the final layout.
+		if mesh_node.mesh == null or _mesh_thread != null: return result
+		_clear_lamp_silhouettes(game,room,result,samples)
 	room_lamp_layout_cache[id] = result
 	return result
+
+# Use the finished wall raster and the upright lamp's projected dimensions.
+# No viewport or zoom dependency. This runs once when laying out a room.
+func _lamp_occluded(point: Vector2, raster: Dictionary) -> bool:
+	return _lamp_blocked_height(point,raster) > 0.0
+
+func _lamp_glass_clear(point: Vector2, raster: Dictionary) -> bool:
+	# Allow the outer housing to meet rock, but keep the lit panes clear.
+	return _lamp_blocked_height(point,raster,true) == 0.0
+
+func _lamp_blocked_height(point: Vector2, raster: Dictionary, glass_only := false) -> float:
+	var helper = preload("res://scripts/scenery_occlusion.gd")
+	var depths: PackedFloat32Array = raster.values
+	var size: Vector2i = raster.size
+	var origin: Vector2i = raster.origin
+	for lift in ([10.9,9.85,9.0] if glass_only else [12.45,10.5,8.5,5.0,0.35]):
+		var radius := 1.15 if glass_only else (0.6 if lift == 5.0 else 1.8)
+		var anchor := Vector3(point.x,float(lift)/helper.COS_ELEVATION,point.y)
+		var projected := helper.project(anchor)
+		var depth := helper.depth(anchor)
+		for dx in [-radius,0.0,radius]:
+			var cell := Vector2i(((projected+Vector2.RIGHT*dx)*2.0).round())-origin
+			if cell.x < 0 or cell.y < 0 or cell.x >= size.x or cell.y >= size.y: continue
+			if depths[cell.y*size.x+cell.x] > depth+0.35: return lift
+	return 0.0
+
+# The lift is in projected world units, just like the sprite offset.
+# Never build a wall raster solely for airborne detail during a draw.
+func dust_visible(room_id: int, point: Vector2, lift: float) -> bool:
+	if not prop_wall_indices.has(room_id): return false
+	var raster: Dictionary = prop_wall_indices[room_id]
+	var helper = preload("res://scripts/scenery_occlusion.gd")
+	var anchor := Vector3(point.x,lift/helper.COS_ELEVATION,point.y)
+	var cell := Vector2i((helper.project(anchor)*2.0).round())-Vector2i(raster.origin)
+	var dims: Vector2i = raster.size
+	if cell.x < 0 or cell.y < 0 or cell.x >= dims.x or cell.y >= dims.y: return true
+	return raster.values[cell.y*dims.x+cell.x] <= helper.depth(anchor)+0.35
+
+func wall_fall_sites(room: int) -> PackedVector3Array:
+	if visible_chip_sites.has(room): return visible_chip_sites[room]
+	var result := PackedVector3Array()
+	if not prop_wall_indices.has(room) or not wall_chip_sites.has(room): return result
+	var cave: Dictionary = _last_game.world.caves[room]
+	var lamps := room_lamp_layout(_last_game,cave)
+	for site in wall_chip_sites[room]:
+		var base := Vector2(site.x,site.z)
+		var inward := base.direction_to(cave.position)
+		var height := site.y*preload("res://scripts/scenery_occlusion.gd").COS_ELEVATION
+		if not dust_visible(room,base+inward*1.5,height*0.88): continue
+		if not dust_visible(room,base+inward*3.0,height*0.51): continue
+		var hit := base+inward*4.7
+		if not dust_visible(room,hit,0.2): continue
+		if not _scree_clear_of_lamps(Vector4(hit.x,hit.y,6.0,0.0),lamps): continue
+		result.append(site)
+	visible_chip_sites[room] = result
+	return result
+
+func is_wall_fixture(game: Node, room: Dictionary, point: Vector2) -> bool:
+	return point == wall_lamp_anchor(game,room) or (formations_active and mounted_lamps.has(point))
+
+func wall_fixture_height(point: Vector2) -> float:
+	return mounted_lamps[point].y if mounted_lamps.has(point) else WALL_LAMP_HEIGHT
+
+func _mount_on_ledge(room_id: int, point: Vector2) -> void:
+	# Search from the vault down to the lowest ledge. Leave enough space
+	# for the 5.67-unit housing and require solid rock behind the bracket.
+	const COS_ELEVATION = preload("res://scripts/scenery_occlusion.gd").COS_ELEVATION
+	# A narrow side wall can support the housing at its edge. The bracket
+	# stays within the 4.5-unit sprite, leaving the light and drone aligned.
+	for offset: float in [0.0,-1.0,1.0,-1.8,1.8]:
+		var support := point + Vector2.RIGHT * offset
+		for step in range(21):
+			var lift: float = WALL_LAMP_HEIGHT * COS_ELEVATION - step * 0.5
+			var bottom := 2.4 if step == 20 else 1.6
+			if dust_visible(room_id,support,lift-bottom) or dust_visible(room_id,support,lift-bottom+0.8): continue
+			mounted_lamps[point] = Vector3(offset,lift / COS_ELEVATION,bottom)
+			return
+
+func _clear_lamp_silhouettes(game: Node, room: Dictionary, anchors: Array[Vector2], samples: Array[Vector2]) -> void:
+	var raster := _prop_wall_index(room.id)
+	for i in range(anchors.size()):
+		var old := anchors[i]
+		var wall_anchor := wall_lamp_anchor(game,room)
+		if old == wall_anchor: continue
+		var seek_glass := formations_active and not helmet_mode and not _lamp_glass_clear(old,raster)
+		if not seek_glass and not _lamp_occluded(old,raster): continue
+		# Preserve every floor sample served only by this lamp.
+		var exclusive: Array[Vector2] = []
+		for sample in samples:
+			if sample.distance_squared_to(old) > 48.0*48.0: continue
+			var shared := false
+			for other in anchors:
+				if other != old and sample.distance_squared_to(other) <= 48.0*48.0:
+					shared = true
+					break
+			if not shared: exclusive.append(sample)
+		var inward := old.direction_to(room.position)
+		# A foreground ledge may hide the base. Only accept a partial view
+		# if the entire lantern head clears it, preferring the shortest move.
+		var best := old
+		var best_height := _lamp_blocked_height(old,raster)
+		# Keep the original search first. Only try finer offsets for a lamp
+		# still clipped in the narrow gap between two coverage constraints.
+		# Only extend beyond the original eight units for unresolved oxide lamps.
+		var last_ring := 40 if formations_active and not helmet_mode else 24
+		var glass_fallback := Vector2.INF
+		for ring in range(1,last_ring+1):
+			var fine := ring > 8
+			var distance := (ring-8)*0.5 if fine else float(ring)
+			var rays := 32 if fine else 16
+			for step in range(rays):
+				if fine and ring <= 24 and ring%2 == 0 and step%2 == 0: continue
+				var sector := step if fine else ((step+1)/2 if step%2 == 1 else -step/2)
+				var candidate := old+inward.rotated(sector*TAU/rays)*distance
+				if candidate == wall_anchor: continue
+				var valid := true
+				for other in anchors:
+					if other != old and candidate.distance_squared_to(other) < 625.0:
+						valid = false
+						break
+				if not valid: continue
+				for sample in exclusive:
+					if candidate.distance_squared_to(sample) > 48.0*48.0:
+						valid = false
+						break
+				if not valid: continue
+				var blocked := _lamp_blocked_height(candidate,raster)
+				if formations_active and not helmet_mode and not _lamp_glass_clear(candidate,raster): continue
+				if blocked >= 8.5:
+					if seek_glass and best == old and not glass_fallback.is_finite() and room_lamp_is_clear(game,room,candidate,true):
+						glass_fallback = candidate
+					continue
+				if blocked >= best_height and not (seek_glass and best == old): continue
+				if blocked > 0 and not formations_active: continue
+				if not room_lamp_is_clear(game,room,candidate,true): continue
+				best = candidate
+				best_height = blocked
+				if blocked == 0: break
+			if best_height == 0: break
+		anchors[i] = glass_fallback if best == old and glass_fallback.is_finite() else best
+		# Keep the coverage anchor and attach the lamp to the exposed rock face.
+		if formations_active and not helmet_mode and _lamp_occluded(anchors[i],raster):
+			_mount_on_ledge(room.id,anchors[i])
+
+func _prepare_trail_bends(game: Node) -> void:
+	trail_bends.clear()
+	if not formations_active or helmet_mode or diagnostic: return
+	# Score a small set of arcs once per layout. Match the floor shader's
+	# signed lateral offset and leave navigation and discovery untouched.
+	var blockers := {}
+	for rock in game.world.get("solid_room_rocks_v1",[]):
+		var id := int(rock.get("cave_id",-1))
+		if not blockers.has(id): blockers[id] = []
+		blockers[id].append(rock)
+	for corridor in game.world.corridors:
+		for end in ["a","b"]:
+			var room_id := int(corridor[end])
+			var hub: Vector2 = game.world.caves[room_id].position
+			var span: Vector2 = corridor["exit_"+end]-hub
+			var side := -span.orthogonal().normalized()
+			var limit := minf(18.0,span.length()*0.26)
+			var preferred := clampf(float(posmod(hash([game.world.seed,room_id,corridor.id]),201)-100)*0.1,-limit,limit)
+			var key := Vector2i(room_id,corridor.id)
+			trail_bends[key] = preferred
+			var rocks: Array = blockers.get(room_id,[])
+			var best := INF
+			for candidate: float in [preferred,0.0,limit*0.5,-limit*0.5,limit,-limit]:
+				var cost := absf(candidate-preferred)*0.14
+				var previous := hub
+				for sample in range(1,11):
+					var u := float(sample)*0.1
+					var next := hub+span*u+side*candidate*sin(PI*u)
+					if not game._segment_is_walkable(previous,next,true): cost += 100.0
+					previous = next
+				for rock in rocks:
+					var delta: Vector2 = rock.position-hub
+					var t := clampf(delta.dot(span)/maxf(1.0,span.length_squared()),0.0,1.0)
+					var gap := delta.distance_to(span*t+side*candidate*sin(PI*t))
+					var radius := float(rock.get("visual_radius",10.0))+5.0
+					cost += maxf(0.0,radius-gap)
+				if cost < best:
+					best = cost
+					trail_bends[key] = candidate
+				if best == 0.0: break
 
 func _mouth_lights_visible(game: Node, corridor_id: int, room_id: int, threshold: Vector2) -> bool:
 	if not helmet_mode:
@@ -621,7 +1064,13 @@ func sync_painted_mouth_lights(game: Node, poses: Dictionary) -> void:
 func _sync_mouth_lights(game: Node, view_center: Vector2, poses: Dictionary = {}) -> void:
 	var reference: Vector2 = game.unit_position if helmet_mode else view_center
 	var candidates: Array[Dictionary] = []
-	for corridor in game.world.corridors:
+	var trails := {}
+	var throats := {}
+	var trail_beds := {}
+	var trail_traits := {}
+	var lit_entries := {}
+	for index in game.world.corridors.size():
+		var corridor: Dictionary = game.world.corridors[index]
 		for end in ["a", "b"]:
 			var room_id: int = int(corridor[end])
 			var corridor_id: int = int(corridor.id)
@@ -633,7 +1082,44 @@ func _sync_mouth_lights(game: Node, view_center: Vector2, poses: Dictionary = {}
 			var p: Vector2 = pose.get("threshold", threshold + axis * (6.5 if helmet_mode else 0.0))
 			axis = pose.get("axis", axis)
 			var width := maxf(8.0, float(corridor.get("width_" + end, corridor.width)) * 0.68)
+			if formations_active and not diagnostic:
+				var lanes: PackedVector4Array = trails.get(room_id,PackedVector4Array())
+				if not helmet_mode and lanes.size() < 8 and (game.dev_mode or game._mouth_light_is_known(corridor_id,room_id)):
+					lit_entries[room_id] = int(lit_entries.get(room_id,0)) | (1 << lanes.size())
+				var bend: float = trail_bends.get(key,0.0)
+				lanes.append(Vector4(threshold.x,threshold.y,clampf(width*0.42,5.0,10.0),bend))
+				trails[room_id] = lanes
+				var sockets_for_floor: PackedVector4Array = throats.get(room_id,PackedVector4Array())
+				var outward := Vector2(corridor["direction_"+end]).normalized()
+				var half_width := float(corridor.get("width_"+end,corridor.width))*GALLERY_WIDTH_SCALE*0.5
+				sockets_for_floor.append(Vector4(outward.x,outward.y,half_width,_entrance_exposure(game,corridor_id)))
+				throats[room_id] = sockets_for_floor
+				var stone: Geology = tunnel_profiles[index]
+				var beds: PackedVector4Array = trail_beds.get(room_id,PackedVector4Array())
+				var traits: PackedVector2Array = trail_traits.get(room_id,PackedVector2Array())
+				beds.append(Vector4(stone.dip.x,stone.dip.y,stone.spacing,stone.phase))
+				traits.append(Vector2(stone.formation,stone.fracture))
+				trail_beds[room_id] = beds
+				trail_traits[room_id] = traits
 			candidates.append({"key": key, "p": p, "axis": axis, "width": width, "distance": p.distance_squared_to(reference)})
+	if formations_active:
+		for room_id in classic_floor_materials:
+			var mat: ShaderMaterial = classic_floor_materials[room_id]
+			var lanes: PackedVector4Array = trails.get(room_id,PackedVector4Array())
+			mat.set_shader_parameter("trail_count",mini(lanes.size(),8))
+			mat.set_shader_parameter("lit_entries",lit_entries.get(room_id,0))
+			if not lanes.is_empty():
+				lanes.resize(8)
+				mat.set_shader_parameter("trails",lanes)
+				var sockets_for_floor: PackedVector4Array = throats[room_id]
+				sockets_for_floor.resize(8)
+				mat.set_shader_parameter("throats",sockets_for_floor)
+				var beds: PackedVector4Array = trail_beds[room_id]
+				var traits: PackedVector2Array = trail_traits[room_id]
+				beds.resize(8)
+				traits.resize(8)
+				mat.set_shader_parameter("trail_beds",beds)
+				mat.set_shader_parameter("trail_traits",traits)
 	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a.distance) < float(b.distance))
 	var positions := PackedVector4Array()
 	var axes := PackedVector4Array()
@@ -723,38 +1209,113 @@ func _sync_sprite_light(game: Node) -> void:
 	sprite_light_material.set_shader_parameter("screen_origin",origin)
 	sprite_light_material.set_shader_parameter("screen_scale",scale)
 
-func _load_or_build(world: Dictionary,key: String) -> void:
-	mouth_sent = 0
-	lamp_sent = 0
-	mouth_positions.clear()
-	mouth_axes.clear()
-	lamp_pools.clear()
-	var started: int = Time.get_ticks_msec()
-	var path: String = CACHE_DIR.path_join(key+".res")
-	var mesh: ArrayMesh = null
+var _mesh_thread: Thread
+var _mesh_builder: Node
+var _mesh_lock := Mutex.new()
+var _mesh_groups := 0
+
+func _exit_tree() -> void:
+	if _mesh_thread != null:
+		_mesh_thread.wait_to_finish()
+		_mesh_thread = null
+		_mesh_builder.free()
+
+func _completed_groups() -> int:
+	_mesh_lock.lock()
+	var count := _mesh_groups
+	_mesh_lock.unlock()
+	return count
+
+func _prepare_mesh_async(world: Dictionary,key: String,progress: Callable) -> void:
 	if memory_meshes.has(key):
-		mesh = memory_meshes[key] as ArrayMesh
+		_load_or_build(world,key)
+		return
+	# All SurfaceTools, noise generators and mesh buffers belong to a detached
+	# builder. Only the main thread touches the live viewport and RAM cache.
+	var started := Time.get_ticks_msec()
+	_mesh_builder = get_script().new()
+	for field in ["cut","helmet_mode","geology_active","blocks_active","outcrops_active",
+			"painted_scree_active","facets_active","foot_blocks_active","ledges_active",
+			"crown_active","formations_active","room_profiles","tunnel_profiles","mesh_cache_dir"]:
+		_mesh_builder.set(field,get(field))
+	var snapshot := {"seed":world.seed,"caves":world.caves.duplicate(true),"corridors":world.corridors.duplicate(true)}
+	var thread := Thread.new()
+	if thread.start(_mesh_builder._prepare_geometry.bind(snapshot,key)) != OK:
+		_mesh_builder.free()
+		_load_or_build(world,key)
+		return
+	_mesh_thread = thread
+	var total: int = world.caves.size()+world.corridors.size()
+	var jobs: int = total + (0 if helmet_mode else world.caves.size())
+	var last := 0
+	while thread.is_alive():
+		var count: int = _mesh_builder._completed_groups()
+		if count != last and progress.is_valid():
+			var phase := "Creant geometria · %d/%d" % [count,total] if count < total else "Desant la geometria"
+			if count > total: phase = "Preparant el relleu · %d/%d" % [count-total,jobs-total]
+			progress.call(64.0*count/jobs,phase)
+			last = count
+		await get_tree().process_frame
+	var mesh: ArrayMesh = thread.wait_to_finish()
+	_mesh_thread = null
+	cache_status = _mesh_builder.cache_status
+	var indices: Dictionary = _mesh_builder.prop_wall_indices
+	_mesh_builder.free()
+	if cache_disk_key == key and is_same(geometry_world,world):
+		_install_mesh(mesh,key,started)
+		prop_wall_indices = indices
+
+func _prepare_geometry(world: Dictionary,key: String) -> ArrayMesh:
+	var mesh := _read_or_generate(world,key)
+	if not helmet_mode:
+		signature = key
+		for room in world.caves:
+			_prop_wall_index(room.id,mesh)
+			_mesh_lock.lock()
+			_mesh_groups = world.caves.size()+world.corridors.size()+prop_wall_indices.size()
+			_mesh_lock.unlock()
+	return mesh
+
+func _load_or_build(world: Dictionary,key: String) -> void:
+	var started := Time.get_ticks_msec()
+	var mesh: ArrayMesh = memory_meshes.get(key)
+	if mesh != null:
 		cache_status = "RAM HIT"
-	elif FileAccess.file_exists(path):
+	else:
+		mesh = _read_or_generate(world,key)
+	_install_mesh(mesh,key,started)
+
+func _read_or_generate(world: Dictionary,key: String) -> ArrayMesh:
+	var path: String = mesh_cache_dir.path_join(key+".res")
+	var mesh: ArrayMesh = null
+	if FileAccess.file_exists(path):
 		mesh = ResourceLoader.load(path,"ArrayMesh",ResourceLoader.CACHE_MODE_IGNORE) as ArrayMesh
 		if mesh != null and mesh.get_surface_count() > 0:
 			cache_status = "DISK HIT"
 		else:
 			mesh = null
 	if mesh == null:
-		build(world)
-		mesh = mesh_node.mesh as ArrayMesh
+		mesh = _generate_mesh(world)
 		cache_status = "MISS / generat"
-		var dir_error: int = DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CACHE_DIR))
+		var dir_error: int = DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(mesh_cache_dir))
 		if dir_error == OK or dir_error == ERR_ALREADY_EXISTS:
-			var temp_path: String = CACHE_DIR.path_join(key+".tmp.res")
+			var temp_path: String = mesh_cache_dir.path_join(key+".tmp.res")
 			var save_error: int = ResourceSaver.save(mesh,temp_path,ResourceSaver.FLAG_COMPRESS)
 			if save_error == OK:
 				var rename_error: int = DirAccess.rename_absolute(ProjectSettings.globalize_path(temp_path),ProjectSettings.globalize_path(path))
 				if rename_error != OK: cache_status += " / error disc"
 			else: cache_status += " / error desat"
 		else: cache_status += " / error carpeta"
+	return mesh
+
+func _install_mesh(mesh: ArrayMesh,key: String,started: int) -> void:
+	mouth_sent = 0
+	lamp_sent = 0
+	mouth_positions.clear()
+	mouth_axes.clear()
+	lamp_pools.clear()
 	mesh_node.mesh = mesh
+	room_scree = mesh.get_meta("room_scree", {}) if painted_scree_active else {}
 	memory_meshes[key] = mesh
 	memory_order.erase(key)
 	memory_order.append(key)
@@ -762,8 +1323,17 @@ func _load_or_build(world: Dictionary,key: String) -> void:
 		memory_meshes.erase(memory_order.pop_front())
 	signature = key
 	prop_wall_indices.clear()
+	vault_dust_sites.clear()
+	wall_chip_sites.clear()
+	visible_chip_sites.clear()
+	track_floors.clear()
+	visible_scree.clear()
+	scree_details.clear()
+	displaced_chips.clear()
+	rolling_chips.clear()
 	room_lamp_layout_cache.clear()
 	wall_lamp_anchors.clear()
+	mounted_lamps.clear()
 	room_mouth_cache.clear()
 	room_lamp_clearance_cache.clear()
 	room_fog_cells.clear()
@@ -802,9 +1372,187 @@ func _surface_texture(game: Node, kind: String, id: int, surface: int) -> Textur
 	if not helmet_mode: return room_wall_texture(game,int(corridor.a))
 	return _cover_texture(game,profile,hash([game.world.seed,game.current_level,int(corridor.id),"roof"]))
 
-func _prop_wall_index(room_id: int) -> Dictionary:
+# Test the core of each decorative cluster against the completed mesh,
+# in the same projected coordinates as sync_prop_clip. No camera dependence.
+# Use the same projected space as the sprites, independent of camera and zoom.
+func _scree_clear_of_lamps(stone: Vector4, lamps: Array[Vector2]) -> bool:
+	var half_width := stone.z * 0.55
+	for lamp in lamps:
+		if absf(lamp.x-stone.x) > half_width+2.9: continue
+		var dy := (stone.y-lamp.y)*preload("res://scripts/scenery_occlusion.gd").SIN_ELEVATION
+		var top := 13.0
+		var bottom := 1.0
+		if mounted_lamps.has(lamp):
+			var lift := wall_fixture_height(lamp)*preload("res://scripts/scenery_occlusion.gd").COS_ELEVATION
+			top = lift+3.3
+			bottom = 3.3-lift
+		if dy >= -top-stone.z*0.16 and dy <= bottom+stone.z*0.82: return false
+	return true
+
+func scree_for_room(room_id: int) -> PackedVector4Array:
+	var stones: PackedVector4Array = room_scree.get(room_id,PackedVector4Array())
+	if not unified_rock_enabled or not ledges_active or stones.is_empty(): return stones
+	if visible_scree.has(room_id): return visible_scree[room_id]
+	var raster := _prop_wall_index(room_id)
+	var result := PackedVector4Array()
+	var blocked := PackedVector4Array()
+	var room: Dictionary = _last_game.world.caves[room_id]
+	var lamps := room_lamp_layout(_last_game,room)
+	for stone in stones:
+		if _scree_clear(stone,raster) and (not formations_active or _scree_clear_of_lamps(stone,lamps)): result.append(stone)
+		else: blocked.append(stone)
+	# Keep fully visible groups first. Only try nearby free floor for clipped ones.
+	for stone in blocked:
+		var start := Vector2(stone.x,stone.y)
+		var inward := start.direction_to(room.position)
+		var shifts := [Vector2(3,0),Vector2(6,0)]
+		if formations_active:
+			shifts.append_array([Vector2(3,5),Vector2(3,-5)])
+		for shift: Vector2 in shifts:
+			var point := start.move_toward(room.position,shift.x)+inward.orthogonal()*shift.y
+			var candidate := Vector4(point.x,point.y,stone.z,stone.w)
+			if not _scree_clear(candidate,raster): continue
+			if formations_active and not _scree_clear_of_lamps(candidate,lamps): continue
+			if not _last_game._room_3d_lamp_is_clear(point,room,true): continue
+			var free := true
+			for lamp in lamps:
+				if point.distance_to(lamp) < stone.z*0.55+4.0: free = false
+			for other in result:
+				if point.distance_to(Vector2(other.x,other.y)) < (stone.z+other.z)*0.66: free = false
+			if not free: continue
+			result.append(candidate)
+			break
+	visible_scree[room_id] = result
+	return result
+
+# Cosmetic variants stay independent of the cached rock positions and the camera.
+func scree_groups(room_id: int) -> Array:
+	if scree_details.has(room_id): return scree_details[room_id]
+	var groups := []
+	var stones := scree_for_room(room_id)
+	if stones.is_empty(): return groups
+	if not formations_active:
+		for stone in stones: groups.append(PackedVector4Array([stone]))
+		return groups
+	var room: Dictionary = _last_game.world.caves[room_id]
+	var variants: int = _last_game.OXIDE_SCREE_ART.size()
+	var lamps := room_lamp_layout(_last_game,room)
+	var occupied := stones.duplicate()
+	for stone in stones:
+		var point := Vector2(stone.x,stone.y)
+		var used := 0
+		for group in groups:
+			var other: Vector4 = group[0]
+			if point.distance_squared_to(Vector2(other.x,other.y)) < 22.0*22.0:
+				used |= 1 << int(other.w)
+		for offset in variants:
+			var variant := (int(stone.w)+offset)%variants
+			if not (used & (1 << variant)):
+				stone.w = variant
+				break
+		var pieces := PackedVector4Array([stone])
+		if stone.z >= 6.5:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash([_last_game.world.seed,room_id,point,"chips"])
+			var inward := point.direction_to(room.position)
+			var side := 1.0 if rng.randf() > 0.5 else -1.0
+			for i in rng.randi_range(1,3):
+				var size := stone.z*rng.randf_range(0.20,0.42)
+				var chip := point+inward.rotated(side*rng.randf_range(0.14,1.25))*stone.z*rng.randf_range(0.62,1.12)
+				side = -side
+				var free := true
+				for other in occupied:
+					if chip.distance_to(Vector2(other.x,other.y)) < (size+other.z)*0.55:
+						free = false
+						break
+				if not free or not _last_game._point_inside_cave_id(chip,room_id): continue
+				var fragment := Vector4(chip.x,chip.y,size,(int(stone.w)+i+1)%variants)
+				if not _scree_clear_of_lamps(fragment,lamps): continue
+				if not _scree_clear(fragment,_prop_wall_index(room_id)): continue
+				pieces.append(fragment)
+				occupied.append(fragment)
+		groups.append(pieces)
+	scree_details[room_id] = groups
+	return groups
+
+func chip_position(stone: Vector4) -> Vector2:
+	if not displaced_chips.has(stone): return Vector2(stone.x,stone.y)
+	return displaced_chips[stone].point
+
+func tick_chips(delta: float) -> void:
+	for i in range(rolling_chips.size()-1,-1,-1):
+		var roll := rolling_chips[i]
+		roll.t = minf(1.0,roll.t + delta/roll.duration)
+		var t: float = roll.t
+		var travel := t*(2.0-t)
+		roll.point = roll.start.lerp(roll.end,travel)
+		roll.angle = TAU*roll.spin*travel
+		roll.lift = roll.height*sin(PI*minf(1.0,t/0.43))
+		if t >= 1.0:
+			roll.angle = 0.0
+			roll.lift = 0.0
+			rolling_chips.remove_at(i)
+
+func kick_chip(foot: Vector2, axis: Vector2, side: float, running: bool, room: int) -> void:
+	if room < 0 or not painted_scree_active or not formations_active or helmet_mode or diagnostic: return
+	var groups := scree_groups(room)
+	for group in groups:
+		for stone: Vector4 in group:
+			if stone.z > 3.8: continue
+			var start := chip_position(stone)
+			if start.distance_to(foot) > 1.15+stone.z*0.45: continue
+			if displaced_chips.has(stone) and displaced_chips[stone].t < 1.0: continue
+			var direction := (axis+axis.orthogonal()*side*0.55+(start-foot)*0.32).normalized()
+			var reach := (7.5 if running else 4.8)*clampf(2.6/stone.z,0.75,1.3)
+			var finish := start
+			var lamps := room_lamp_layout(_last_game,_last_game.world.caves[room])
+			var mouths: Array = _last_game._mouth_rubble_keepouts.get(room,[])
+			for step in range(9):
+				var point := start+direction*reach*step/8.0
+				if not mouths.is_empty():
+					var width: float = stone.z*_last_game.zoom_level
+					var rect := Rect2(_last_game._world_to_screen(point)-Vector2(0.55,0.82)*width,Vector2(1.1,0.98)*width)
+					if _last_game._rubble_overlaps_mouth(rect,mouths): break
+				var moved := Vector4(point.x,point.y,stone.z,stone.w)
+				if not _last_game._point_inside_cave_id(point,room) or not _last_game._is_revealed(point): break
+				if not _scree_clear_of_lamps(moved,lamps) or not _scree_clear(moved,_prop_wall_index(room)): break
+				if not _chip_path_free(stone,point,groups): break
+				finish = point
+			if start.distance_to(finish) < stone.z*0.8: continue
+			var roll := {"start":start,"end":finish,"point":start,"t":0.0,"angle":0.0,"lift":0.0,
+				"spin":1.0 if direction.x >= 0 else -1.0,"height":0.85 if running else 0.46,
+				"duration":0.32+start.distance_to(finish)*0.043}
+			displaced_chips[stone] = roll
+			rolling_chips.append(roll)
+			return
+
+func _chip_path_free(stone: Vector4, point: Vector2, groups: Array) -> bool:
+	for group in groups:
+		for other: Vector4 in group:
+			if other != stone and point.distance_to(chip_position(other)) < (stone.z+other.z)*0.5:
+				return false
+	return true
+
+func _scree_clear(stone: Vector4,raster: Dictionary) -> bool:
+	var origin: Vector2i = raster.origin
+	var size: Vector2i = raster.size
+	var depths: PackedFloat32Array = raster.values
+	var helper = preload("res://scripts/scenery_occlusion.gd")
+	var foot := Vector3(stone.x,0,stone.y)
+	var covered := 0
+	for h in [0.06,0.22,0.36]:
+		var sample_point: Vector3 = foot + Vector3.UP*stone.z*h
+		var projected: Vector2 = helper.project(sample_point)
+		var depth: float = helper.depth(sample_point)
+		for x in [-0.32,0.0,0.32]:
+			var cell := Vector2i(((projected+Vector2.RIGHT*x*stone.z)*2.0).round())-origin
+			if cell.x < 0 or cell.y < 0 or cell.x >= size.x or cell.y >= size.y: continue
+			if depths[cell.y*size.x+cell.x] > depth+0.35: covered += 1
+	return covered < 2
+
+func _prop_wall_index(room_id: int, source: ArrayMesh = null) -> Dictionary:
 	if prop_wall_indices.has(room_id): return prop_wall_indices[room_id]
-	var path := CACHE_DIR.path_join("%s-depth%d-room%d.bin" % [signature, DEPTH_CACHE_VERSION, room_id])
+	var path := mesh_cache_dir.path_join("%s-depth%d-room%d.bin" % [signature, DEPTH_CACHE_VERSION, room_id])
 	if FileAccess.file_exists(path):
 		var cached := FileAccess.open_compressed(path, FileAccess.READ)
 		if cached != null:
@@ -815,7 +1563,7 @@ func _prop_wall_index(room_id: int) -> Dictionary:
 					prop_wall_indices[room_id] = data
 					return data
 	var faces: Array = []
-	var old_path := CACHE_DIR.path_join("%s-depth1-room%d.bin" % [signature, room_id])
+	var old_path := mesh_cache_dir.path_join("%s-depth1-room%d.bin" % [signature, room_id])
 	if FileAccess.file_exists(old_path):
 		var old_file := FileAccess.open_compressed(old_path, FileAccess.READ)
 		if old_file != null:
@@ -824,12 +1572,13 @@ func _prop_wall_index(room_id: int) -> Dictionary:
 				faces = old_data.faces
 	var helper = preload("res://scripts/scenery_occlusion.gd")
 	if faces.is_empty():
+		if source == null: source = mesh_node.mesh
 		var walls := ArrayMesh.new()
 		var prefix := "room:%d:" % room_id
-		for i in range(mesh_node.mesh.get_surface_count()):
-			var surface_name: String = mesh_node.mesh.surface_get_name(i)
+		for i in range(source.get_surface_count()):
+			var surface_name: String = source.surface_get_name(i)
 			if surface_name.begins_with(prefix) and not surface_name.ends_with(":0"):
-				walls.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh_node.mesh.surface_get_arrays(i))
+				walls.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, source.surface_get_arrays(i))
 		faces = helper.index(walls).faces
 	var raster: Dictionary = helper.depth_raster(faces)
 	prop_wall_indices[room_id] = raster
@@ -843,6 +1592,16 @@ func _prop_wall_index(room_id: int) -> Dictionary:
 			DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary), ProjectSettings.globalize_path(path))
 	return raster
 
+func _prop_beam_light(delta: Vector2) -> float:
+	# Match campaign_classic_floor.gdshader at the sprite's ground anchor.
+	if prop_beam.z < 1.0: return 0.0
+	var axis := Vector2(prop_beam.x,prop_beam.y)
+	var reach := delta.dot(axis)
+	if reach <= 0.0 or reach >= prop_beam.z: return 0.0
+	var spread := 7.0+reach*0.55
+	var core := 1.0-smoothstep(spread*0.14,spread,absf(delta.cross(axis)))
+	return core*smoothstep(0.0,8.0,reach)*(1.0-smoothstep(0.36,1.0,reach/prop_beam.z))
+
 func sync_prop_clip(game: CanvasItem, targets: Array[Dictionary], zoom: float) -> void:
 	if helmet_mode or diagnostic or mesh_node.mesh == null: return
 	var view_size: Vector2 = game.get_viewport_rect().size
@@ -850,7 +1609,7 @@ func sync_prop_clip(game: CanvasItem, targets: Array[Dictionary], zoom: float) -
 	var mouth_count := mouth_sent
 	var lamp_count := lamp_sent
 	var beam_strength: float = portal_glow_strength()
-	var key: int = hash([signature,dims,zoom,targets,mouth_count,mouth_positions,mouth_axes,lamp_count,lamp_pools,beam_strength,free_headlamp_strength,game.unit_position])
+	var key: int = hash([signature,dims,zoom,targets,mouth_count,mouth_positions,mouth_axes,lamp_count,lamp_pools,beam_strength,free_headlamp_strength,game.unit_position,prop_beam])
 	if prop_clip_material == null:
 		prop_clip_material = ShaderMaterial.new()
 		prop_clip_material.shader = preload("res://scripts/campaign_prop_occlusion.gdshader")
@@ -888,6 +1647,11 @@ func sync_prop_clip(game: CanvasItem, targets: Array[Dictionary], zoom: float) -
 		var on_floor: bool = target.get("on_floor",false)
 		var can_reveal: bool = target.get("reveal_behind_wall", false)
 		var protect_foreground: bool = target.get("protect_mouth_foreground", false)
+		var upright: bool = target.get("upright", false)
+		var lamp_post: bool = target.get("lamp_post", false)
+		var mounted: bool = target.get("mounted_lamp", false)
+		# A stationary post should not punch a stippled hole through solid rock.
+		if lamp_post and formations_active and not diagnostic: can_reveal = false
 		var mouth_sprite: bool = target.get("mouth_sprite",false)
 		var lateral_mouth: bool = target.get("mouth_lateral_fit", false)
 		var foot: Vector2 = target.get("flat",Vector2.ZERO)
@@ -898,6 +1662,10 @@ func sync_prop_clip(game: CanvasItem, targets: Array[Dictionary], zoom: float) -
 				var lamp: Vector4 = lamp_pools[i]
 				var distance: float = foot.distance_to(Vector2(lamp.x,lamp.y))/maxf(lamp.z,1.0)
 				lantern_light = maxf(lantern_light,(1.0-smoothstep(0.05,0.72,distance))*lamp.w)
+			if foreground_profiles.has(room_id) and not mouth_sprite:
+				var profile: Vector3 = foreground_profiles[room_id]
+				var front := smoothstep(0.0,0.58,(foot.y-profile.x)*profile.y)
+				lantern_light += (1.0-lantern_light)*front*profile.z*0.23
 			for i in range(mouth_count):
 				var source: Vector4 = mouth_positions[i]
 				var axis: Vector4 = mouth_axes[i]
@@ -911,7 +1679,8 @@ func sync_prop_clip(game: CanvasItem, targets: Array[Dictionary], zoom: float) -
 				var fade: float = smoothstep(0.0,0.07,forward)*(1.0-smoothstep(1.45,6.4,forward))
 				beam_light = maxf(beam_light,core*fade)
 		var helmet_near: float = (1.0 - smoothstep(3.0, 29.0, foot.distance_to(game.unit_position))) * free_headlamp_strength
-		var sprite_light: int = roundi(255.0*clampf(lantern_light*1.35+beam_light*beam_strength*1.7+helmet_near*0.72,0.0,1.0))
+		var direct := _prop_beam_light(foot-game.unit_position) if target.get("light_from_scene",false) else 0.0
+		var sprite_light: int = roundi(255.0*clampf(lantern_light*1.35+beam_light*beam_strength*1.7+maxf(helmet_near*0.72,direct),0.0,1.0))
 		var projected_foot: Vector2 = helper.project(Vector3(foot.x,0.0,foot.y))
 		var screen_foot: Vector2 = game._world_to_screen(Vector2.ZERO) if on_floor else target.screen_foot
 		var rect: Rect2 = target.screen_rect
@@ -930,6 +1699,22 @@ func sync_prop_clip(game: CanvasItem, targets: Array[Dictionary], zoom: float) -
 			mouth_uv = Transform2D(inverse.x / screen_to_grid.x / bounds.size,
 				inverse.y / screen_to_grid.y / bounds.size, (inverse.origin - bounds.get_center()) / bounds.size)
 			mouth_step = mouth_uv.x
+		if high.x <= low.x or high.y <= low.y: continue
+		# Projection is separable. Compute each column once, including the
+		# horizontal part of the rectangular feather masks.
+		var lit: bool = not on_floor and not mouth_sprite and target.get("light_from_scene",false)
+		var columns := PackedInt32Array()
+		var soft_x := PackedByteArray()
+		var protect_x := PackedByteArray()
+		columns.resize(high.x)
+		if lit: soft_x.resize(high.x)
+		if protect_foreground: protect_x.resize(high.x)
+		for x in range(low.x,high.x):
+			var rx := roundi((projection_origin.x + float(x) * pixel_to_world.x) * 2.0) - raster_origin.x
+			columns[x] = rx if rx >= 0 and rx < raster_size.x else -1
+			var edge := absf((x+0.5-grid_center.x)/grid_radius.x)
+			if lit: soft_x[x] = roundi(255.0*(1.0-smoothstep(0.72,1.0,edge)))
+			if protect_foreground: protect_x[x] = roundi(255.0*(1.0-smoothstep(0.88,1.12,edge)))
 		for y in range(low.y,high.y):
 			var projected_y: float = projection_origin.y+float(y)*pixel_to_world.y
 			var height: float = (projected_foot.y-projected_y)/helper.COS_ELEVATION
@@ -939,37 +1724,54 @@ func sync_prop_clip(game: CanvasItem, targets: Array[Dictionary], zoom: float) -
 			var raster_y := roundi(projected_y * 2.0) - raster_origin.y
 			var raster_row := raster_y * raster_size.x
 			var row_in_raster := raster_y >= 0 and raster_y < raster_size.y
+			if not row_in_raster and on_floor and not protect_foreground and not mouth_sprite: continue
+			var row := y*dims.x
+			var edge_y := absf((y+0.5-grid_center.y)/grid_radius.y)
+			var soft_y := roundi(255.0*(1.0-smoothstep(0.72,1.0,edge_y))) if lit else 0
+			var protect_y := roundi(255.0*(1.0-smoothstep(0.88,1.12,edge_y))) if protect_foreground else 0
 			var local := mouth_uv * Vector2(float(low.x) + 0.5, float(y) + 0.5)
+			# Narrow the override between the lantern head and the pedestal.
+			var post_row := lamp_post and height > 2.5 and height < 8.0
+			var visible_width := maxf(0.9*zoom*screen_to_grid.x,1.5) if post_row else grid_radius.x
 			for x in range(low.x,high.x):
-				var index: int = (y*dims.x+x)*4
-				if not on_floor and not mouth_sprite:
-					if not target.get("light_from_scene",false):
-						pixels[index+2] = 255
-					else:
-						var edge_distance := ((Vector2(x,y) + Vector2(0.5,0.5) - grid_center) / grid_radius).abs()
-						var soft_mask := roundi(255.0 * (1.0 - smoothstep(0.72,1.0,maxf(edge_distance.x,edge_distance.y))))
-						pixels[index+1] = maxi(pixels[index+1],soft_mask)
-						pixels[index+3] = maxi(pixels[index+3],sprite_light)
-				var raster_x := roundi((projection_origin.x + float(x) * pixel_to_world.x) * 2.0) - raster_origin.x
-				var wall_depth: float = raster_values[raster_row + raster_x] if row_in_raster and raster_x >= 0 and raster_x < raster_size.x else -INF
+				var index := (row+x)*4
+				if mounted:
+					# Draw on the rock itself. Never cut a hole in the wall for a bracket.
+					pixels[index] = 0
+					pixels[index+2] = 255
+					continue
+				if lit:
+					pixels[index+1] = maxi(pixels[index+1],mini(soft_x[x],soft_y))
+					pixels[index+3] = maxi(pixels[index+3],sprite_light)
+				elif not on_floor and not mouth_sprite:
+					pixels[index+2] = 255
+				var raster_x := columns[x]
+				var wall_depth: float = raster_values[raster_row+raster_x] if row_in_raster and raster_x >= 0 else -INF
+				# The shared mask already contains floor decals. A visible upright
+				# object above that floor must win its own depth test. Resolve this
+				# before the mouth pass so the arch can still cover the object.
+				if upright and height > 0.0 and pixels[index] > 0 and wall_depth <= depth + 0.35:
+					var edge := maxf(edge_y, absf(x+0.5-grid_center.x)/visible_width)
+					pixels[index] = roundi(pixels[index]*smoothstep(0.80,1.05,edge))
 				if protect_foreground:
-					var edge := ((Vector2(x, y) + Vector2(0.5, 0.5) - grid_center) / grid_radius).abs()
-					var protection := roundi(255.0 * (1.0 - smoothstep(0.88, 1.12, maxf(edge.x, edge.y))))
-					var mask_index := y * dims.x + x
+					var protection := mini(protect_x[x],protect_y)
+					var mask_index := row+x
 					if protection > 0 and foreground[mask_index] == 0: protected_pixels.append(mask_index)
 					foreground[mask_index] = maxi(foreground[mask_index], protection)
 				if mouth_sprite:
-					var influence := 1.0 - smoothstep(0.35, 0.62, local.length())
+					var radius := local.length()
+					local += mouth_step
+					if radius >= 0.62: continue
+					var influence := 1.0 - smoothstep(0.35, 0.62, radius)
 					var covered := smoothstep(0.35, 2.6, wall_depth - depth - row_bias)
 					if lateral_mouth:
 						# Let the rim stay in front of its own side wall. Fade
 						# the override near the edge where it meets the rock.
-						var rim := 1.0 - smoothstep(0.40, 0.59, local.length())
+						var rim := 1.0 - smoothstep(0.40, 0.59, radius)
 						covered *= 1.0 - rim * 0.90
 						influence = maxf(influence, rim)
 					pixels[index] = roundi(lerpf(float(pixels[index]), covered * 255.0, influence))
 					pixels[index + 1] = roundi(float(pixels[index + 1]) * (1.0 - influence))
-					local += mouth_step
 				elif wall_depth > depth + 0.35:
 					pixels[index] = 255
 					if can_reveal:
@@ -1029,7 +1831,7 @@ func _classic_floor_map(game: Node, room_id: int) -> Dictionary:
 	for y in range(dims.y):
 		for x in range(dims.x):
 			var wp: Vector2 = origin + Vector2(x,y) * step
-			var shade: Color = game._oxide29_floor_tint(wp, room)
+			var shade: Color = game._oxide_floor_sample(wp, room)
 			if biome in [4, 7]:
 				var value := shade.get_luminance()
 				shade = Color(value, value * 0.98, value * 1.035) if biome == 4 else Color(value * 0.96, value, value * 1.035)
@@ -1057,11 +1859,118 @@ func _sync_classic_floor(game: Node) -> void:
 		10:
 			active_tint = Vector3(1.0, 1.04, 0.96)
 			distant_tint = Vector3(0.83, 0.89, 0.79)
+	# Keep the entrance floor continuous as the explorer crosses the contour.
+	# Blend by distance so that pausing or reversing follows the same curve.
+	var approaches := {}
+	if formations_active and occupied < 0:
+		var player: Vector2 = game.unit_position
+		for link in game.world.corridors:
+			for end in ["a", "b"]:
+				var mouth: Vector2 = link.exit_a if end == "a" else link.exit_b
+				var distance := player.distance_to(mouth)
+				if distance >= 34.0: continue
+				var id: int = link[end]
+				var influence := 1.0 - smoothstep(7.0, 34.0, distance)
+				approaches[id] = maxf(approaches.get(id, 0.0), influence)
 	for room_id in classic_floor_materials:
 		var mat: ShaderMaterial = classic_floor_materials[room_id]
-		mat.set_shader_parameter("room_tint", active_tint if int(room_id) == occupied else distant_tint)
+		var weight: float = 1.0 if int(room_id) == occupied else approaches.get(room_id, 0.0)
+		mat.set_shader_parameter("room_tint", distant_tint.lerp(active_tint, weight))
 
-func _apply_materials() -> void:
+func _oxide_wall_detail() -> Texture2D:
+	# Còpia compartida amb nivells de detall. La textura del mode original
+	# manté els seus paràmetres d'importació i de mostreig.
+	if wall_detail_texture == null:
+		var source := preload("res://assets/biomes/oxidized/textures/paret_01.png")
+		var pixels := source.get_image()
+		if pixels == null or pixels.is_empty(): return null
+		if pixels.is_compressed() and pixels.decompress() != OK: return null
+		if not pixels.has_mipmaps() and pixels.generate_mipmaps() != OK: return null
+		wall_detail_texture = ImageTexture.create_from_image(pixels)
+	return wall_detail_texture
+
+# Read the inner shell's ground edges, including embedded blocks below y=0.
+# This also works for existing mesh caches and never spans a raised doorway.
+func _room_contact_mask(mesh: ArrayMesh, room_id: int) -> Dictionary:
+	var surface := mesh.surface_find_by_name("room:%d:1" % room_id)
+	if surface < 0: return {}
+	var arrays := mesh.surface_get_arrays(surface)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var facets: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var sites := PackedVector3Array()
+	var chips := PackedVector3Array()
+	var center: Vector2 = _last_game.world.caves[room_id].position
+	var spots := PackedVector4Array()
+	for i in range(0,points.size(),3):
+		var a := points[i]
+		var b := points[i+1]
+		var c := points[i+2]
+		# Sample the interior wall above its skirt, avoiding the cutaway foreground.
+		if a.y >= 8.0 and a.y <= 17.0 and a.z < center.y and chips.size() < 12:
+			var foot := Vector2(a.x,a.z)
+			var spaced := true
+			for previous in chips:
+				if foot.distance_squared_to(Vector2(previous.x,previous.z)) < 18.0*18.0:
+					spaced = false
+					break
+			if spaced and _last_game._point_inside_cave_id(foot,room_id):
+				chips.append(a)
+		# The lower rim of a vault hanger has a distinct facet coordinate.
+		# Read it from the actual mesh on both fresh and cached loads.
+		if facets[i].y < 0.0 and facets[i].x == 1.0 and absf(facets[i+1].x-0.98) < 0.001 and a.y > 12.0:
+			if sites.is_empty() or sites[-1].distance_squared_to(a) > 324.0:
+				if _last_game._point_inside_cave_id(Vector2(a.x,a.z),room_id):
+					sites.append(a)
+		if a.y > 0.01:
+			a = c
+		elif b.y > 0.01:
+			b = c
+		if maxf(a.y,b.y) > 0.01: continue
+		var span := a.distance_to(b)
+		var count := maxi(1,ceili(span/1.1))
+		var radius := 3.2 if a.y < -0.1 else 2.4
+		for j in count:
+			var p := a.lerp(b,(j+0.5)/count)
+			spots.append(Vector4(p.x,p.z,radius,1.0))
+	if spots.is_empty(): return {}
+	var data := _bake_contacts(spots)
+	var dims: Vector2i = data.size_px
+	var mask := Image.create_from_data(dims.x,dims.y,false,Image.FORMAT_R8,data.pixels)
+	return {"texture":ImageTexture.create_from_image(mask),"bounds":data.bounds,"sites":sites,"chips":chips}
+
+# Use the visible sprite width, not the smaller navigation collider.
+func _bind_rock_deposits(mat: ShaderMaterial, room_id: int) -> void:
+	var feet := PackedVector4Array()
+	for group in ["solid_room_rocks_v1","ambience_v1","obstacles"]:
+		for item in _last_game.world.get(group,[]):
+			var point: Vector2 = item.position
+			if group == "obstacles":
+				if not _last_game._point_inside_cave_id(point,room_id): continue
+			elif int(item.cave_id) != room_id: continue
+			var radius := float(item.get("visual_radius",item.get("radius",7.0)))
+			var width := maxf(12.0,radius*1.75)
+			if group == "ambience_v1":
+				if not item.get("landmark",false) and int(item.get("kind",-1)) not in [0,1]: continue
+				radius = 23.0
+				width = (17.0 if int(item.get("kind",-1)) == 0 else 23.0)*float(item.get("rock_visual_scale_v1",1.0))
+			if item.get("landmark",false): width = 46.0*float(item.get("rock_visual_scale_v1",1.0))
+			var visible := float(item.get("rock_visible_width_v3",0.0))
+			if visible > 0.0: width = visible
+			if width < 12.0 or _last_game._access_overlaps_object(point,room_id,radius): continue
+			feet.append(Vector4(point.x,point.y,width*0.5,smoothstep(8.0,20.0,width)))
+	if feet.is_empty():
+		mat.set_shader_parameter("deposit_count",0)
+		return
+	# Keep the largest formations in unusually crowded rooms.
+	if feet.size() > 16:
+		var ordered := Array(feet)
+		ordered.sort_custom(func(a: Vector4,b: Vector4) -> bool: return a.z > b.z)
+		feet = PackedVector4Array(ordered.slice(0,16))
+	mat.set_shader_parameter("deposit_count",feet.size())
+	feet.resize(16)
+	mat.set_shader_parameter("deposit_feet",feet)
+
+func _apply_materials(animated := false) -> void:
 	if mesh_node.mesh == null or not is_instance_valid(_last_game): return
 	fog_materials.clear()
 	fog_applied_state.clear()
@@ -1069,18 +1978,27 @@ func _apply_materials() -> void:
 	wall_fog_materials.clear()
 	prop_clip_key = -1
 	gallery_shell_materials.clear()
+	gallery_opening_radii.clear()
 	gallery_floor_materials.clear()
 	open_gallery_floors.clear()
 	classic_floor_materials.clear()
+	_prepare_trail_bends(_last_game)
+	foreground_materials.clear()
+	foreground_profiles.clear()
 	var context: String = str(_last_game.world.get("seed",0))+":"+str(_last_game.current_level)+":"+str(hash(_last_game.world.caves))
 	if context != classic_floor_context:
 		classic_floor_maps.clear()
 		classic_floor_context = context
 	var material_pool: Dictionary = {}
+	var contacts: Dictionary = mesh_node.mesh.get_meta("gallery_contacts",{})
 	var biome: int = _last_game._biome_at_depth(_last_game.current_level)
 	var cool := biome in [4, 7] and not diagnostic and not helmet_mode
 	var gardens := biome == 10 and not diagnostic and not helmet_mode
+	var slice_start := Time.get_ticks_msec()
 	for i in range(mesh_node.mesh.get_surface_count()):
+		if animated and Time.get_ticks_msec()-slice_start >= 7:
+			await get_tree().process_frame
+			slice_start = Time.get_ticks_msec()
 		var parts: PackedStringArray = mesh_node.mesh.surface_get_name(i).split(":")
 		if parts.size() != 3: continue
 		var surface: int = int(parts[2])
@@ -1094,17 +2012,81 @@ func _apply_materials() -> void:
 		var gallery: bool = parts[0] == "gallery"
 		var gallery_shell: bool = gallery and surface != 0 and not helmet_mode
 		var gallery_floor: bool = gallery and surface == 0 and not helmet_mode
-		var key: Array = [tex,surface,period,diagnostic,helmet_mode,gallery,int(parts[1]) if classic or gallery_shell or gallery_floor else -1]
+		var profile: Geology = room_profiles.get(int(parts[1])) if not gallery and not diagnostic else null
+		var key: Array = [tex,surface,period,diagnostic,helmet_mode,gallery,int(parts[1]) if classic or gallery_shell or gallery_floor or profile != null else -1]
 		var mat: ShaderMaterial = material_pool.get(key) as ShaderMaterial
 		if mat == null:
 			mat = ShaderMaterial.new()
 			mat.shader = CLASSIC_FLOOR_SHADER if classic else (wall_fog_shader if surface != 0 else FOG_SHADER)
+			if formations_active and surface == 0 and not diagnostic:
+				var ground: Texture2D = _last_game._oxide41_pixel_floor(_last_game._get_cave_room_floor_texture(0))
+				mat.set_shader_parameter("threshold_ground",ground)
+				if classic:
+					mat.set_shader_parameter("gallery_background",world_env.background_color)
+					mat.set_shader_parameter("strata_map",OXIDE_STRATA)
+				mat.set_shader_parameter("threshold_scale",_last_game._floor_material_uv(Vector2.RIGHT,ground).x)
+			if gallery and formations_active and not diagnostic:
+				# Same geology on both sides, floor and crown, including cache hits.
+				var index := int(parts[1])
+				if gallery_floor and contacts.has(index):
+					var data: Dictionary = contacts[index]
+					var dims: Vector2i = data.size_px
+					var mask := Image.create_from_data(dims.x,dims.y,false,Image.FORMAT_R8,data.pixels)
+					mat.set_shader_parameter("talus_mask",ImageTexture.create_from_image(mask))
+					mat.set_shader_parameter("talus_bounds",data.bounds)
+				var link: Dictionary = _last_game.world.corridors[index]
+				if gallery_shell:
+					var beds := PackedVector4Array()
+					var traits := PackedVector4Array()
+					for end in ["a","b"]:
+						var room_stone: Geology = room_profiles[link[end]]
+						beds.append(Vector4(room_stone.dip.x,room_stone.dip.y,room_stone.spacing,room_stone.phase))
+						traits.append(Vector4(room_stone.formation,room_stone.bedding,room_stone.fracture,0.0))
+					mat.set_shader_parameter("mouth_beds",beds)
+					mat.set_shader_parameter("mouth_traits",traits)
+				var ends := PackedVector4Array()
+				for end in ["a","b"]:
+					var axis := Vector2(link["direction_"+end]).normalized()
+					var seam := Vector2(link["exit_"+end])+axis*7.0
+					ends.append(Vector4(seam.x,seam.y,axis.x,axis.y))
+				mat.set_shader_parameter("threshold_ends",ends)
+				var widths := Vector2(link.get("width_a",link.width),link.get("width_b",link.width))
+				mat.set_shader_parameter("threshold_half_widths",widths*GALLERY_WIDTH_SCALE*0.5)
+				var stone: Geology = tunnel_profiles[index]
+				mat.set_shader_parameter("gallery_type",stone.formation)
+				mat.set_shader_parameter("bedding",Vector4(stone.dip.x,stone.dip.y,stone.spacing,stone.phase))
+				mat.set_shader_parameter("bed_contrast",stone.bedding)
+				mat.set_shader_parameter("fracture",stone.fracture)
+				mat.set_shader_parameter("strata_map",OXIDE_STRATA)
+				mat.set_shader_parameter("gallery_mist", true)
+				mat.set_shader_parameter("gallery_background", world_env.background_color)
 			if classic:
 				var room_id: int = int(parts[1])
 				var data: Dictionary = _classic_floor_map(_last_game,room_id)
 				mat.set_shader_parameter("weather_map",data.texture)
 				mat.set_shader_parameter("weather_origin",data.origin)
 				mat.set_shader_parameter("weather_extent",data.extent)
+				mat.set_shader_parameter("wall_contact", biome == 1)
+				mat.set_shader_parameter("rock_apron", outcrops_active)
+				if formations_active:
+					_bind_rock_deposits(mat,room_id)
+					if data.get("contact_mesh") != signature:
+						data.contacts = _room_contact_mask(mesh_node.mesh,room_id)
+						data.contact_mesh = signature
+					if not data.contacts.is_empty():
+						vault_dust_sites[room_id] = data.contacts.sites
+						wall_chip_sites[room_id] = data.contacts.chips
+						mat.set_shader_parameter("foot_mask",data.contacts.texture)
+						mat.set_shader_parameter("foot_bounds",data.contacts.bounds)
+				if foot_blocks_active:
+					mat.set_shader_parameter("blend_foot",true)
+					mat.set_shader_parameter("foot_texture",room_wall_texture(_last_game,room_id))
+				if profile != null:
+					mat.set_shader_parameter("sediment", profile.sediment)
+					if formations_active:
+						mat.set_shader_parameter("fault_plane",Vector4(profile.dip.normalized().x,profile.dip.normalized().y,profile.spacing,profile.phase))
+						mat.set_shader_parameter("fault_strength",profile.fracture)
+						mat.set_shader_parameter("trail_hub",_last_game.world.caves[room_id].position)
 				mat.set_shader_parameter("preserve_floor_colour", gardens or biome == 4)
 				mat.set_shader_parameter("vary_floor_pattern", biome in [1, 4])
 				classic_floor_materials[room_id] = mat
@@ -1112,6 +2094,15 @@ func _apply_materials() -> void:
 			mat.set_shader_parameter("rock_texture",tex)
 			mat.set_shader_parameter("use_texture",not diagnostic and tex != null)
 			mat.set_shader_parameter("floor_surface",surface == 0)
+			if foreground_enabled and outcrops_active and profile != null:
+				var id := int(parts[1])
+				if not foreground_profiles.has(id):
+					var room: Dictionary = _last_game.world.caves[id]
+					var depth := 1.0
+					for vertex in room.contour: depth = maxf(depth,vertex.y)
+					foreground_profiles[id] = Vector3(room.position.y,1.0/depth,0.0)
+					foreground_materials[id] = []
+				foreground_materials[id].append(mat)
 			if surface != 0:
 				mat.set_shader_parameter("oxide_wall_lighting", biome == 1 and not diagnostic)
 			mat.set_shader_parameter("cool_material", cool)
@@ -1123,6 +2114,50 @@ func _apply_materials() -> void:
 				mat.set_shader_parameter("wall_bounce",0.92)
 			mat.set_shader_parameter("texture_scale",1.0/period)
 			if not diagnostic and not helmet_mode and surface != 0 and biome == 1:
+				if not gallery or blocks_active:
+					mat.set_shader_parameter("strata_map", OXIDE_STRATA)
+					mat.set_shader_parameter("strata_strength", 0.72 if surface == 1 else 0.42)
+					mat.set_shader_parameter("block_relief", blocks_active)
+					mat.set_shader_parameter("outcrops", outcrops_active)
+					mat.set_shader_parameter("faceted_wall", facets_active and not gallery and surface == 1)
+					mat.set_shader_parameter("blend_foot",foot_blocks_active and not gallery and surface == 1)
+					if outcrops_active and wall_detail_enabled:
+						var detail := _oxide_wall_detail()
+						if detail != null:
+							mat.set_shader_parameter("wall_grain", detail)
+							var pixel_wall := pixel_wall_enabled and foot_blocks_active and not gallery and surface in [1,2]
+							mat.set_shader_parameter("pixel_wall",pixel_wall)
+							mat.set_shader_parameter("painted_faces",pixel_wall and painted_faces_enabled)
+							mat.set_shader_parameter("ledge_detail",pixel_wall and surface == 1 and ledges_active and ledge_detail_enabled)
+							mat.set_shader_parameter("unified_rock",pixel_wall and ledges_active and unified_rock_enabled)
+							mat.set_shader_parameter("crown_detail",pixel_wall and surface == 1 and crown_active)
+							mat.set_shader_parameter("vault_finish",pixel_wall and surface == 1 and crown_active and vault_finish_enabled)
+							if pixel_wall and surface == 1 and formations_active and vault_finish_enabled:
+								# Share the room's existing orthographic depth samples. Upload once,
+								# without changing the persistent mesh or visibility cache.
+								var depth := _prop_wall_index(int(parts[1]))
+								var dims: Vector2i = depth.size
+								if not depth.has("vault_texture"):
+									var values: PackedFloat32Array = depth.values
+									var image := Image.create_from_data(dims.x,dims.y,false,Image.FORMAT_RF,values.to_byte_array())
+									depth.vault_texture = ImageTexture.create_from_image(image)
+								mat.set_shader_parameter("vault_depth",depth.vault_texture)
+								mat.set_shader_parameter("vault_hub",_last_game.world.caves[int(parts[1])].position)
+								mat.set_shader_parameter("vault_bounds",Vector4(depth.origin.x,depth.origin.y,dims.x,dims.y))
+							mat.set_shader_parameter("formation",profile.formation if formations_active and pixel_wall and profile != null else 0)
+							if formations_active and gallery:
+								mat.set_shader_parameter("pixel_wall",true)
+								mat.set_shader_parameter("unified_rock",true)
+								mat.set_shader_parameter("oxide_gallery",true)
+							mat.set_shader_parameter("grain_strength", 0.78 if gallery else 1.0)
+							if chipped_edges_enabled:
+								var origin := int(hash([_last_game.world.seed,_last_game.current_level,"joints"]))
+								mat.set_shader_parameter("joint_offset",Vector3(origin & 255,(origin >> 8) & 255,(origin >> 16) & 255))
+								mat.set_shader_parameter("edge_strength",0.65 if gallery else (1.0 if surface == 1 else 0.78))
+					if profile != null:
+						mat.set_shader_parameter("bedding", Vector4(profile.dip.x, profile.dip.y, profile.spacing, profile.phase))
+						mat.set_shader_parameter("bed_contrast", profile.bedding)
+						mat.set_shader_parameter("fracture", profile.fracture)
 				mat.set_shader_parameter("texture_scale",0.0115)
 				mat.set_shader_parameter("rock_detail",0.16)
 				mat.set_shader_parameter("stone_grade",0.28)
@@ -1141,7 +2176,9 @@ func _apply_materials() -> void:
 			fog_materials.append(mat)
 			if gallery: gallery_fog_materials.append(mat)
 			if gallery_floor: gallery_floor_materials[int(parts[1])] = mat
-			if surface != 0: wall_fog_materials.append(mat)
+			if surface != 0:
+				wall_fog_materials.append(mat)
+				mat.set_shader_parameter("explorer_cutaway",formations_active and not gallery_floor)
 			if gallery_shell:
 				var corridor_index: int = int(parts[1])
 				if not gallery_shell_materials.has(corridor_index):
@@ -1149,23 +2186,94 @@ func _apply_materials() -> void:
 				gallery_shell_materials[corridor_index].append(mat)
 		mesh_node.set_surface_override_material(i,mat)
 
+func _entrance_exposure(game: Node, corridor_id: int) -> float:
+	if fog_test_off or game.dev_mode or diagnostic or open_gallery_floors.has(corridor_id): return 1.0
+	return smoothstep(0.0,23.0,gallery_opening_radii.get(corridor_id,0.0))
+
 func _sync_gallery_cutaway(game: Node) -> void:
+	gallery_opening_radii.clear()
 	if gallery_shell_materials.is_empty(): return
 	var player: Vector2 = game.unit_position
-	var outside_room: bool = not diagnostic and game._cave_at_position(player) < 0
+	var room_id: int = -1 if diagnostic else game._cave_at_position(player)
+	var outside_room: bool = not diagnostic and room_id < 0
 	var open_floors: Dictionary = {}
+	var passage := Vector3.ZERO
+	var lane := Vector4.ZERO
+	var ends := Vector4.ZERO
+	var nearest := INF
 	var show_all: bool = fog_test_off or game.dev_mode or diagnostic
 	for index in gallery_shell_materials:
 		var corridor: Dictionary = game.world.corridors[index]
 		var in_tunnel: bool = outside_room and game._point_inside_corridor(player,corridor)
 		var explored: bool = in_tunnel or game.completed_gallery_traces.has(corridor.id) or game.walked_gallery_spans.has(corridor.id)
 		if explored: open_floors[corridor.id] = true
+		var radius := 34.0 if in_tunnel else 0.0
+		if formations_active and not diagnostic and not helmet_mode:
+			# Keep the approach visible at melee range, but only inside the
+			# occupied tunnel. Radar contacts alone never open a distant roof.
+			if in_tunnel:
+				for enemy: Dictionary in game.world.get("predators_v1",{}).values():
+					if not game.defence_system.travels_through(enemy,corridor): continue
+					var gap := player.distance_to(enemy.position)
+					if gap > 54.0 or not game._is_revealed(enemy.position): continue
+					if not game._segment_is_walkable(player,enemy.position,true): continue
+					radius = maxf(radius,lerpf(66.0,34.0,smoothstep(38.0,54.0,gap)))
+			# The visible entrance stub can open before the first recorded step.
+			# Only actual exploration adds the route to open_floors.
+			if room_id >= 0 and (room_id == corridor.a or room_id == corridor.b):
+				var mouth: Vector2 = corridor.exit_a if room_id == corridor.a else corridor.exit_b
+				if show_all or explored or game._room_3d_mouth_visible(room_id, mouth):
+					# A foreground roof projects into the room before the boots
+					# reach the threshold. Give it time to uncover the approach.
+					var overhang := 17.0 * smoothstep(0.0, 16.0, mouth.y - player.y)
+					radius = 34.0 * (1.0 - smoothstep(7.0 + overhang * 0.6, 27.0 + overhang, player.distance_to(mouth)))
+			if radius > 0.0:
+				gallery_opening_radii[corridor.id] = radius
+				# Follow the open path through the bend, independently of fixtures.
+				var path: PackedVector2Array = corridor.points
+				var hit: Dictionary = game._project_to_polyline(player,path)
+				if hit.distance < nearest and hit.distance < radius:
+					nearest = hit.distance
+					var along := path[hit.segment].distance_to(hit.point)
+					for i in range(hit.segment):
+						along += path[i].distance_to(path[i+1])
+					var start: Vector2 = game._v56_sample_polyline(path,along-radius).point
+					var finish: Vector2 = game._v56_sample_polyline(path,along+radius).point
+					ends = Vector4(start.x,start.y,finish.x,finish.y)
+					lane = Vector4(hit.point.x,hit.point.y,radius,clampf(corridor.width*GALLERY_WIDTH_SCALE*0.5,5.0,10.0))
+				for mouth: Vector2 in [corridor.exit_a,corridor.exit_b]:
+					var weight := 1.0-smoothstep(12.0,27.0,player.distance_to(mouth))
+					if weight > passage.z:
+						passage = Vector3(mouth.x,mouth.y,weight)
+		var fixture := Vector4.ZERO
 		if gallery_floor_materials.has(index):
-			gallery_floor_materials[index].set_shader_parameter("gallery_floor_hidden", not (show_all or explored))
-		var cutaway := Vector3(player.x,player.y,34.0 if in_tunnel else 0.0)
+			var floor_mat: ShaderMaterial = gallery_floor_materials[index]
+			floor_mat.set_shader_parameter("gallery_floor_hidden", not (show_all or explored or radius > 0.0))
+			if formations_active:
+				# The strip axis carries the opening radius. A zero axis clears
+				# the contact shadow when the roof closes or the lamp is absent.
+				if radius > 0.0 and not diagnostic:
+					var closest := radius*0.88+10.0
+					for site in game._gallery_light_sites(corridor):
+						var distance := player.distance_to(site.position)
+						if distance >= closest or not game._gallery_lamp_installed(corridor,site.index): continue
+						closest = distance
+						fixture = Vector4(site.position.x,site.position.y,site.direction.x*radius,site.direction.y*radius)
+				floor_mat.set_shader_parameter("floor_strip",fixture)
+		var cutaway := Vector3(player.x,player.y,radius)
 		for mat in gallery_shell_materials[index]:
 			mat.set_shader_parameter("tunnel_cutaway",cutaway)
+			if formations_active:
+				mat.set_shader_parameter("floor_strip",fixture)
 	open_gallery_floors = open_floors
+	if formations_active:
+		for index in gallery_floor_materials:
+			var id: int = game.world.corridors[index].id
+			gallery_floor_materials[index].set_shader_parameter("entrance_exposure",_entrance_exposure(game,id))
+		for mat in wall_fog_materials:
+			mat.set_shader_parameter("passage",passage)
+			mat.set_shader_parameter("gallery_lane",lane)
+			mat.set_shader_parameter("lane_ends",ends)
 
 # Visual mask in world X/Z, independent of geometry cache and camera projection.
 func _room_fog_cells(room: Dictionary, dims: Vector2i, cell: float) -> PackedInt32Array:
@@ -1227,6 +2335,9 @@ func _sync_3d_fog(game: Node) -> void:
 	var applied_state: Array = [enabled and fog_valid, fog_key, helmet_mode]
 	if applied_state == fog_applied_state: return
 	fog_applied_state = applied_state
+	if formations_active and enabled and fog_valid:
+		for floor_mat in classic_floor_materials.values():
+			floor_mat.set_shader_parameter("threshold_fog",gallery_fog_texture)
 	for mat in fog_materials:
 		mat.set_shader_parameter("fog_enabled",enabled and fog_valid)
 		if fog_valid:
@@ -1237,6 +2348,11 @@ func _sync_3d_fog(game: Node) -> void:
 func _gallery_preview_spans(game: Node, corridor: Dictionary) -> Array[PackedVector2Array]:
 	if open_gallery_floors.has(corridor.id):
 		return game._oxide58_gallery_spans(corridor)
+	# Use the same revealed route on either side of the threshold. Only the
+	# discovery mask and the known entrance collars can contribute here.
+	if formations_active and (game._is_revealed(corridor.exit_a) or game._is_revealed(corridor.exit_b)):
+		var known: Array[PackedVector2Array] = game._oxide58_gallery_spans(corridor)
+		if not known.is_empty(): return known
 	var spans: Array[PackedVector2Array] = []
 	for end in ["a", "b"]:
 		var room_id: int = int(corridor[end])
@@ -1252,11 +2368,27 @@ func _build_gallery_fog(game: Node, dims: Vector2i, cell: float) -> ImageTexture
 	# Room fog is widened to show the rock shell. Galleries instead follow the
 	# original visible route spans, so that widening cannot expose the tunnel.
 	var pixels := PackedByteArray()
-	pixels.resize(dims.x*dims.y)
+	# R retains the exact discovery mask. G only shades the last visible
+	# stretch in Oxidized Caves, independently of the edge discard.
+	var channels := 2 if formations_active else 1
+	pixels.resize(dims.x*dims.y*channels)
 	for corridor in game.world.corridors:
 		var width: float = maxf(float(corridor.get("width_a",corridor.width)),float(corridor.get("width_b",corridor.width)))
 		var half_width: float = width*GALLERY_WIDTH_SCALE*0.5 + cell
 		for span in _gallery_preview_spans(game, corridor):
+			if span.size() < 2: continue
+			# Fade only the unexplored ends, measured along the entire curved
+			# span. Never extend the mask beyond the existing discovery bounds.
+			var fade: bool = formations_active and not game.completed_gallery_traces.has(corridor.id)
+			var fade_start := fade and minf(span[0].distance_to(corridor.exit_a), span[0].distance_to(corridor.exit_b)) > cell
+			var fade_end := fade and minf(span[-1].distance_to(corridor.exit_a), span[-1].distance_to(corridor.exit_b)) > cell
+			var span_length := 0.0
+			if fade_start or fade_end:
+				for k in range(1,span.size()):
+					span_length += span[k-1].distance_to(span[k])
+			var falloff := minf(22.0, span_length * 0.55)
+			var depth_range := minf(48.0, span_length * (0.48 if fade_start and fade_end else 0.86))
+			var travelled := 0.0
 			for i in range(1,span.size()):
 				var a: Vector2 = span[i-1]
 				var b: Vector2 = span[i]
@@ -1268,10 +2400,28 @@ func _build_gallery_fog(game: Node, dims: Vector2i, cell: float) -> ImageTexture
 					for x in range(maxi(0,floori(bounds.position.x/cell)),mini(dims.x,ceili(bounds.end.x/cell))):
 						var delta := (Vector2(x,y)+Vector2(0.5,0.5))*cell-a
 						var along: float = delta.dot(axis)
-						if along >= -cell and along <= length+cell and absf(delta.cross(axis)) <= half_width:
-							pixels[y*dims.x+x] = 255
-	var image := Image.create_from_data(dims.x,dims.y,false,Image.FORMAT_R8,pixels)
-	if gallery_fog_texture != null and Vector2i(gallery_fog_texture.get_size()) == dims:
+						var lateral := absf(delta.cross(axis))
+						if along >= -cell and along <= length+cell and lateral <= half_width:
+							var intensity := 255
+							var depth := 255
+							if falloff > 0.0:
+								var at := travelled + along
+								var remaining := minf(at if fade_start else INF, span_length-at if fade_end else INF)
+								# The centre of the passage stays visible farther than
+								# the flanks. Keep the mouth end of short stubs intact.
+								var flank := lateral / half_width
+								depth = roundi(255.0 * clampf(remaining / depth_range, 0.0, 1.0))
+								remaining -= flank * flank * falloff * 0.85 * (1.0 - smoothstep(0.0, falloff, remaining))
+								# The fog shader maps mask values 0.5..0.95 to visible light.
+								intensity = roundi(128.0 + 127.0 * clampf(remaining / falloff, 0.0, 1.0))
+							var index := (y*dims.x+x)*channels
+							pixels[index] = maxi(pixels[index], intensity)
+							if formations_active:
+								pixels[index+1] = maxi(pixels[index+1], depth)
+				travelled += length
+	var format := Image.FORMAT_RG8 if formations_active else Image.FORMAT_R8
+	var image := Image.create_from_data(dims.x,dims.y,false,format,pixels)
+	if gallery_fog_texture != null and Vector2i(gallery_fog_texture.get_size()) == dims and gallery_fog_texture.get_format() == format:
 		gallery_fog_texture.update(image)
 		return gallery_fog_texture
 	return ImageTexture.create_from_image(image)
@@ -1285,8 +2435,15 @@ func tri(s: int,a: Vector3,b: Vector3,c: Vector3,n: Vector3) -> void:
 		vertices = [a,c,b]
 		normal = -normal
 	for p in vertices:
+		if blocks_active and s != 0:
+			tools[s].set_uv2(block_weights.get(p, Vector2.ZERO))
+		elif s == 0 and not gallery_banks.is_empty():
+			tools[s].set_uv2(gallery_banks.get(p, Vector2.ZERO))
 		tools[s].set_normal(normal.normalized())
-		tools[s].set_uv(Vector2(p.x+p.z*0.37,p.y+p.z*0.73)*0.035 if s!=0 else Vector2(p.x,p.z)*0.035)
+		if facets_active and (s == 1 or (s == 2 and not gallery_banks.is_empty() and facet_uv.has(p))):
+			tools[s].set_uv(facet_uv.get(p,Vector2.ZERO))
+		else:
+			tools[s].set_uv(Vector2(p.x+p.z*0.37,p.y+p.z*0.73)*0.035 if s!=0 else Vector2(p.x,p.z)*0.035)
 		tools[s].add_vertex(p)
 func quad(s:int,a:Vector3,b:Vector3,c:Vector3,d:Vector3,n:Vector3)->void:
 	tri(s,a,b,c,n)
@@ -1294,7 +2451,28 @@ func quad(s:int,a:Vector3,b:Vector3,c:Vector3,d:Vector3,n:Vector3)->void:
 func v(p:Vector2,h:float=0.0)->Vector3:
 	return Vector3(p.x,h,p.y)
 func build(world: Dictionary) -> void:
+	mesh_node.mesh = _generate_mesh(world)
+
+func _generate_mesh(world: Dictionary) -> ArrayMesh:
+	vault_blocks = 0
 	rock_noise.seed = int(hash(world.get("seed",0)) & 0x7fffffff)
+	if blocks_active:
+		block_noise.seed = rock_noise.seed
+		block_noise.noise_type = FastNoiseLite.TYPE_CELLULAR
+		block_noise.fractal_type = FastNoiseLite.FRACTAL_NONE
+		block_noise.cellular_distance_function = FastNoiseLite.DISTANCE_EUCLIDEAN
+		block_noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+		block_noise.frequency = 0.031 if outcrops_active else 0.043
+	if facets_active:
+		# Mateixes cel·les per al pla de cada bloc i la distància a la junta.
+		for noise in [joint_noise,facet_noise]:
+			noise.seed = rock_noise.seed
+			noise.noise_type = FastNoiseLite.TYPE_CELLULAR
+			noise.fractal_type = FastNoiseLite.FRACTAL_NONE
+			noise.cellular_distance_function = FastNoiseLite.DISTANCE_EUCLIDEAN_SQUARED
+			noise.frequency = 0.035
+		joint_noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+		facet_noise.cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE
 	rock_noise.frequency = 0.045
 	rock_noise.fractal_octaves = 3
 	sockets.clear()
@@ -1309,15 +2487,46 @@ func build(world: Dictionary) -> void:
 			if not sockets.has(id): sockets[id]=[]
 			sockets[id].append({"p":mouth,"d":direction,"w":width,"h":width*GALLERY_ARCH_RATIO,"key":str(corridor_index)+end})
 	var mesh := ArrayMesh.new()
+	var placements := {}
 	for room in world.caves:
 		_begin_surface_group()
-		room_mesh(room)
+		var stones := PackedVector4Array()
+		room_mesh(room,stones)
+		if painted_scree_active: placements[int(room.id)] = stones
 		_commit_surface_group(mesh,"room",int(room.id))
+	if painted_scree_active: mesh.set_meta("room_scree",placements)
+	var contacts := {}
 	for corridor_index in range(world.corridors.size()):
 		_begin_surface_group()
+		gallery_contacts.clear()
 		gallery_mesh(world.corridors[corridor_index],corridor_index)
+		if not gallery_contacts.is_empty():
+			contacts[corridor_index] = _bake_contacts(gallery_contacts)
 		_commit_surface_group(mesh,"gallery",corridor_index)
-	mesh_node.mesh = mesh
+	if formations_active: mesh.set_meta("gallery_contacts",contacts)
+	return mesh
+
+# Local to this passage so adjacent tunnels never cast shadows through rock.
+func _bake_contacts(spots: PackedVector4Array) -> Dictionary:
+	var area := Rect2(Vector2(spots[0].x,spots[0].y),Vector2.ZERO)
+	for spot in spots:
+		area = area.expand(Vector2(spot.x,spot.y))
+	area = area.grow(12.0)
+	var scale := minf(1.5,768.0/maxf(area.size.x,area.size.y))
+	var dims := Vector2i((area.size*scale).ceil())
+	var pixels := PackedByteArray()
+	pixels.resize(dims.x*dims.y)
+	for spot in spots:
+		var center := (Vector2(spot.x,spot.y)-area.position)*scale-Vector2(0.5,0.5)
+		var reach := maxf(1.4,spot.z*scale)
+		var lo := Vector2i((center-Vector2.ONE*reach).floor()).max(Vector2i.ZERO)
+		var hi := Vector2i((center+Vector2.ONE*reach).ceil()).min(dims-Vector2i.ONE)
+		for y in range(lo.y,hi.y+1):
+			for x in range(lo.x,hi.x+1):
+				var d := center.distance_squared_to(Vector2(x,y))/(reach*reach)
+				var index := y*dims.x+x
+				pixels[index] = maxi(pixels[index],roundi(255.0*spot.w*(1.0-smoothstep(0.06,1.0,d))))
+	return {"size_px":dims,"bounds":Vector4(area.position.x,area.position.y,dims.x/scale,dims.y/scale),"pixels":pixels}
 
 func _begin_surface_group() -> void:
 	tools.clear()
@@ -1328,15 +2537,22 @@ func _begin_surface_group() -> void:
 		tools.append(st)
 
 func _commit_surface_group(mesh: ArrayMesh,kind: String,id: int) -> void:
+	block_weights.clear()
+	gallery_banks.clear()
+	facet_uv.clear()
 	for i in range(4):
 		if surface_vertex_counts[i] == 0: continue
 		if not helmet_mode and kind == "room" and i in [1,2]:
 			tools[i].generate_normals()
 		tools[i].commit(mesh)
 		mesh.surface_set_name(mesh.get_surface_count()-1,"%s:%d:%d" % [kind,id,i])
+	_mesh_lock.lock()
+	_mesh_groups += 1
+	_mesh_lock.unlock()
 
-func room_mesh(room: Dictionary) -> void:
+func room_mesh(room: Dictionary, stones: PackedVector4Array) -> void:
 	var center: Vector2 = room.position
+	var profile: Geology = room_profiles.get(int(room.id))
 	var contour: PackedVector2Array = room.contour
 	var points := PackedVector2Array()
 	for i in range(contour.size()):
@@ -1406,6 +2622,17 @@ func room_mesh(room: Dictionary) -> void:
 		var old_top: float = wall if helmet_mode else lerpf(wall,maxf(3.0,base_wall*(1.0-cut)),front)
 		var new_top: float = full_height if helmet_mode else lerpf(full_height,maxf(3.0,base_wall*(1.0-cut))*(1.0+broad*0.12),front)
 		var top: float = maxf(2.0,lerpf(old_top,new_top,protection))
+		var lip := 1.0
+		var debris := 0.0
+		if profile != null:
+			# Keep the front cut and the entire protected socket profile fixed.
+			var rear := protection * (1.0 - front)
+			var block := rock_noise.get_noise_2d(p.x * 1.35, p.y * 1.35)
+			var ledge := smoothstep(-0.25, 0.22, block)
+			var relief := lerpf(block, ledge - 0.5, profile.fracture)
+			top *= 1.0 + rear * (profile.vault - 1.0 + relief * 0.22)
+			lip = clampf(profile.vault + relief * 0.58, 0.63, 1.36)
+			debris = clampf(profile.sediment + profile.fracture * ledge, 0.0, 1.0)
 		if not helmet_mode:
 			# Raise the room wall around the full arch, including its shoulders.
 			# Only the crown moves: the gallery still shares the same lower ring.
@@ -1415,7 +2642,9 @@ func room_mesh(room: Dictionary) -> void:
 		var local_thickness: float = clampf(room_thickness*(1.0+ridge*0.55),6.0,23.0)
 		if not portal:
 			outer = inner+n*lerpf(7.0,local_thickness,protection)
-		sections.append({"i":inner,"o":outer,"s":sill,"t":top,"p":portal,"key":portal_key,"n":n,"protect":protection,"vault":clampf(float(room.radius)*0.08,3.0,9.0)*(1.0-front)})
+		sections.append({"i":inner,"o":outer,"s":sill,"t":top,"p":portal,"key":portal_key,"n":n,"protect":protection,"vault":clampf(float(room.radius)*0.08,3.0,9.0)*(1.0-front)*lip,"lip":lip,"debris":debris})
+		if blocks_active:
+			sections.back()["jamb"] = shoulder_weight * (1.0 - mouth_cutaway)
 	# Floor and wall use the same inner boundary, including projected mouth samples.
 	var inner_points := PackedVector2Array()
 	var ceiling_heights: Dictionary = {}
@@ -1459,7 +2688,7 @@ func room_mesh(room: Dictionary) -> void:
 		for band in range(column_size):
 			var fraction: float = float(band)/WALL_BANDS
 			var vertex: int = i*column_size+band
-			inner_wall[vertex] = _rock_vertex(sections[i],fraction,false)
+			inner_wall[vertex] = _rock_vertex(sections[i],fraction,false,profile)
 			outer_wall[vertex] = _rock_vertex(sections[i],fraction,true)
 	for i in range(sections.size()):
 		var a:Dictionary=sections[i]
@@ -1475,7 +2704,7 @@ func room_mesh(room: Dictionary) -> void:
 			quad(1,inner_wall[ia],inner_wall[ib],inner_wall[ib+1],inner_wall[ia+1],-n)
 			quad(2,outer_wall[ia],outer_wall[ia+1],outer_wall[ib+1],outer_wall[ib],n)
 		if not helmet_mode:
-			_room_wall_foot(a,b,inner_points)
+			_room_wall_foot(a,b,inner_points,stones)
 		elif not a.p and not b.p:
 			# Small inward stone cove closes the hard wall/floor edge.
 			quad(1,v(a.i),v(b.i),v(Vector2(b.i)-Vector2(b.n)*2.8,1.3),v(Vector2(a.i)-Vector2(a.n)*2.8,1.3),Vector3.UP)
@@ -1489,12 +2718,273 @@ func room_mesh(room: Dictionary) -> void:
 		# The arch underside joins the same wall material to the gallery ring.
 		if a.p or b.p: quad(1,v(a.i,a.s),v(a.o,a.s),v(b.o,b.s),v(b.i,b.s),Vector3.DOWN)
 
+	if foot_blocks_active:
+		_embed_foot_blocks(sections,inner_points)
+	if ledges_active:
+		_wall_ledges(sections,inner_wall,profile)
+	if crown_active:
+		_crown_ledges(sections,inner_wall,profile)
+	if formations_active:
+		_vault_hangers(sections,inner_wall,profile,clampf(float(room.radius)*0.18,7.0,20.0))
+
+# Grow fractured stone from the underside of the rear visor. The anchor
+# is an actual vertex halfway along its underside, not a room-height estimate.
+func _vault_hangers(sections: Array[Dictionary], wall: PackedVector3Array, profile: Geology, depth: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	var previous := Vector2.INF
+	var spacing := 0.0
+	var beds := profile.formation == Geology.Formation.BEDS
+	var fractured := profile.formation == Geology.Formation.FRACTURED
+	tools[1].set_smooth_group(-1)
+	for i in sections.size():
+		var a := sections[i]
+		if a.p or a.protect < 0.90 or a.n.y > -0.57 or a.t < 22.0: continue
+		var p := Vector2(a.i)
+		rng.seed = hash([rock_noise.seed,p,"vault"])
+		var width := rng.randf_range(4.0,7.5)*(1.36 if beds else (0.74 if fractured else 1.0))
+		if previous.distance_to(p) < spacing+width*0.72: continue
+		var cap := wall[i*(WALL_BANDS+1)+WALL_BANDS]
+		var anchor := _visor_point(a,cap,depth,0.5,true)
+		var inward := v(-Vector2(a.n))
+		var axis := Vector3.UP.cross(inward)
+		var reach := depth*float(a.lip)*0.43
+		var half := _visor_point(a,cap,depth,0.5,false).y-anchor.y
+		# Reserve a clear projected band above the walkable edge, even
+		# for a tilted slab whose lowest corner is closest to the camera.
+		var forward := anchor.z-p.y+reach*1.35+absf(axis.z)*width*1.35
+		var budget := anchor.y-(10.0+forward*0.57)/0.8216446921
+		var drop := minf(budget,rng.randf_range(0.23,0.44)*anchor.y*(0.62 if beds else (1.24 if fractured else 1.0)))
+		if drop < 3.2: continue
+		var taper := rng.randf_range(0.20,0.42) if fractured else rng.randf_range(0.53,0.81)
+		var lean := rng.randf_range(-0.31,0.31)
+		var top := anchor+Vector3.UP*half*0.48
+		var tip := anchor+Vector3.DOWN*drop+axis*width*lean+inward*reach*0.55
+		var shade := -rng.randf_range(0.88,1.14)
+		var rings: Array[PackedVector3Array] = []
+		for band in 3:
+			var ring := PackedVector3Array()
+			# Flare out from a recessed root to expose a sloping upper
+			# facet. Put the existing rock bevel on this shoulder.
+			var t: float = [0.0,0.56,0.88][band]
+			var size: float = [0.70,1.02,taper][band]
+			for corner in 6:
+				var angle := TAU*corner/6.0+rng.randf_range(-0.13,0.13)
+				var radial := axis*width*cos(angle)+inward*reach*sin(angle)
+				var point := top.lerp(tip,t)+radial*size*rng.randf_range(0.78,1.08)
+				point.y += rng.randf_range(-0.10,0.10)*drop
+				ring.append(point)
+				facet_uv[point] = Vector2([0.24,0.87,0.98][band],shade)
+			rings.append(ring)
+		facet_uv[top] = Vector2(0,shade)
+		facet_uv[tip] = Vector2(1,shade)
+		for j in 6:
+			var k := (j+1)%6
+			var side := (rings[0][j]+rings[0][k])*0.5-top
+			tri(1,top,rings[0][j],rings[0][k],Vector3.UP)
+			for band in 2:
+				quad(1,rings[band][j],rings[band][k],rings[band+1][k],rings[band+1][j],side)
+			tri(1,tip,rings[2][k],rings[2][j],Vector3.DOWN)
+		previous = p
+		spacing = width*rng.randf_range(0.75,1.65)
+		vault_blocks += 1
+	tools[1].set_smooth_group(0)
+
+# Fill the bare strip above rear sockets, never the arch itself. Sample the
+# highest sill over the piece's width, including oblique and adjacent mouths.
+func _crown_ledges(sections: Array[Dictionary], wall: PackedVector3Array, profile: Geology) -> void:
+	var count := sections.size()
+	var rng := RandomNumberGenerator.new()
+	tools[1].set_smooth_group(-1)
+	for upper in [true,false]:
+		var remaining := 0.0
+		for i in range(count):
+			var a := sections[i]
+			var p := Vector2(a.i)
+			remaining -= p.distance_to(sections[posmod(i-1,count)].i)
+			# Side walls project across the lamp silhouettes. Keep their 208 profile.
+			if remaining > 0.0 or a.n.y > -0.54 or a.t < 18.0: continue
+			var shoulder: bool = a.p or a.protect < 0.65
+			if not upper and not shoulder: continue
+			rng.seed = hash([rock_noise.seed,p,upper,"crown"])
+			var width := rng.randf_range(5.0,9.5)
+			var style := profile.formation if formations_active else Geology.Formation.LEGACY
+			if style == Geology.Formation.PLATES: width *= 1.18
+			if style == Geology.Formation.BEDS: width *= 1.32
+			if style == Geology.Formation.FRACTURED: width *= 0.78
+			var reach := ceili(width/1.6)
+			var axis := (Vector2(sections[(i+reach)%count].i)-Vector2(sections[posmod(i-reach,count)].i)).normalized()
+			if absf(axis.dot(a.n)) > 0.56 or axis.is_zero_approx(): continue
+			var inward := axis.orthogonal()
+			if inward.dot(a.n) > 0.0: inward = -inward
+			var sill := 0.0
+			for section in sections:
+				if section.p and p.distance_squared_to(section.i) < pow(width*1.1+10.0,2.0):
+					sill = maxf(sill,section.s)
+			var band := 14 if upper else 9
+			var origin := wall[i*(WALL_BANDS+1)+band]
+			var slope := clampf(-axis.dot(profile.dip)+rng.randf_range(-0.1,0.1),-0.18,0.18)
+			if style == Geology.Formation.BEDS: slope *= 0.22
+			var margin := absf(slope)*width*1.1
+			# Leave room for the painted arch in projection as well as the tunnel.
+			var clearance := maxf(8.0,0.42*float(a.t)) if shoulder or sill > 0.0 else 2.0
+			var space := minf(origin.y-sill-clearance, float(a.t)-origin.y+0.6)
+			var height := minf((space-margin)/1.08,profile.spacing*rng.randf_range(0.47,0.73))
+			if style == Geology.Formation.BEDS: height = minf(height,profile.spacing*0.32)
+			if height < 2.4: continue
+			var depth := rng.randf_range(1.7,2.9) if shoulder or sill > 0.0 else rng.randf_range(3.2,5.8)
+			_ledge_piece(origin,v(axis),v(inward),width,height,depth,slope,rng)
+			# Break the upper outline into offset strata. The second layer is
+			# rooted in the original shelf, above the protected arch.
+			if formations_active and upper and not shoulder and sill == 0.0:
+				var cap := origin + Vector3.UP*height*0.66 + v(inward)*depth*0.34
+				var split := RandomNumberGenerator.new()
+				split.seed = hash([rock_noise.seed,p,"split"])
+				var sign_side := -1.0 if split.randf()<0.5 else 1.0
+				match style:
+					Geology.Formation.BEDS:
+						_ledge_piece(cap,v(axis),v(inward),width*1.1,height*0.49,depth*1.2,slope,split)
+					Geology.Formation.FRACTURED:
+						_ledge_piece(cap+v(axis)*width*0.44*sign_side,v(axis),v(inward),width*0.5,height*1.14,depth*0.94,slope+0.32*sign_side,split)
+					Geology.Formation.PLATES:
+						_ledge_piece(cap+v(axis)*width*0.26*sign_side,v(axis),v(inward),width*0.81,height*0.79,depth*1.28,slope,split)
+			remaining = width*rng.randf_range(1.65,2.05)
+	tools[1].set_smooth_group(0)
+
+# Stagger outcrops along the actual contour. The centre of every piece
+# straddles a vertex of the finished wall, even where the vault leans in.
+func _wall_ledges(sections: Array[Dictionary], wall: PackedVector3Array, profile: Geology) -> void:
+	var count := sections.size()
+	var rng := RandomNumberGenerator.new()
+	tools[1].set_smooth_group(-1)
+	var style := profile.formation if formations_active else Geology.Formation.LEGACY
+	var bands := [2,5,8,11] if style == Geology.Formation.BEDS else [3,7,11]
+	for band in bands:
+		var remaining := 0.0
+		for i in range(count):
+			var a := sections[i]
+			var p := Vector2(a.i)
+			remaining -= p.distance_to(sections[posmod(i-1,count)].i)
+			if remaining > 0.0 or a.p or a.protect < 0.65 or a.t < 23.0 or a.n.y > 0.36: continue
+			rng.seed = hash([rock_noise.seed,p,band,"ledge"])
+			var width := rng.randf_range(6.0,12.0) * (1.13-0.30*profile.fracture)
+			if style == Geology.Formation.PLATES: width *= 1.24
+			if style == Geology.Formation.BEDS: width *= 1.46
+			if style == Geology.Formation.FRACTURED: width *= 0.70
+			var reach := ceili(width / 1.75)
+			var left := sections[posmod(i-reach,count)]
+			var right := sections[(i+reach)%count]
+			if minf(left.protect,right.protect) < 0.40 or left.p or right.p: continue
+			var axis := (Vector2(right.i)-Vector2(left.i)).normalized()
+			var inward := axis.orthogonal()
+			if inward.dot(a.n) > 0.0: inward = -inward
+			if inward.dot(a.n) > -0.78: continue
+			var origin := wall[i*(WALL_BANDS+1)+band]
+			var height := minf(a.t*0.15,profile.spacing*rng.randf_range(0.52,0.94))
+			var depth := minf(rng.randf_range(4.0,8.0),9.0-(origin-v(p)).dot(v(inward)))
+			if depth < 1.6: continue
+			var slope := -axis.dot(profile.dip)+rng.randf_range(-0.15,0.15)
+			# Les cornises segueixen les vetes sense alterar la paret de suport.
+			var lip := profile.shelf(p, origin.y) if formations_active else 0.0
+			var reach_limit := 9.0 - (origin-v(p)).dot(v(inward))
+			match style:
+				Geology.Formation.PLATES:
+					height *= 1.25 + 0.21 * lip
+					depth = minf(reach_limit, depth * (1.12 + 0.30 * lip))
+				Geology.Formation.BEDS:
+					height *= 0.46 + 0.20 * lip
+					slope = lerpf(slope, -axis.dot(profile.dip), 0.85)
+					depth = minf(reach_limit, depth * (0.85 + 0.68 * lip))
+				Geology.Formation.FRACTURED:
+					height *= rng.randf_range(0.72,1.32)
+					slope += rng.randf_range(-0.46,0.46)
+					depth = minf(reach_limit, depth * (1.0 + 0.45 * profile.fracture))
+			_ledge_piece(origin,v(axis),v(inward),width,height,depth,slope,rng)
+			remaining = width*rng.randf_range(1.48,2.18)
+	tools[1].set_smooth_group(0)
+
+# Six-sided stone with a recessed root, a chipped shoulder and a planar face.
+# Negative UV.y marks these triangles and encodes the local pigment.
+func _ledge_piece(origin: Vector3, axis: Vector3, inward: Vector3, width: float, height: float, depth: float, slope: float, rng: RandomNumberGenerator, surface: int = 1) -> void:
+	var root := PackedVector3Array()
+	var rim := PackedVector3Array()
+	var face := PackedVector3Array()
+	var shade := -rng.randf_range(0.83,1.22)
+	var lean := rng.randf_range(-0.28,0.28)
+	var pitch := rng.randf_range(-0.24,0.24)
+	var back := origin-inward*(0.38 if surface == 2 else 2.5)
+	var front := origin+inward*depth
+	facet_uv[back] = Vector2(0,shade)
+	facet_uv[front] = Vector2(1,shade)
+	for u in [Vector2(-1,-0.52),Vector2(-0.68,0.91),Vector2(0.46,1),Vector2(1,0.42),Vector2(0.83,-0.83),Vector2(-0.31,-1)]:
+		var x: float = width*u.x*rng.randf_range(0.82,1.10)
+		var y: float = height*u.y*rng.randf_range(0.82,1.08)+x*slope
+		y = maxf(y,(0.08 if surface == 2 else 2.0)-origin.y)
+		var offset := axis*x+Vector3.UP*y
+		var plane: Vector3 = offset+inward*depth*(lean*x/width+pitch*y/height)
+		root.append(back+offset)
+		rim.append(origin+offset*0.96+inward*depth*rng.randf_range(0.34,0.58))
+		face.append(front+plane*rng.randf_range(0.64,0.86))
+		facet_uv[root[-1]] = Vector2(0,shade)
+		facet_uv[rim[-1]] = Vector2(0.52,shade)
+		facet_uv[face[-1]] = Vector2(0.89,shade)
+	for j in range(root.size()):
+		var k := (j+1)%root.size()
+		var outward := (root[j]+root[k])*0.5-back
+		tri(surface,back,root[j],root[k],-inward)
+		quad(surface,root[j],root[k],rim[k],rim[j],outward)
+		quad(surface,rim[j],rim[k],face[k],face[j],outward+inward*width)
+		tri(surface,front,face[j],face[k],inward)
+
+# Irregular prisms rooted below the floor, with their backs inside the wall.
+# Append to the room surface so they share its fog, light and cutaway.
+func _embed_foot_blocks(sections: Array[Dictionary], contour: PackedVector2Array) -> void:
+	var clearance := 0.0
+	for i in range(sections.size()):
+		var a := sections[i]
+		var p := Vector2(a.i)
+		clearance -= p.distance_to(sections[posmod(i-1,sections.size())].i)
+		if clearance > 0.0 or a.p or a.protect < 0.95 or a.t < 14.0: continue
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([rock_noise.seed,p,"foot"])
+		if rng.randf() > 0.12 + 0.22 * float(a.debris): continue
+		var radius := rng.randf_range(3.2,8.0)
+		var reach := ceili(radius / 1.6)
+		var left := sections[posmod(i-reach,sections.size())]
+		var right := sections[(i+reach)%sections.size()]
+		if minf(left.protect,right.protect) < 0.9 or left.p or right.p: continue
+		var axis := (Vector2(right.i)-Vector2(left.i)).normalized()
+		var inward := axis.orthogonal()
+		if inward.dot(a.n) > 0.0: inward = -inward
+		if inward.dot(a.n) > -0.55: continue
+		var depth := minf(radius*0.86,_wall_foot_width(a)*0.95)
+		if depth < 2.0 or not Geometry2D.is_point_in_polygon(p+inward*depth,contour): continue
+		var height := minf(float(a.t)*0.36,radius*rng.randf_range(0.95,2.1))
+		var tilt := rng.randf_range(-0.26,0.26)
+		var base := PackedVector3Array()
+		var rim := PackedVector3Array()
+		var cap := PackedVector3Array()
+		for u in [Vector2(-1,-0.5),Vector2(-0.78,0.67),Vector2(-0.22,1),Vector2(0.66,0.83),Vector2(1,0.16),Vector2(0.7,-0.75)]:
+			var delta: Vector2 = (axis*radius*u.x + inward*depth*u.y)*rng.randf_range(0.83,1.08)
+			var top: float = height*(1.0+tilt*u.x-0.18*u.y)
+			base.append(v(p+delta,-0.5))
+			rim.append(v(p+delta*0.89,top*rng.randf_range(0.58,0.84)))
+			cap.append(v(p+delta*0.66,top))
+		for j in range(base.size()):
+			var k := (j+1)%base.size()
+			var normal := (base[j]+base[k])*0.5-v(p,-0.5)
+			tools[1].set_smooth_group(-1)
+			quad(1,base[j],base[k],rim[k],rim[j],normal)
+			quad(1,rim[j],rim[k],cap[k],cap[j],Vector3.UP)
+			tri(1,cap[j],cap[k],v(p,height),Vector3.UP)
+		tools[1].set_smooth_group(0)
+		clearance = radius + rng.randf_range(3.0,12.0)
+
 func _wall_foot_width(section: Dictionary) -> float:
 	var point: Vector2 = section.i
 	var drift: float = rock_noise.get_noise_2d(point.x*1.6+211.0,point.y*1.6)
-	return (3.4+drift*2.7)*float(section.protect)
+	return (3.4+drift*2.7+float(section.debris)*3.2)*float(section.protect)
 
-func _room_wall_foot(a: Dictionary,b: Dictionary,contour: PackedVector2Array) -> void:
+func _room_wall_foot(a: Dictionary,b: Dictionary,contour: PackedVector2Array,stones: PackedVector4Array) -> void:
 	var p: Vector2 = a.i
 	var q: Vector2 = b.i
 	var inward_a: Vector2 = -Vector2(a.n)
@@ -1508,6 +2998,27 @@ func _room_wall_foot(a: Dictionary,b: Dictionary,contour: PackedVector2Array) ->
 	quad(0,v(p,width_a*0.34),v(q,width_b*0.34),v(end_b,0.10),v(end_a,0.10),Vector3.UP)
 	if width_a < 2.0 or a.p or b.p: return
 	var seed: int = hash([rock_noise.seed,p.round()])
+	if geology_active:
+		if float(a.protect) < 0.55 or float(b.protect) < 0.55: return
+		var amount := float(a.debris)
+		if posmod(seed,100) > 9 + int(32.0 * amount): return
+		var size := (0.85 + float(posmod(seed,31))*0.065) * (0.7 + amount)
+		var base := p + inward_a * width_a * 0.52
+		if painted_scree_active:
+			# Cada sprite ja és un grup de fragments. Deixar espai entre
+			# grups i evitar que les pedres se superposin al retall frontal.
+			if inward_a.y < -0.15: return
+			var width := clampf(2.6 * size,4.8,9.0)
+			var foot := base + inward_a * width * 0.32
+			if not Geometry2D.is_point_in_polygon(foot,contour): return
+			for previous in stones:
+				if foot.distance_squared_to(Vector2(previous.x,previous.y)) < pow((width+previous.z)*0.66,2.0): return
+			stones.append(Vector4(foot.x,foot.y,width,posmod(hash([seed,"scree"]),4)))
+			return
+		_scree_block(base, size, seed, contour)
+		if amount > 0.55:
+			_scree_block(base + inward_a.rotated(0.65) * size * 1.28, size * 0.42, seed + 17, contour)
+		return
 	if posmod(seed,100) > 16: return
 	var radius: float = 0.55+float(posmod(seed,31))*0.034
 	var center: Vector2 = p+inward_a*width_a*0.67
@@ -1524,9 +3035,56 @@ func _room_wall_foot(a: Dictionary,b: Dictionary,contour: PackedVector2Array) ->
 		var edge_b := ring[(side + 1) % ring.size()]
 		tri(1,v(center+edge_a,0.05),v(center+edge_b,0.05),peak,Vector3.UP+v((edge_a+edge_b).normalized()))
 
+func _scree_block(center: Vector2, radius: float, seed: int, contour: PackedVector2Array, surface: int = 1) -> void:
+	# Fragments visuals de base ampla. Cap col·lisió ni canvi a la màscara de pas.
+	if not Geometry2D.is_point_in_polygon(center, contour): return
+	var angle := float(posmod(seed, 360)) * PI / 180.0
+	var axis := Vector2.from_angle(angle)
+	var peak := radius * (0.46 + 0.03 * posmod(seed, 13))
+	var top := v(center, peak)
+	var lower := PackedVector3Array()
+	var upper := PackedVector3Array()
+	var bevel := PackedVector3Array()
+	if surface == 2:
+		gallery_contacts.append(Vector4(center.x,center.y,radius*1.65,1.0))
+		# UV2.x above 2 tags low debris independently of the overhead shell.
+		block_weights[top] = Vector2(3.0,0.0)
+	for i in range(5):
+		var edge := axis.rotated(TAU * i / 5.0) * radius * (0.72 + posmod(hash([seed,i]), 30) * 0.01)
+		lower.append(v(center + edge, 0.0 if surface == 2 else 0.02))
+		upper.append(v(center + edge * 0.68, peak * (0.86 + 0.14 * axis.dot(edge) / radius)))
+		if surface == 2:
+			bevel.append(v(center+edge*0.88,upper[-1].y*0.72))
+			block_weights[lower[-1]] = Vector2(2.0,0.0)
+			block_weights[bevel[-1]] = Vector2(2.65,0.0)
+			block_weights[upper[-1]] = Vector2(2.9,0.0)
+	for i in range(5):
+		var j := (i+1) % 5
+		if surface == 2:
+			quad(surface,lower[i],lower[j],bevel[j],bevel[i],lower[i]-v(center))
+			quad(surface,bevel[i],bevel[j],upper[j],upper[i],bevel[i]-v(center))
+		else:
+			quad(surface, lower[i], lower[j], upper[j], upper[i], lower[i] - v(center))
+		tri(surface, upper[i], upper[j], top, Vector3.UP)
+
+func _curved_vault() -> bool:
+	return formations_active
+
 func _visor_point(section: Dictionary, root: Vector3, depth: float, t: float, underside: bool) -> Vector3:
+	depth *= float(section.lip)
 	var outward: Vector2 = section.n
 	var weight: float = (1.0-smoothstep(-0.55,0.30,outward.y))*float(section.protect)
+	if _curved_vault() and weight > 0.0:
+		# Continue the arch around the shoulders. Ease in from the wall
+		# toward a horizontal lip, with both skins sharing the same rim.
+		var side := smoothstep(-0.88,-0.05,outward.y)
+		var wrap := (1.0-smoothstep(-0.35,0.30,outward.y))*float(section.protect)
+		var span := minf(depth*(1.08+0.09*side),root.y*0.56)*wrap
+		var angle := t*PI*0.5
+		var run := span*(0.30*t+0.70*(1.0-cos(angle)))
+		var arch := span*0.34*sin(angle)
+		var skin := span*sin(t*PI)*(-0.23 if underside else 0.15)
+		return root+Vector3(-outward.x*run,arch+skin,-outward.y*run)
 	var rise: float = sin(t*PI)*depth*0.19
 	var drop: float = sin(t*PI)*depth*0.32 if underside else 0.0
 	return root+Vector3(-outward.x*depth*t,rise-drop,-outward.y*depth*t)*weight
@@ -1626,7 +3184,7 @@ func _ceiling_height(p: Vector2,boundary: PackedVector2Array,heights: Dictionary
 
 # Shared deterministic vertices: adjacent wall panels have identical edges.
 # Inner relief only recedes into the rock, never into the walkable floor.
-func _rock_vertex(section: Dictionary,f: float,outer_side: bool) -> Vector3:
+func _rock_vertex(section: Dictionary,f: float,outer_side: bool,profile: Geology = null) -> Vector3:
 	var p: Vector2 = section.o if outer_side else section.i
 	var normal: Vector2 = section.n
 	var height: float = lerpf(float(section.s),float(section.t),f)
@@ -1667,7 +3225,61 @@ func _rock_vertex(section: Dictionary,f: float,outer_side: bool) -> Vector3:
 		var shelf: float = pow(0.5+0.5*sin(height*0.33+phase*0.40),2.0)
 		var scale: float = clampf(span*0.22,0.0,13.0)
 		folds = scale*(rib*0.83+shelf*0.38)*envelope*smoothstep(4.0,14.0,height)
-	return v(p+normal*(displacement*envelope-vault-folds),height)
+		if profile != null and protection > 0.0:
+			var bed := profile.shelf(p, height)
+			var block := smoothstep(-0.19, 0.19, coarse + fine * 0.24)
+			var relief := (bed - 0.42) * profile.bedding + (block - 0.38) * profile.fracture
+			var weight := envelope * smoothstep(2.0, 10.0, height) * (1.0 - smoothstep(0.0, 0.9, normal.y))
+			folds += clampf(scale * 0.58 * relief, -2.0, 4.5) * weight
+	var offset := displacement * envelope - vault - folds
+	if blocks_active and profile != null and not outer_side and f > 0.0 and f < 1.0:
+		var jamb := float(section.jamb)
+		var exposed := (1.0 - smoothstep(0.0, 0.83, normal.y)) * smoothstep(0.0, 5.0, height - float(section.s))
+		var edge := sin(PI * f) * exposed
+		# Eixamplar les cares entre juntes, també a la franja protegida de la boca.
+		var face := _block_face(p, height + p.dot(profile.dip), profile.erosion)
+		var amplitude := minf(7.5, span * 0.145) * (0.76 + 0.42 * profile.fracture)
+		var reach := edge * (0.57 + 0.43 * protection)
+		if outcrops_active:
+			# Masses amples. Suavitzar els plecs fins dins del bloc i deixar
+			# les juntes inclinades, sense modificar el peu ni la corona.
+			var shoulder := smoothstep(0.0, 0.42, f) * (1.0 - smoothstep(0.73, 1.0, f))
+			offset += folds * 0.41 * shoulder * exposed
+			amplitude *= 1.0 + 0.56 * shoulder
+			reach *= 1.0 + 0.24 * jamb
+		var step_out := (face - 0.24) * amplitude * reach
+		offset -= step_out + jamb * edge * minf(2.4, span * 0.09)
+		if outcrops_active:
+			offset -= edge * jamb * (1.0 + 1.3 * face)
+		var facet := Vector2.ZERO
+		if facets_active and not section.p and protection > 0.0:
+			var weight := smoothstep(0.0,0.82,protection) * exposed
+			weight *= smoothstep(0.0,0.24,f) * (1.0-smoothstep(0.80,1.0,f))
+			var layer := height + p.dot(profile.dip)
+			var sample_point := Vector3(p.x,layer * lerpf(1.48,2.1,profile.bedding),p.y)
+			var gap := maxf(0.0,1.0 + joint_noise.get_noise_3dv(sample_point))
+			var pitch := facet_noise.get_noise_3dv(sample_point)
+			# La diferència de distàncies al quadrat dona una rampa lineal.
+			# Tallar-la forma una cara ampla, amb bisell i una esquerda al peu.
+			var bevel := clampf(gap / lerpf(0.19,0.34,profile.erosion),0.0,1.0)
+			var plane := clampf((f-0.5)*pitch*0.58,-0.23,0.23)
+			var depth := minf(10.0,span*0.21) * (0.74+0.38*profile.fracture)
+			var slab := displacement*envelope*0.48 - vault - folds*0.18
+			slab -= depth * (bevel*(0.78 + pitch*0.19 + plane) - 0.19)
+			offset = lerpf(offset,slab,weight)
+			face = lerpf(face,bevel,weight)
+			facet = Vector2(gap*weight,weight)
+		offset = minf(offset, Vector2(section.i).distance_to(Vector2(section.o)) * 0.82)
+		var point := v(p + normal * offset, height)
+		if facet.y > 0.0: facet_uv[point] = facet
+		block_weights[point] = Vector2((face - 0.45) * edge, jamb * exposed)
+		return point
+	return v(p+normal*offset,height)
+
+func _block_face(p: Vector2, height: float, erosion: float) -> float:
+	# La diferència entre les dues distàncies cel·lulars és zero a la junta.
+	var gap := 1.0 + block_noise.get_noise_3d(p.x, height * 1.46, p.y)
+	return smoothstep(0.015, 0.26 + erosion * 0.25, gap)
 
 func gallery_mesh(c:Dictionary,corridor_index:int)->void:
 	var route:PackedVector2Array=c.points
@@ -1691,6 +3303,8 @@ func gallery_mesh(c:Dictionary,corridor_index:int)->void:
 	var wa:float=float(c.get("width_a",c.width))*GALLERY_WIDTH_SCALE
 	var wb:float=float(c.get("width_b",c.width))*GALLERY_WIDTH_SCALE
 	var prev:=PackedVector3Array()
+	var prev_floor := PackedVector3Array()
+	var previous_lips := PackedVector3Array()
 	var distance_along: float = 0.0
 	for i in range(path.size()):
 		var t:float=float(i)/maxi(1,path.size()-1)
@@ -1700,6 +3314,38 @@ func gallery_mesh(c:Dictionary,corridor_index:int)->void:
 		if i==path.size()-1: tangent=-db
 		var w:float=lerpf(wa,wb,t)
 		var ring:=PackedVector3Array()
+		var floor_ring := PackedVector3Array()
+		var side := tangent.orthogonal()
+		var left := rock_noise.get_noise_2d(path[i].x*0.55+107.0,path[i].y*0.55) if outcrops_active else 0.0
+		var right := rock_noise.get_noise_2d(path[i].x*0.55,path[i].y*0.55-233.0) if outcrops_active else 0.0
+		# Dos esperons independents per secció, fixats a la roca del món.
+		var shoulders := Vector2.ZERO
+		var alcove := Vector2.ZERO
+		var fault_band := 0.0
+		var slab_width := 0.0
+		var slab_mass := 0.0
+		if formations_active:
+			# One wandering joint along the crown. Quantised steps break the
+			# slabs at different points without splitting the shared mesh.
+			var profile: Geology = tunnel_profiles[corridor_index]
+			var run := distance_along/profile.spacing+profile.phase*TAU
+			var bend := rock_noise.get_noise_2dv(path[i]*0.64)
+			fault_band = 12.0+roundf(2.4*sin(run*0.52)+2.0*bend)
+			slab_width = 3.6 if profile.formation == Geology.Formation.BEDS else 2.45
+			var split := 0.48 if profile.formation == Geology.Formation.FRACTURED else 0.29
+			slab_mass = smoothstep(-0.74,0.72,sin(run*1.35)+bend*split*3.0)
+			# A broad pocket on one bank, sometimes a smaller one opposite.
+			# Keep the floor, socket rings and route locked to the generator.
+			var pocket_seed := hash([rock_noise.seed,corridor_index,"alcove"])
+			var centre := 0.32 + float(posmod(pocket_seed, 37)) * 0.01
+			var flank_id := posmod(pocket_seed >> 8, 2)
+			alcove[flank_id] = 1.0 - smoothstep(0.035, 0.24, absf(t-centre))
+			alcove[1-flank_id] = 0.55 * (1.0 - smoothstep(0.0,0.17,absf(t-(1.0-centre))))
+			for flank_index in 2:
+				var bank := path[i] + side * w * (float(flank_index) - 0.5)
+				var broad := rock_noise.get_noise_2dv(bank * 0.41 + Vector2(49.0, -117.0))
+				var joint := 1.0 + block_noise.get_noise_3d(bank.x, 0.0, bank.y)
+				shoulders[flank_index] = smoothstep(-0.25, 0.27, broad) * (0.42 + 0.58 * smoothstep(0.01, 0.24, joint))
 		for j in range(25):
 			var angle:float=PI*float(j)/24.0
 			var arch: float = sin(angle)
@@ -1707,18 +3353,273 @@ func gallery_mesh(c:Dictionary,corridor_index:int)->void:
 			var rib: float = sin(distance_along*0.13+float(corridor_index)*1.71)*0.024
 			var stone: float = rock_noise.get_noise_3d(path[i].x*0.12+float(corridor_index)*31.0,arch*5.0,path[i].y*0.12)*0.032
 			var relief: float = (rib+stone)*w*relief_fade*pow(arch,1.6)
-			ring.append(v(path[i]+tangent.orthogonal()*(-cos(angle)*w*0.5),arch*w*GALLERY_ARCH_RATIO+relief))
+			var ground := path[i]+tangent.orthogonal()*(-cos(angle)*w*0.5)
+			if outcrops_active: floor_ring.append(v(ground))
+			var height := arch*w*GALLERY_ARCH_RATIO+relief
+			if blocks_active and i > 0 and i < path.size()-1 and j > 0 and j < 24:
+				# La volta pot sobresortir pels dos costats sense moure el terra.
+				var face := _block_face(ground, height, 0.45)
+				var mass := rock_noise.get_noise_2d(ground.x * 0.56, ground.y * 0.56)
+				var weight := relief_fade * arch
+				height += weight * w * (0.17 * (face - 0.32) + 0.20 * mass)
+				var recess := 0.0
+				if outcrops_active:
+					var lateral := -cos(angle)
+					var flank := lerpf(left,right,0.5 + 0.5*lateral)
+					var bulge := clampf(0.17 + flank*0.24 + face*0.11,0.045,0.36)
+					ground += side * w * weight * lateral * bulge
+					height += w * weight * (flank * 0.21 + 0.07 * absf(lateral))
+					if formations_active:
+						# Sculpt the existing ring, not an extra shell. At each joint
+						# in the rock, one flank tapers independently of the other.
+						var site := path[i] + side * w * lateral * 0.43
+						var fault := rock_noise.get_noise_2d(site.x*1.48+32.0,site.y*1.48)
+						var shelf := smoothstep(-0.26,0.27,fault+flank*0.52)
+						var ledge := smoothstep(0.06,0.42,arch)*(1.0-smoothstep(0.66,1.0,arch))
+						ground += side * w * relief_fade * lateral * ledge * (0.055+0.21*shelf)
+						height += w * weight * (0.20*shelf+0.075*ledge-0.045)
+						# Contraforts amb un peu ample i una cornisa trencada.
+						# Inclinar la carena cap al costat més alt sense moure el terra.
+						var support := lerpf(shoulders.x, shoulders.y, smoothstep(-0.65, 0.65, lateral))
+						var shoulder := smoothstep(0.0, 0.33, arch) * (1.0 - smoothstep(0.53, 0.94, arch))
+						var shift := (shoulders.y - shoulders.x) * arch * arch * 0.13
+						ground += side * w * relief_fade * (lateral * shoulder * (support * 0.39 - 0.045) + shift)
+						height += w * weight * (support * 0.29 - 0.095 + 0.07 * shoulder)
+						var pocket := alcove[0 if lateral < 0.0 else 1] * relief_fade
+						var bench := smoothstep(0.0, 0.14, arch) * (1.0 - smoothstep(0.30, 0.90, arch))
+						ground += side * lateral * minf(w*0.32, 8.0) * bench * pocket
+						height *= 1.0 - 0.62 * pocket * bench
+						height += w * weight * 0.10 * pocket * arch
+						# Undercut the bank below a broken cap. Keep the foot,
+						# crown and both shared sockets on their original vertices.
+						var band := mini(j,24-j)
+						if band >= 2 and band <= 5:
+							var hollow := (0.32+0.68*pocket)*(0.55+0.45*shelf)
+							var cap := (0.35+0.65*support)*(0.6+0.4*face)
+							var offset := hollow if band == 2 else (-cap if band == 4 else (0.28*hollow if band == 3 else -0.25*cap))
+							ground += side*signf(lateral)*minf(4.5,w*0.115)*offset*relief_fade
+							if band == 2: recess -= hollow*relief_fade*0.46
+						if band >= 6:
+							# Lift the joint into the roof and lower a broken plate
+							# on alternating sides. Limit the drop by local clearance.
+							var across := float(j)-fault_band
+							var seam := 1.0-smoothstep(0.0,1.15,absf(across))
+							var lip := 1.0-smoothstep(0.55,slab_width,absf(absf(across)-2.15))
+							var mass_side := slab_mass if across < 0.0 else 1.0-slab_mass
+							var plate := lip*(0.24+0.76*mass_side)*(0.65+0.35*shelf)
+							var blend := relief_fade*smoothstep(5.0,8.0,float(band))
+							var drop := minf(minf(7.0,w*0.21),maxf(0.0,height-12.0))
+							height += blend*(seam*minf(4.0,w*0.105)-plate*drop)
+							recess += blend*(0.52*plate-0.92*seam)
+						# Keep a continuous low stone lip on the camera side.
+						# It shares both the foot and the next arch band with the wall.
+						if j == 1 or j == 23:
+							var outward := side*signf(lateral)
+							var near := smoothstep(-0.2,0.65,outward.y)*relief_fade
+							var toe := path[i]+outward*(w*0.5-minf(3.2,w*(0.04+0.07*shelf)))
+							ground = ground.lerp(toe,near)
+							height = lerpf(height,1.15+1.35*support+0.45*shelf,near)
+					recess -= relief_fade * (1.0 - smoothstep(0.10,0.75,arch))
+				block_weights[v(ground, height)] = Vector2((face - 0.45) * weight, recess)
+			ring.append(v(ground,height))
+		if formations_active and i > 0 and i < path.size()-1:
+			_blend_gallery_shoulders(ring,shoulders,tunnel_profiles[corridor_index],smoothstep(0.0,0.16,minf(t,1.0-t)))
 		if i == 0 and mouth_rings.has(str(corridor_index)+"a"):
 			ring = mouth_rings[str(corridor_index)+"a"].duplicate()
 		if i == path.size()-1 and mouth_rings.has(str(corridor_index)+"b"):
 			ring = mouth_rings[str(corridor_index)+"b"].duplicate()
 			ring.reverse()
+		if not outcrops_active or i == 0 or i == path.size()-1:
+			floor_ring = ring
+		if formations_active:
+			# Local coordinates follow the bend, including the irregular
+			# socket samples. UV2.x is signed distance from the centreline.
+			for point in floor_ring:
+				var xz := Vector2(point.x,point.z)
+				gallery_banks[v(xz)] = Vector2((xz-path[i]).dot(side), w*0.5)
+			var lips := _gallery_front_edge(floor_ring,side,w,t)
+			if not previous_lips.is_empty():
+				for bank_start in [0,3]:
+					_join_gallery_front(previous_lips,lips,bank_start)
+			previous_lips = lips
 		if i>0:
-			_join_rings(prev,ring)
+			_join_rings(prev,ring,prev_floor,floor_ring)
+			if formations_active:
+				_gallery_talus(prev_floor,floor_ring,hash([rock_noise.seed,corridor_index,i,"talus"]))
+				if i > 1 and i < path.size()-1:
+					_gallery_ledges(prev,ring,tunnel_profiles[corridor_index],hash([rock_noise.seed,corridor_index,i,"ledge"]))
 		prev=ring
+		prev_floor = floor_ring
+
+func _blend_gallery_shoulders(ring: PackedVector3Array, supports: Vector2, profile: Geology, fade: float) -> void:
+	# Bridge each projecting cap to its own roof plate. The control point
+	# takes the wall's footprint and the plate's height, turning the slope
+	# from nearly upright to nearly horizontal without rounding off the chips.
+	for bank in 2:
+		var step_dir := 1 if bank == 0 else -1
+		var start := 4 if bank == 0 else 20
+		var cap := ring[start]
+		var plate := ring[start+5*step_dir]
+		var turn := Vector3(cap.x,plate.y,cap.z)
+		var cap_weight: Vector2 = block_weights[cap]
+		var plate_weight: Vector2 = block_weights[plate]
+		var strength := fade*lerpf(0.82,0.52,profile.fracture)
+		for k in range(1,5):
+			var index := start+k*step_dir
+			var point := ring[index]
+			var u := float(k)/5.0
+			var t := u+u*(1.0-u)*(0.5-supports[bank])*0.65
+			var curve := cap.lerp(turn,t).lerp(turn.lerp(plate,t),t)
+			var blended := point.lerp(curve,strength)
+			# Preserve clearance on narrow bends where the roof dips below the cap.
+			blended.y = maxf(blended.y,minf(point.y,12.0))
+			var weight: Vector2 = block_weights[point]
+			block_weights[blended] = weight.lerp(cap_weight.lerp(plate_weight,t),strength*0.55)
+			ring[index] = blended
+
+func _gallery_front_edge(floor_ring: PackedVector3Array, side: Vector2, width: float, t: float) -> PackedVector3Array:
+	# Front cross-section beneath the walking plane. Both bands share the
+	# exact floor edge and collapse to a point on the socket rings.
+	var lip := PackedVector3Array()
+	var fade := smoothstep(0.0,0.12,minf(t,1.0-t))
+	for sign_side in [-1.0,1.0]:
+		var normal: Vector2 = side*sign_side
+		var point := floor_ring[0 if sign_side < 0 else -1]
+		var p := Vector2(point.x,point.z)
+		var exposure := fade*smoothstep(-0.27,0.34,normal.y)
+		var mass := smoothstep(-0.42,0.46,rock_noise.get_noise_2dv(p*1.17))
+		var depth := minf(6.5,width*0.36)*exposure*(0.88+0.28*mass)
+		lip.append(v(p))
+		lip.append(v(p+normal*depth*0.42,-depth*0.33))
+		lip.append(v(p+normal*depth*0.56,-depth))
+	return lip
+
+func _join_gallery_front(a: PackedVector3Array, b: PackedVector3Array, k: int) -> void:
+	if a[k+2] == a[k] and b[k+2] == b[k]:
+		return
+	# Subdivide the exposed rock independently of path sample density.
+	# Only the two lower seams fracture. The floor edge stays straight.
+	var steps := clampi(ceili(a[k].distance_to(b[k])/3.2),1,12)
+	var top := a[k]
+	var ridge := a[k+1]
+	var foot := a[k+2]
+	for j in range(1,steps+1):
+		var t := float(j)/steps
+		var next_top := b[k]
+		var next_ridge := b[k+1]
+		var next_foot := b[k+2]
+		if j < steps:
+			next_top = a[k].lerp(b[k],t)
+			next_ridge = a[k+1].lerp(b[k+1],t)
+			next_foot = a[k+2].lerp(b[k+2],t)
+			var p := Vector2(next_top.x,next_top.z)
+			var fracture := clampf(rock_noise.get_noise_2dv(p*5.2)*1.6,-1.0,1.0)
+			var outward := next_foot-next_top
+			outward.y = 0.0
+			next_ridge += outward*(0.14+fracture*0.32)
+			next_ridge.y *= 1.0-0.42*fracture
+			next_foot += outward*0.23*fracture
+			next_foot.y = maxf(-7.9,next_foot.y*(1.0+0.14*fracture))
+		quad(2,top,next_top,next_ridge,ridge,Vector3.BACK)
+		quad(2,ridge,next_ridge,next_foot,foot,Vector3.BACK)
+		top = next_top
+		ridge = next_ridge
+		foot = next_foot
+
+func _gallery_ledges(a: PackedVector3Array, b: PackedVector3Array, profile: Geology, seed: int) -> void:
+	# Each origin lies on an edge shared by two actual shell triangles.
+	# Omit both socket strips so neither end can project into a room.
+	var beds := profile.formation == Geology.Formation.BEDS
+	var broken := profile.formation == Geology.Formation.FRACTURED
+	var strip := PackedVector2Array()
+	for p in [a[0],b[0],b[-1],a[-1]]:
+		strip.append(Vector2(p.x,p.z))
+	for side in [0,3]:
+		var start := strip[side]
+		var finish := strip[1 if side == 0 else 2]
+		var length := start.distance_to(finish)
+		if length < 4.0: continue
+		var axis := start.direction_to(finish)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([seed,side])
+		var along := rng.randf_range(2.0,6.0)
+		while along < length-1.6:
+			var t := along/length
+			var half_span := minf(minf(along,length-along)*0.84,rng.randf_range(5.5,9.0) if beds else rng.randf_range(2.7,5.6))
+			along += half_span * rng.randf_range(1.7,2.6)
+			var foot := start.lerp(finish,t)
+			var opposite := strip[3-side].lerp(strip[2 if side == 0 else 1],t)
+			var inward := axis.orthogonal()
+			if inward.dot(opposite-foot) < 0: inward = -inward
+			var span := inward.dot(opposite-foot)
+			if span < 11.0: continue
+			if inward.y < -0.18:
+				var radius := minf(half_span*0.65,span*0.115)
+				_scree_block(foot+inward*radius,radius,rng.randi(),strip,2)
+				continue
+			var j := 1 if side == 0 else a.size()-2
+			var origin := a[j].lerp(b[j],t)
+			var setback := (foot-Vector2(origin.x,origin.z)).dot(inward)
+			if setback < -0.5 or setback > span*0.22 or origin.y < 1.2: continue
+			var height := minf(origin.y*0.78,half_span*(0.29 if beds else (0.81 if broken else 0.53)))
+			var depth := setback + minf(span*0.12,half_span*0.68)*rng.randf_range(0.65,1.0)
+			var slope := -axis.dot(profile.dip) * (1.45 if broken else 0.6)
+			_ledge_piece(origin,v(axis),v(inward),half_span,height,depth,slope,rng,2)
+			# A second, staggered course anchored on the next shared edge.
+			# Independent seed keeps the lower ledges and rubble in place.
+			var upper := RandomNumberGenerator.new()
+			upper.seed = hash([seed,side,along,"bank"])
+			if span > 15.0 and upper.randf() < (0.76 if broken else 0.56):
+				var k := 2 if side == 0 else a.size()-3
+				var shift := half_span*upper.randf_range(-0.45,0.45)
+				var anchor := a[k].lerp(b[k],t+shift/length)
+				var behind := (foot-Vector2(anchor.x,anchor.z)).dot(inward)
+				var reach := minf(span*0.085,half_span*0.85)
+				if anchor.y > origin.y+1.0 and behind >= 0.0 and behind < span*0.36:
+					var radius := half_span*upper.randf_range(0.62,0.91)
+					var rise := minf(anchor.y*0.57,radius*(0.46 if beds else 1.07))
+					_ledge_piece(anchor,v(axis),v(inward),radius,rise,minf(behind+reach,span*0.21),slope,upper,2)
+			for offset in [-0.5,0.0,0.5]:
+				var shade: Vector2 = foot+axis*half_span*offset
+				gallery_contacts.append(Vector4(shade.x,shade.y,minf(span*0.24,half_span),0.52))
+			if broken or rng.randf() < 0.42:
+				var size := minf(half_span*0.60,span*0.11)
+				var base := foot + inward*size*0.95 + axis*size*rng.randf_range(-0.9,0.9)
+				_scree_block(base,size,rng.randi(),strip,2)
+				for sign_x in [-1.0,1.0]:
+					var chip := size*upper.randf_range(0.28,0.52)
+					var toe := foot+axis*(size*1.32*float(sign_x))+inward*size*0.85
+					if chip > 0.45: _scree_block(toe,chip,upper.randi(),strip,2)
+
+func _gallery_talus(a: PackedVector3Array, b: PackedVector3Array, seed: int) -> void:
+	# Work inside each strip of floor. Leave both socket edges and the
+	# middle of the passage clear, even where the centreline bends sharply.
+	var strip := PackedVector2Array()
+	for p in [a[0],b[0],b[-1],a[-1]]:
+		strip.append(Vector2(p.x,p.z))
+	var width := minf(strip[0].distance_to(strip[3]),strip[1].distance_to(strip[2]))
+	for bank in [0,3]:
+		var start := strip[bank]
+		var finish := strip[1 if bank == 0 else 2]
+		var length := start.distance_to(finish)
+		if length < 3.0: continue
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([seed,bank])
+		var along := rng.randf_range(1.6,6.0)
+		while along < length-1.5:
+			var t := along/length
+			var foot := start.lerp(finish,t)
+			var across := strip[3-bank].lerp(strip[2 if bank == 0 else 1],t)
+			var radius := minf(minf(width*0.095,3.8),minf(along,length-along)*0.72)*rng.randf_range(0.50,1.0)
+			var inward := foot.direction_to(across)
+			var center := foot + inward*radius*0.72
+			if radius > 0.55 and center.distance_to(across) > radius*5.0:
+				_scree_block(center,radius,rng.randi(),strip,2)
+				_scree_block(center+inward*radius*1.12,radius*0.42,rng.randi(),strip,2)
+			along += rng.randf_range(4.0,12.0)
 
 # Zipper triangulation: no resampling of room boundary vertices.
-func _join_rings(a: PackedVector3Array,b: PackedVector3Array) -> void:
+func _join_rings(a: PackedVector3Array,b: PackedVector3Array, floor_a: PackedVector3Array, floor_b: PackedVector3Array) -> void:
 	var i: int = 0
 	var j: int = 0
 	var na: int = a.size()-1
@@ -1733,6 +3634,8 @@ func _join_rings(a: PackedVector3Array,b: PackedVector3Array) -> void:
 	# The room threshold follows every outer boundary sample, not the chord
 	# between its shoulders. Reuse that exact polyline at floor height.
 	# The same zipper rule as the roof keeps every edge of both profiles.
+	a = floor_a
+	b = floor_b
 	i = 0
 	j = 0
 	while i < na or j < nb:

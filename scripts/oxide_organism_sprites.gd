@@ -49,9 +49,27 @@ static func is_redesigned(id: String) -> bool:
 	var family := id.get_slice("~", 0)
 	return not _atlas_biome(family, BIOME_ATLASES).is_empty()
 
-static func prepare(id: String, walking: bool = false) -> void:
+static func prepare(id: String, walking: bool = false, tree: SceneTree = null) -> void:
 	var family := id.get_slice("~", 0)
 	if not is_redesigned(family): return
+	if tree != null:
+		if PILOT_COLUMNS.has(family):
+			await _warm_sheet(tree,PILOT_PATH,5,2,false)
+		else:
+			var biome := _atlas_biome(family, BIOME_ATLASES)
+			for group in BIOME_ATLASES.get(biome,{}):
+				if family in BIOME_ATLASES[biome][group]:
+					await _warm_sheet(tree,"res://assets/sprites/organismes_%s_%s.png" % [biome,group],5,2,false)
+					break
+		if walking:
+			if WALK_ROWS.has(family):
+				await _warm_sheet(tree,WALK_PATH,6,3,true)
+			else:
+				var biome := _atlas_biome(family, BIOME_WALKS)
+				for group in BIOME_WALKS.get(biome,{}):
+					if family in BIOME_WALKS[biome][group]:
+						await _warm_sheet(tree,"res://assets/sprites/fauna_%s_marxa_%s.png" % [biome,group],4,10,true)
+						break
 	_entry(family)
 	if walking and not _atlas_biome(family, BIOME_WALKS).is_empty():
 		_walk_cycle(family)
@@ -68,9 +86,7 @@ static func _contains_family(family: String, groups: Dictionary) -> bool:
 			return true
 	return false
 
-static func _load_atlas(path: String, columns: int = 5, rows: int = 2, trim_walk_debris: bool = false) -> Array:
-	if _sheets.has(path):
-		return _sheets[path]
+static func _texture(path: String) -> Texture2D:
 	var texture: Texture2D
 	if ResourceLoader.exists(path):
 		texture = load(path) as Texture2D
@@ -78,9 +94,30 @@ static func _load_atlas(path: String, columns: int = 5, rows: int = 2, trim_walk
 		var raw := Image.load_from_file(path)
 		if raw != null and not raw.is_empty():
 			texture = ImageTexture.create_from_image(raw)
-	if texture == null:
-		return []
-	var atlas := texture.get_image()
+	return texture
+
+static func _warm_sheet(tree: SceneTree,path: String,columns: int,rows: int,trim: bool) -> void:
+	if _sheets.has(path): return
+	var texture := _texture(path)
+	if texture == null: return
+	var image := texture.get_image()
+	var result := []
+	var job := WorkerThreadPool.add_task(func():
+		result.append(_regions(image,columns,rows,trim)))
+	while not WorkerThreadPool.is_task_completed(job):
+		await tree.process_frame
+	WorkerThreadPool.wait_for_task_completion(job)
+	_sheets[path] = [texture,result[0]]
+
+static func _load_atlas(path: String, columns: int = 5, rows: int = 2, trim_walk_debris: bool = false) -> Array:
+	if _sheets.has(path): return _sheets[path]
+	var texture := _texture(path)
+	if texture == null: return []
+	var sheet := [texture,_regions(texture.get_image(),columns,rows,trim_walk_debris)]
+	_sheets[path] = sheet
+	return sheet
+
+static func _regions(atlas: Image, columns: int, rows: int, trim_walk_debris: bool) -> Array[Rect2]:
 	atlas.convert(Image.FORMAT_RGBA8)
 	var pixels := atlas.get_data()
 	var width := atlas.get_width()
@@ -114,9 +151,7 @@ static func _load_atlas(path: String, columns: int = 5, rows: int = 2, trim_walk
 					low = low.min(Vector2i(x, y))
 					high = high.max(Vector2i(x, y))
 			regions.append(Rect2(low, high - low + Vector2i.ONE) if high.x >= low.x else Rect2())
-	var sheet := [texture, regions]
-	_sheets[path] = sheet
-	return sheet
+	return regions
 
 # Adjacent atlas poses can leave isolated flecks inside a cell. Find the
 # vertical band carrying the body before using its bottom as a foot anchor.

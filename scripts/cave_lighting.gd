@@ -252,6 +252,16 @@ func _draw() -> void:
 	shader.set_shader_parameter("cell_size", game.world.cell_size)
 	shader.set_shader_parameter("helmet", game.call("_world_to_screen", game.unit_position) - Vector2(0, 12.0 * game.zoom_level))
 	var beam_on: bool = game.flashlight_on and game.flashlight_charge > 0.0
+	# Keep the exposure pass from darkening the powered 3D beam during discovery.
+	var spatial_beam := false
+	if beam_on and game._p81_active() and is_instance_valid(game._p81_preview):
+		var preview: Node = game._p81_preview
+		if preview.geology_active and not preview.helmet_mode and not preview.diagnostic:
+			beam_on = false
+			spatial_beam = true
+			shader.set_shader_parameter("beam_origin", game._world_to_screen(game.unit_position))
+			shader.set_shader_parameter("facing", game.explorer_facing)
+	shader.set_shader_parameter("spatial_beam", spatial_beam)
 	if beam_on:
 		var beam_pose: Dictionary = game.call("_helmet_beam_pose")
 		shader.set_shader_parameter("beam_origin", beam_pose.origin)
@@ -277,6 +287,17 @@ func _draw() -> void:
 	var radii := PackedFloat32Array()
 	var colors := PackedColorArray()
 	var view := get_viewport_rect().grow(150)
+	# PATCH 160: independent local light, centered on the portal opening.
+	if game._has_teleport_portal(game.current_level):
+		var entry: Dictionary = game.world.caves[game.world.entry]
+		var portal: Vector2 = game._p157_portal_position(entry)
+		if portal.is_finite() and game._v226_room_object_visible(int(entry.id), portal):
+			var center: Vector2 = game._world_to_screen(portal) - Vector2(0.0, 20.0 * game.zoom_level)
+			if view.has_point(center):
+				var pulse := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * TAU / 2200.0)
+				positions.append(center)
+				radii.append(48.0 * game.zoom_level)
+				colors.append(Color(0.45, 0.92, 1.0, 1.45 + 0.08 * pulse))
 	# Gallery sources take priority and stay under the covered-tunnel pass.
 	if game._cave_at_position(game.unit_position)<0:
 		for corridor in game.world.corridors:
@@ -299,6 +320,8 @@ func _draw() -> void:
 		positions.append(point)
 		radii.append(14.0*game.zoom_level)
 		colors.append(crystal_colors[maxi(0,profile)])
+	var oxide_lamps: bool = game._p81_active() and is_instance_valid(game._p81_preview) and game._p81_preview.geology_active and not game._p81_preview.diagnostic
+	var fixture_bits := 0
 	for cave in game.world.caves:
 		if not game._room_lamps_displayed(cave.id): continue
 		var room_light_intensity := 1.0 if game.call("_room_is_fully_lit", cave.id) or game._room_has_active_drones(cave.id) or game.world.get("drone_lit_rooms", {}).has(cave.id) else 0.0
@@ -306,12 +329,17 @@ func _draw() -> void:
 			var scan_progress: float = clampf(float(game.bio_scan_elapsed) / maxf(0.001, float(game.call("_bio_scan_duration", game.bio_scanner_tier))), 0.0, 1.0)
 			room_light_intensity = maxf(room_light_intensity, 0.08 + 0.92 * scan_progress)
 		if room_light_intensity <= 0.0: continue
-		for location in game.call("_room_lamp_locations", cave):
+		var anchors: Array = game._room_3d_installed_lamps(cave) if oxide_lamps else game._room_lamp_locations(cave)
+		for location in anchors:
 			if not game._room_lamp_delivered(cave.id, location): continue
 			var lamp_intensity: float = room_light_intensity * float(game._room_drone_light_ramp(cave.id, location))
 			if lamp_intensity <= 0.0: continue
 			var point: Vector2 = game.call("_world_to_screen", location) - Vector2(0.0, 12.0 * game.zoom_level)
+			if oxide_lamps:
+				var foot: Vector2 = game._world_to_screen(location)
+				point = game._room_lantern_rect(foot,location,game._p81_preview.is_wall_fixture(game,cave,location)).position + Vector2(2.25,3.05)*game.zoom_level
 			if view.has_point(point) and positions.size() < 32:
+				if oxide_lamps: fixture_bits |= 1 << positions.size()
 				positions.append(point)
 				radii.append((36.0 if profile==0 else (40.0 if game._procedural_gallery_test else 32.0)) * game.zoom_level * lamp_intensity)
 				colors.append(Color(Color("b4dce6") if game._procedural_gallery_test and profile==1 else Color("ffba70"),(0.68 if profile==0 else 0.58) * lamp_intensity))
@@ -335,6 +363,7 @@ func _draw() -> void:
 	var count := positions.size()
 	positions.resize(32); radii.resize(32); colors.resize(32)
 	shader.set_shader_parameter("light_count", count)
+	shader.set_shader_parameter("fixture_bits", fixture_bits)
 	shader.set_shader_parameter("lamps", positions)
 	shader.set_shader_parameter("radii", radii)
 	shader.set_shader_parameter("inks", colors)

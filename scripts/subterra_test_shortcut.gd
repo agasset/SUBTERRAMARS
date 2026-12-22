@@ -3,7 +3,7 @@ extends Node
 const TEST_SCENE := "res://scenes/test_two_oxidized_rooms.tscn"
 const PROCEDURAL_TEST_SCENE := "res://scenes/test_five_procedural_rooms.tscn"
 const PREDEFINED_TEST_SCENE := "res://scenes/test_predefined_oxidized_room.tscn"
-const NORMAL_SCENE := "res://scenes/main.tscn"
+const NORMAL_SCENE := "res://scenes/game.tscn"
 
 func _input(event: InputEvent) -> void:
     if not (event is InputEventKey and event.pressed and not event.echo):
