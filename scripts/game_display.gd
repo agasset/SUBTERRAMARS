@@ -15,7 +15,7 @@ func _resize_image() -> void:
 	var logical := window.get_visible_rect().size
 	if logical.x <= 0 or logical.y <= 0: return
 	var options = game.display_options
-	var pixels: Vector2i = window.size if options.selected == Vector2i.ZERO else options.world_render_size(logical)
+	var pixels: Vector2i = options.game_render_size(logical)
 	if pixels.x <= 0 or pixels.y <= 0: return
 	image.size_2d_override = Vector2i(logical)
 	image.size = pixels

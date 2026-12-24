@@ -14,6 +14,10 @@ var settings_enabled := true
 
 const MUSIC_DIRECTORY := "res://assets/audio/music"
 const EFFECT_DIRECTORY := "res://assets/audio/effects"
+const Interaction := preload("res://scripts/interaction_audio.gd")
+var _action_at := -10000
+var _nature_in := 4.0
+var _nature_rng := RandomNumberGenerator.new()
 
 const MUSIC_PATHS: Array[String] = [
 	"res://assets/audio/music/stone_echoes.mp3",
@@ -44,6 +48,8 @@ var _footstep_voices: Array[AudioStreamPlayer] = []
 
 var _breath_player: AudioStreamPlayer
 var _breath_clock: float = 0.0
+var _breath_effort := 0.0
+var _breath_rng := RandomNumberGenerator.new()
 var _oxygen_stress: float = 0.0
 var _heart_clock: float = 0.0
 var _heart_player: AudioStreamPlayer
@@ -52,6 +58,7 @@ var _normal_breath: AudioStream
 var cave_ambience_player: AudioStreamPlayer
 var water_ambience_player: AudioStreamPlayer
 var elevator_player: AudioStreamPlayer
+var collapse_player: AudioStreamPlayer
 var elevator_fade: Tween
 var _chip_bus: StringName
 var _chip_reverb: AudioEffectReverb
@@ -121,11 +128,16 @@ func _ready() -> void:
 	_heart_player.stream = preload("res://assets/audio/effects/helmet_heartbeat.wav")
 	add_child(_heart_player)
 	cave_ambience_player = _ambience_player("cave_ambience")
+	collapse_player = AudioStreamPlayer.new()
+	collapse_player.stream = preload("res://assets/audio/effects/tunnel_collapse.wav")
+	add_child(collapse_player)
 	add_child(wall_audio)
 	add_child(gallery_wind)
 	water_ambience_player = _ambience_player("water_ambience")
 
 	get_tree().node_added.connect(_node_added)
+	for node in get_parent().find_children("*","",true,false):
+		_node_added(node)
 
 
 func _ambience_player(clip_name: String) -> AudioStreamPlayer:
@@ -311,6 +323,7 @@ func set_enabled(value: bool) -> void:
 	enabled = value
 
 	if not enabled:
+		collapse_player.stop()
 		wall_audio.silence()
 		gallery_wind.silence()
 		_release_chip_audio()
@@ -328,16 +341,48 @@ func set_enabled(value: bool) -> void:
 # ============================================================
 
 func _node_added(node: Node) -> void:
-	if not (node is Button or node is TabBar): return
+	if not (node is BaseButton or node is TabBar or node is Window or node is Slider): return
 	if not get_parent().is_ancestor_of(node): return
-	if node is Button:
-		if not node.button_down.is_connected(_key_sound):
-			node.button_down.connect(_key_sound)
-	elif node is TabBar and not node.tab_clicked.is_connected(_key_sound):
-		node.tab_clicked.connect(_key_sound)
+	if node is BaseButton:
+		var callback := _button_sound.bind(node)
+		if not node.pressed.is_connected(callback):
+			node.pressed.connect(callback)
+	elif node is TabBar and not node.tab_clicked.is_connected(_tab_sound):
+		node.tab_clicked.connect(_tab_sound)
+	elif node is Slider and not node.drag_ended.is_connected(_slider_sound):
+		node.drag_ended.connect(_slider_sound)
+	elif node is PopupMenu and not node.index_pressed.is_connected(_tab_sound):
+		node.index_pressed.connect(_tab_sound)
+	elif node is Window and not node is Popup:
+		var callback := _window_sound.bind(node)
+		if not node.visibility_changed.is_connected(callback):
+			node.visibility_changed.connect(callback)
 
-func _key_sound(_index := -1) -> void:
-	play("key")
+func _button_sound(button: BaseButton) -> void:
+	if not is_instance_valid(button): return
+	var kind := "key"
+	if button.toggle_mode and not button is MenuButton and not button is OptionButton:
+		kind = "menu_on" if button.button_pressed else "menu_off"
+	_menu_feedback.call_deferred(kind)
+
+func _window_sound(window: Window) -> void:
+	_menu_feedback.call_deferred("menu_open" if window.visible else "menu_close")
+
+func _tab_sound(_index: int) -> void:
+	_menu_feedback.call_deferred("menu_tab")
+
+func _slider_sound(changed: bool) -> void:
+	if changed: play("menu_tick")
+
+func _menu_feedback(kind: String) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _action_at < 90: return
+	if kind == "key" and now - int(cooldowns.get("menu_open",-10000)) < 90: return
+	play(kind)
+
+func action(kind: String) -> void:
+	_action_at = Time.get_ticks_msec()
+	play(kind)
 
 func _clip(kind: String) -> AudioStreamWAV:
 	if clips.has(kind):
@@ -349,6 +394,18 @@ func _clip(kind: String) -> AudioStreamWAV:
 		"denied": [0.22, 240.0, 130.0],
 		"scan": [0.12, 950.0, 1450.0],
 		"echo_metal": [2.4, 645.0, 645.0],
+		"prism_low": [0.64, 440.0, 440.0],
+		"vent_hiss": [1.65, 310.0, 98.0],
+		"vent_blast": [2.8, 118.0, 36.0],
+		"vent_bleed": [0.86, 560.0, 160.0],
+		"abyss_pulse": [1.32, 132.0, 52.0],
+		"abyss_bond": [1.1, 330.0, 660.0],
+		"abyss_cure": [0.72, 540.0, 375.0],
+		"orbit_shift": [1.15, 88.0, 190.0],
+		"orbit_lock": [0.78, 392.0, 392.0],
+		"orbit_complete": [1.95, 220.0, 220.0],
+		"prism_mid": [0.64, 554.37, 554.37],
+		"prism_high": [0.64, 659.25, 659.25],
 		"echo_radio": [1.4, 920.0, 330.0],
 		"tool": [0.1, 110.0, 65.0],
 		"rockfall": [0.18, 180.0, 52.0],
@@ -394,6 +451,31 @@ func _clip(kind: String) -> AudioStreamWAV:
 			* exp(-t * 2.0)
 		)
 
+		if kind=="orbit_shift":
+			value=(sin(phase)+0.4*sin(phase*1.012))*sin(PI*t)*0.45
+		elif kind=="orbit_lock":
+			value=(sin(phase)+0.44*sin(phase*2.99))*minf(1,80*t)*exp(-6*t)
+		elif kind=="orbit_complete":
+			value=0.0
+			for j in 3:
+				var onset:=t-j*0.115
+				if onset>0:
+					value+=sin(phase*(1.0+j*0.5))*minf(1,onset*55)*exp(-4*onset)*(1-t)*0.7
+		if kind=="abyss_pulse":
+			var beat:=t if t<0.24 else t-0.24
+			value=(sin(phase)+0.3*sin(phase*2.02))*minf(beat*100,1)*exp(-beat*10)*(1-t)
+		elif kind in ["abyss_bond","abyss_cure"]:
+			value=(sin(phase)+0.42*sin(1.5*phase)+0.18*sin(2.01*phase))*sin(PI*t)*exp(-t*1.6)
+		if kind.begins_with("vent_"):
+			var steam:=sin(i*1.382+sin(i*2.83)*37.0)*0.46+sin(i*0.52+sin(i*0.93)*13.0)*0.31
+			var rumble:=sin(phase)+sin(phase*1.08+sin(phase*0.22))*0.5
+			var attack:=minf(1.0,t*65.0)*pow(1.0-t,1.6)
+			value=attack*(steam*0.66+rumble*0.16)
+			if kind=="vent_blast": value=attack*(steam*0.42+rumble*0.58)
+			if kind=="vent_bleed": value=attack*(steam*0.35+sin(phase)*0.24)
+		if kind.begins_with("prism_"):
+			var envelope:=minf(1.0,t*65.0)*exp(-4.5*t)*(1.0-t)
+			value=(sin(phase)+0.30*sin(phase*2.01)+0.14*sin(phase*3.97))*envelope
 		if kind == "echo_metal":
 			var seconds := float(i) / 22050.0
 			var hit := fposmod(seconds,0.28) if seconds < 0.84 else seconds-0.56
@@ -445,6 +527,9 @@ func _effect_clip(kind: String) -> AudioStream:
 				clips[kind] = custom
 				return custom
 
+	if Interaction.LAYERS.has(kind):
+		clips[kind] = Interaction.build(kind)
+		return clips[kind]
 	return _clip(kind)
 
 
@@ -489,10 +574,10 @@ func _prepare_chip_audio() -> void:
 	clip.format = AudioStreamWAV.FORMAT_16_BITS
 	clip.mix_rate = 22050
 	clip.data = pcm
-	for i in 3:
+	for i in 6:
 		var player := AudioStreamPlayer.new()
 		player.bus = _chip_bus
-		player.stream = clip
+		player.stream = clip if i < 3 else _effect_clip("stone_roll")
 		add_child(player)
 		_chip_players.append(player)
 
@@ -500,17 +585,34 @@ func play_wall_chip(offset: Vector2, radius: float, fragment: int, bounce: int, 
 	if not enabled or visibility <= 0.0: return
 	if _chip_players.is_empty(): _prepare_chip_audio()
 	var player := _chip_players[fragment]
+	player.volume_db = -17.0+_chip_gain(offset,radius,visibility)-fragment*2.0-bounce*6.0
+	player.pitch_scale = 0.87+fragment*0.19+bounce*0.07
+	player.play()
+
+func play_chip_roll(offset: Vector2, radius: float, fragment: int, visibility: float, progress: float) -> void:
+	if not enabled or visibility <= 0.0: return
+	if _chip_players.is_empty(): _prepare_chip_audio()
+	var player := _chip_players[fragment+3]
+	player.volume_db = -26.0+_chip_gain(offset,radius,visibility)-fragment*1.5-progress*10.0
+	player.pitch_scale = 0.95+fragment*0.17-progress*0.21
+	player.play()
+
+func _chip_gain(offset: Vector2, radius: float, visibility: float) -> float:
 	var space := smoothstep(45.0,120.0,radius)
 	_chip_reverb.room_size = lerpf(0.28,0.83,space)
 	_chip_reverb.wet = lerpf(0.12,0.34,space)
 	_chip_reverb.predelay_msec = lerpf(9.0,42.0,space)
 	_chip_pan.pan = clampf(offset.x/maxf(12.0,offset.length()),-1.0,1.0)*0.84
 	var gain := visibility/sqrt(1.0+offset.length_squared()/2500.0)
-	player.volume_db = -17.0+linear_to_db(gain)-fragment*2.0-bounce*6.0
-	player.pitch_scale = 0.87+fragment*0.19+bounce*0.07
-	player.play()
+	return linear_to_db(gain)
 
-func play(kind: String) -> void:
+func play_tunnel_collapse(distance: float) -> void:
+	if not enabled: return
+	# Keep the initial blockage distinct from repeated tool hits during clearing.
+	collapse_player.volume_db = lerpf(-15.0,-24.0,smoothstep(0.0,95.0,distance))
+	collapse_player.play()
+
+func play(kind: String, attenuation_db := 0.0) -> void:
 	if not enabled or voices.is_empty():
 		return
 
@@ -527,10 +629,10 @@ func play(kind: String) -> void:
 
 			voice.volume_db = (
 				-14.0 if kind == "alarm"
-				else -24.0 if kind in ["ui","key"]
+				else -24.0 if kind in ["ui","key"] or kind.begins_with("menu_")
 				else -28.0 if kind == "footstep"
 				else -19.0
-			)
+			) + attenuation_db
 
 			voice.play()
 			break
@@ -615,6 +717,51 @@ func _sync_ambience(player: AudioStreamPlayer, should_play: bool) -> void:
 # GAME AUDIO EVENTS
 # ============================================================
 
+func _update_cave_breath(delta: float, moving: bool, running: bool, fatigue: float, oxygen_ratio: float) -> void:
+	# Stamina can stay at 30% while resting. Use current effort for the cadence.
+	var tired := 1.0-smoothstep(10.0,65.0,fatigue)
+	var effort := 0.0
+	if moving: effort = (0.65 if running else 0.13)+tired*(0.2 if running else 0.12)
+	if distress_enabled:
+		effort = maxf(effort,1.0-smoothstep(0.06,0.28,oxygen_ratio))
+	var rate := 0.72 if effort > _breath_effort else 0.32
+	_breath_effort = move_toward(_breath_effort,effort,delta*rate)
+	if not breathing_enabled or breathing_volume <= 0.0:
+		_breath_player.stop()
+		return
+	var critical := distress_enabled and oxygen_ratio < 0.10
+	var cadence := lerpf(5.8,2.4,_breath_effort)
+	# Balance against the quieter cave recording and keep its dynamics intact.
+	_breath_player.volume_db = lerpf(-51.0,-40.0,_breath_effort)+linear_to_db(breathing_volume)
+	_breath_clock = minf(_breath_clock-delta,0.6 if critical and _breath_player.stream != _gasp_stream else cadence*1.12)
+	if _breath_clock <= 0.0 and not _breath_player.playing:
+		_breath_player.stream = _gasp_stream if critical else _normal_breath
+		_breath_player.pitch_scale = lerpf(0.94,1.08,_breath_effort)*_breath_rng.randf_range(0.98,1.02)
+		_breath_player.play()
+		_breath_clock = cadence*_breath_rng.randf_range(0.88,1.12)
+
+func _nature_tick(game, delta: float) -> void:
+	_nature_in -= delta
+	if _nature_in > 0: return
+	_nature_in = 0.65
+	var room: int = game.current_cave_id
+	if room < 0 or game._cave_at_position(game.unit_position) != room: return
+	var nearest := 185.0
+	var kind := ""
+	if game._flora_is_visible_in_room(room):
+		var distance: float = game.unit_position.distance_to(game.flora_sites[room])
+		if distance < nearest:
+			kind = "leaves"
+			nearest = distance
+	if game.fauna_sites.has(room) and not game.world.get("predators_v1",{}).has(room) and game._fauna_is_visible_in_room(room):
+		var distance: float = game.unit_position.distance_to(game._fauna_position(room))
+		if distance < nearest:
+			kind = "chirp"
+			nearest = distance
+	if not kind.is_empty():
+		play(kind,-10.0 - 12.0*nearest/185.0)
+		_nature_in = _nature_rng.randf_range(9.0,18.0)
+
 func _process(delta: float) -> void:
 	var game = get_parent()
 
@@ -622,23 +769,33 @@ func _process(delta: float) -> void:
 		return
 
 	_update_cave_ambience(game)
-	var breathe: bool = enabled and not game.surface_mode and game.health > 0.0 and not is_instance_valid(game.title_screen) and not game._shaft_transition_active
+	if collapse_player.playing and (game.rockfall_corridor_id < 0 or game.surface_mode or game._shaft_transition_active or is_instance_valid(game.title_screen)):
+		collapse_player.stop()
+	var exploring: bool = not game.surface_mode and game.health > 0.0 and not is_instance_valid(game.title_screen) and not game._shaft_transition_active
+	var breathe: bool = enabled and exploring
+	var cave_mix: bool = (breathe and game._p81_enabled and not game._helmet_view_active
+		and not game.world.is_empty() and not game._procedural_gallery_test
+		and not (is_instance_valid(game._p81_preview) and game._p81_preview.helmet_mode))
 	if breathe:
 		var oxygen_ratio: float = 1.0 if game.oxygen_cartridges>0 else clampf(float(game.oxygen_seconds) / maxf(float(game.call("_oxygen_capacity")), 0.01), 0.0, 1.0)
 		var target_stress: float = (1.0 - smoothstep(0.0, 0.75, oxygen_ratio)) if distress_enabled else 0.0
 		_oxygen_stress = move_toward(_oxygen_stress, target_stress, delta * 0.65)
-		var exertion: float = 1.0 - clampf(float(game.fatigue) / 100.0, 0.0, 1.0)
-		if game.moving and game._running_now(): exertion = maxf(exertion, 0.65)
-		var strain: float = clampf(exertion + _oxygen_stress * (1.0 - exertion * 0.45), 0.0, 1.0)
-		_breath_clock -= delta
-		if not breathing_enabled or breathing_volume <= 0.0:
-			_breath_player.stop()
-		elif _breath_clock <= 0.0 and not _breath_player.playing:
-			_breath_player.stream = _gasp_stream if distress_enabled and oxygen_ratio < 0.10 else _normal_breath
-			_breath_player.volume_db = lerpf(-34.0, -14.0, strain) + linear_to_db(maxf(breathing_volume, 0.001))
-			_breath_player.pitch_scale = lerpf(0.85, 1.45, strain) * randf_range(0.94, 1.06)
-			_breath_player.play()
-			_breath_clock = lerpf(4.0, 1.0, strain) * randf_range(0.88, 1.12)
+		if cave_mix:
+			_update_cave_breath(delta,game.moving,game.moving and game._running_now(),game.fatigue,oxygen_ratio)
+		else:
+			_breath_effort = 0.0
+			var exertion: float = 1.0 - clampf(float(game.fatigue) / 100.0, 0.0, 1.0)
+			if game.moving and game._running_now(): exertion = maxf(exertion, 0.65)
+			var strain: float = clampf(exertion + _oxygen_stress * (1.0 - exertion * 0.45), 0.0, 1.0)
+			_breath_clock -= delta
+			if not breathing_enabled or breathing_volume <= 0.0:
+				_breath_player.stop()
+			elif _breath_clock <= 0.0 and not _breath_player.playing:
+				_breath_player.stream = _gasp_stream if distress_enabled and oxygen_ratio < 0.10 else _normal_breath
+				_breath_player.volume_db = lerpf(-34.0, -14.0, strain) + linear_to_db(maxf(breathing_volume, 0.001))
+				_breath_player.pitch_scale = lerpf(0.85, 1.45, strain) * randf_range(0.94, 1.06)
+				_breath_player.play()
+				_breath_clock = lerpf(4.0, 1.0, strain) * randf_range(0.88, 1.12)
 		if heartbeat_enabled and oxygen_ratio < 0.15:
 			_heart_clock -= delta
 			if _heart_clock <= 0.0 and not _heart_player.playing:
@@ -652,16 +809,18 @@ func _process(delta: float) -> void:
 		_breath_player.stop()
 		_heart_player.stop()
 		_breath_clock = 0.0
+		_breath_effort = 0.0
 		_heart_clock = 0.0
 		_oxygen_stress = 0.0
 	for ambience in [cave_ambience_player, water_ambience_player]:
 		if is_instance_valid(ambience):
-			ambience.volume_db = -27.0 - 8.0 * smoothstep(0.8, 1.0, _oxygen_stress)
+			ambience.volume_db = -27.0 if cave_mix else -27.0 - 8.0 * smoothstep(0.8, 1.0, _oxygen_stress)
 
 
 	if game.flashlight_on != last_light:
 		last_light = game.flashlight_on
-		play("light")
+		if Time.get_ticks_msec() - int(cooldowns.get("battery",-10000)) > 200:
+			play("light")
 
 	if game.taking_field_photo and not last_photo:
 		play("photo")
@@ -697,13 +856,17 @@ func _process(delta: float) -> void:
 		play("alarm")
 		alarm_clock = 6.0
 
-	var quiet: bool = not breathe or alarm_clock > 0.0 or game.mining_cave >= 0 or game.bio_scan_room >= 0 or game.rockfall_clear_remaining > 0
-	wall_audio.tick(game,delta,quiet)
+	var busy: bool = not exploring or alarm_clock > 0.0 or game.mining_cave >= 0 or game.bio_scan_room >= 0 or game.rockfall_clear_remaining > 0
+	var quiet: bool = not enabled or busy
+	wall_audio.tick(game,delta,busy or game.manually_paused or game.inventory_window.visible,enabled)
 	gallery_wind.tick(game,delta,quiet)
+	if cave_mix and not quiet and game._p81_active() and not game.manually_paused and not game.taking_field_photo and not game.inventory_window.visible:
+		_nature_tick(game,delta)
 	var status: String = game.status_label.text
 
 	if status != last_status:
 		last_status = status
+		if Time.get_ticks_msec() - _action_at < 200: return
 
 		if status.contains("ESCANEIG 100%") or status.begins_with("+"):
 			play("complete")

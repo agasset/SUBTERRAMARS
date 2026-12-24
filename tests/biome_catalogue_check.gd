@@ -8,26 +8,27 @@ func run():
 	var view:=Catalogue.new()
 	root.add_child(view)
 	view.set_section(0)
-	DirAccess.make_dir_recursive_absolute("res://docs/referencies/catalogue_biomes")
+	DirAccess.make_dir_recursive_absolute("res://tmp/art634/catalogue")
 	var total:=0
 	for biome in Library.BIOMES:
 		var entries:=Objects.entries(biome)
-		assert(not entries.is_empty() and entries==Objects.entries(biome))
+		assert(entries.size()==214 and entries==Objects.entries(biome))
 		var used: Dictionary={}
 		for entry in entries:
-			assert(not used.has(entry.path) and ResourceLoader.exists(entry.path))
+			assert(not used.has(entry.path) and entry.present==ResourceLoader.exists(entry.path))
 			used[entry.path]=true
-		if biome==4: assert(used.has("res://assets/sprites/crystalline_new_v1/geoda_oberta.png"))
-		if biome==1: assert(used.has("res://assets/sprites/environment_final/oxidized/landmark_01.png"))
+		if biome==4: assert(used.has("res://assets/biomes/crystalline/objects/205.png"))
+		if biome==1: assert(used.has("res://assets/biomes/oxidized/objects/193.png"))
 		view.biome=biome
 		assert(view.page==0 and view.object_entries.size()==entries.size())
 		var pages:=ceili(float(entries.size())/view.PAGE_SIZE)
 		for page in range(pages):
 			assert(view.page==page)
-			assert(view._object_textures.size()==mini(view.PAGE_SIZE,entries.size()-page*view.PAGE_SIZE))
+			for index in range(page*view.PAGE_SIZE,mini(entries.size(),(page+1)*view.PAGE_SIZE)):
+				assert(view._object_textures.has(index)==entries[index].present)
 			await process_frame
 			await RenderingServer.frame_post_draw
-			if page==0: root.get_texture().get_image().save_png("res://docs/referencies/catalogue_biomes/bioma_%02d_objectes.png" % biome)
+			if page in [0,5,6,8]: root.get_texture().get_image().save_png("res://tmp/art634/catalogue/bioma_%02d_%d.png" % [biome,page])
 			view.change_page(1)
 		assert(view.page==pages-1)
 		view.change_page(-10000)
@@ -40,7 +41,7 @@ func run():
 		assert(view._selected==0)
 		await process_frame
 		await RenderingServer.frame_post_draw
-		if biome==4: root.get_texture().get_image().save_png("res://docs/referencies/catalogue_biomes/cristallines_objecte_ampliat.png")
+		if biome==4: root.get_texture().get_image().save_png("res://tmp/art634/catalogue/cristallines_objecte_ampliat.png")
 		view._gui_input(event)
 		assert(view._selected==-1)
 		view.set_section(1)

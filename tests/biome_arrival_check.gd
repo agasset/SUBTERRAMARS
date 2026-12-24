@@ -27,7 +27,10 @@ func _run() -> void:
 		await process_frame
 		await RenderingServer.frame_post_draw
 		assert(banner.cap-banner.old_cap == (0 if previous == 20 else (1 if depth >= 19 else 3)))
-		assert(banner.count-banner.old_count == (0 if previous == 20 or depth >= 19 else 1))
+		# The first two blocks both start with one kit. The last three cap at five.
+		var expected := {4:1,7:2,10:3,13:4,16:5,19:5,20:5}
+		assert(banner.count == (5 if previous == 20 else expected[depth]))
+		assert(banner.count-banner.old_count == (1 if depth in [7,10,13,16] else 0))
 		assert(banner.module_art != null and not banner.supplies.has(null))
 		if depth in [4,13,20]:
 			root.get_texture().get_image().save_png("res://tmp/arrival_%d_%d.png" % [previous,depth])

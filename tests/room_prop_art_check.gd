@@ -7,12 +7,20 @@ func _initialize() -> void:
 		expected_rock_art.append("res://assets/sprites/rocks/oxidized/rock_%02d.png" % index)
 	assert(Art.choices("rock").size() == expected_rock_art.size())
 	for path in expected_rock_art: assert(Art.choices("rock").has(path))
-	assert(Art.choices("ravine").size() == 20)
-	for path in Art.choices("ravine"): assert(ResourceLoader.exists(path))
-	for family in ["gem","pit","spike"]:
+	# Oxidades has ambient alternates for gems and spikes. The pit and
+	# ravine series start in environment_final and continue in environment_hd.
+	for family in ["gem","pit","spike","ravine"]:
 		var choices: Array[String]=Art.choices(family)
+		var expected: Array[String]=[]
 		for index in range(1,11):
-			assert(choices.has("res://assets/sprites/ambient_variants/oxidized/%s_%02d.png" % [family,index]))
+			var source := "environment_final" if index==1 and family!="gem" else "environment_hd"
+			expected.append("res://assets/sprites/%s/oxidized/%s_%02d.png" % [source,family,index])
+			var alternate := "res://assets/sprites/ambient_variants/oxidized/%s_%02d.png" % [family,index]
+			if family in ["gem","spike"] or ResourceLoader.exists(alternate):expected.append(alternate)
+		assert(choices.size()==expected.size(),family)
+		for path in expected:
+			assert(choices.has(path) and ResourceLoader.exists(path),path)
+			assert(preload("res://scripts/biome_art.gd").object_for_source(10,path)!=null,path)
 	for seed_value in range(50):
 		var world := {"seed":seed_value,"solid_room_rocks_v1":[],"ambience_v1":[]}
 		for room in range(3):

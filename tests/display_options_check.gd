@@ -23,6 +23,16 @@ func _run() -> void:
 	var dialog: Window = game.map_options_window
 	dialog.popup_centered()
 	await _settle()
+	for interval in [15,30,120,60]:
+		await _pick(controls.autosave,controls.autosave.get_item_index(interval))
+		assert(game._autosave_interval() == interval)
+	for sync in [0,1]:
+		await _pick(controls.vsync,sync)
+		for limit in [30,60,0,120]:
+			await _pick(controls.frame_limit, controls.FRAME_LIMITS.find(limit))
+			assert(Engine.max_fps == limit)
+			assert(DisplayServer.window_get_vsync_mode() == (DisplayServer.VSYNC_ENABLED if sync else DisplayServer.VSYNC_DISABLED))
+			print("FRAME_LIMIT_OK ",limit," sync=",sync)
 	await _pick(controls.mode, 1)
 	assert(root.mode == Window.MODE_FULLSCREEN)
 	await _pick(controls.resolution, 0)
@@ -52,6 +62,13 @@ func _run() -> void:
 	assert(root.get_visible_rect().size.is_equal_approx(logical))
 	assert(dialog.visible and Rect2i(Vector2i.ZERO,Vector2i(logical)).encloses(Rect2i(dialog.position,dialog.size)))
 	assert(image.save_png("res://tmp/display259.png") == OK)
+	for preset in [0,2,3,1]:
+		await _pick(controls.quality,preset)
+		assert(controls.cave_render_size(logical) == [target,Vector2i(960,540),Vector2i(640,360),Vector2i(640,360)][preset])
+		assert(host.image.size == (root.size if controls.economy() else target))
+		if controls.economy():
+			assert(root.get_texture().get_image().save_png("res://tmp/options_economy.png") == OK)
+		print("QUALITY_OK ",preset)
 	var cfg := ConfigFile.new()
 	assert(cfg.load(controls.PATH) == OK and cfg.get_value("video","resolution") == target)
 	# Start a fresh main scene against the saved configuration.
@@ -63,6 +80,12 @@ func _run() -> void:
 	game = host.game
 	await _settle()
 	controls = game.display_options
+	assert(controls.frame_limit.get_selected_id() == 120 and Engine.max_fps == 120)
+	assert(controls.quality.selected == 1 and controls.vsync.selected == 1)
+	assert(game._autosave_interval() == 60)
+	print("AUTOSAVE_INTERVAL_RESTORE_OK")
+	assert(DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_ENABLED)
+	print("FRAME_LIMIT_RESTORE_OK")
 	dialog = game.map_options_window
 	assert(controls.selected == target and root.mode == Window.MODE_FULLSCREEN)
 	assert(root.get_visible_rect().size.is_equal_approx(logical))
@@ -72,7 +95,7 @@ func _run() -> void:
 	var original := root.current_screen
 	for i in DisplayServer.get_screen_count():
 		await _pick(controls.monitor_picker, i)
-		print("MONITOR ", i, " ACTUAL ", root.current_screen, " ", root.position, " ",root.size)
+		print("MONITOR ", i, " TARGET ",DisplayServer.screen_get_position(i)," ACTUAL ", root.current_screen, " ", root.position, " ",root.size)
 		assert(root.current_screen == i and root.mode == Window.MODE_FULLSCREEN)
 	await _pick(controls.monitor_picker, original)
 	if not controls.mode.is_item_disabled(controls.SPAN):

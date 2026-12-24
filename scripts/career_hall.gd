@@ -250,6 +250,9 @@ static func roster(parent: GridContainer, active: String, completed: Dictionary,
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.custom_minimum_size = Vector2(150,372)
 		card.tooltip_text = Crew.crew_name(id)+" · "+Crew.TRAITS[i]
+		if enabled:
+			card.tooltip_text += "\nLa tripulació comparteix la recerca i els nivells d’equipament."
+			if not done: card.tooltip_text += "\nComençaràs amb coves noves, sense relíquies ni reserves del magatzem."
 		var edge := GOLD if done else (UI.ACCENT if current else UI.LINE)
 		card.add_theme_stylebox_override("disabled",UI.flat(Color("153f45") if current else UI.PANEL,edge))
 		card.add_theme_stylebox_override("normal",UI.flat(UI.PANEL,edge))

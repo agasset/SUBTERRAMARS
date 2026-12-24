@@ -82,9 +82,18 @@ static func restored(saved: Dictionary) -> Dictionary:
 
 static func stats(depth: int) -> Dictionary:
 	# Combat de supervivència: necessita diversos polsos i gestionar finestres de vulnerabilitat.
+	# Als trams finals la velocitat ja creix amb la fondària. Deixa temps
+	# per sortir del radi del cop fins i tot amb botes gastades.
+	var warning := maxf(0.55, 0.74 - 0.012 * depth)
+	if depth >= 13:
+		warning = minf(0.70, 0.60 + 0.025 * (depth - 12))
 	return {"hp":144.0 + 19.0 * depth + 0.6 * (depth-1) * (depth-1), "damage":10.0 + 1.65 * depth,
 		"speed":36.0 + 1.9 * depth, "cooldown":maxf(0.85, 1.34 - 0.025 * depth),
-		"windup":maxf(0.55, 0.74 - 0.012 * depth), "awareness":98.0 + depth * 2.0}
+		"windup":warning, "awareness":98.0 + depth * 2.0}
+
+static func strike_damage(base: float, power: float) -> float:
+	# Dos cops forts seguits no han de consumir tota la vida d'un astronauta sa.
+	return minf(48.0, base * power)
 
 func _ensure_combat_profile(game, enemy: Dictionary) -> void:
 	# Les partides antigues mantenen els enemics morts i mig ferits.
@@ -107,6 +116,37 @@ func _patrol_site(game, cave: Dictionary, rng: RandomNumberGenerator) -> Vector2
 		var point := bounds.position + bounds.size * Vector2(rng.randf(),rng.randf())
 		if game._fauna_ground_is_clear(point,cave.id): return point
 	return Vector2.INF
+
+static func _space_patrols(corridors: Array, predators: Dictionary, alternatives: Array[Dictionary]) -> void:
+	# Cada sala amb depredador pot tenir com a màxim una veïna ocupada.
+	# S'aplica només al desplegament inicial. Les patrulles es mouen lliurement.
+	if predators.size() < 3: return
+	var neighbors := {}
+	for link in corridors:
+		if not neighbors.has(link.a): neighbors[link.a] = []
+		if not neighbors.has(link.b): neighbors[link.b] = []
+		neighbors[link.a].append(link.b)
+		neighbors[link.b].append(link.a)
+	var wanted := predators.size()
+	var paired := {}
+	var pool := predators.values() + alternatives
+	predators.clear()
+	for actor in pool:
+		var room: int = actor.cave_id
+		var adjacent := -1
+		var crowded := false
+		for other in neighbors.get(room, []):
+			if not predators.has(other): continue
+			if paired.has(other) or adjacent >= 0:
+				crowded = true
+				break
+			adjacent = other
+		if crowded: continue
+		predators[room] = actor
+		if adjacent >= 0:
+			paired[room] = true
+			paired[adjacent] = true
+		if predators.size() == wanted: break
 
 func ensure(game) -> void:
 	if game.world.has("predator_roamers_v1"): return
@@ -137,11 +177,14 @@ func ensure(game) -> void:
 			var species_seed: String = {1: "oxide_predator_species", 4: "crystal_predator_species", 7: "glacial_predator_species", 10: "garden_predator_species"}[biome]
 			entry["species"] = species_pool[posmod(hash([game.world.seed, room, species_seed]), species_pool.size())]
 		else:
-			entry["species"] = FAMILIES[biome]
+			var pool: Array = OxideOrganisms.DEEP_PREDATORS[biome]
+			entry["species"] = pool[posmod(hash([game.world.seed, room, biome, "deep_predator"]), pool.size())]
 		if not existing_layout and game.fauna_sites.has(room) and posmod(hash([game.world.seed,room,"predators_v1"]),2 if game.current_level>=13 else 4)==0:
 			predators[room]=entry
 		else:
 			candidates.append(entry)
+	if not existing_layout and game.current_level >= 13:
+		_space_patrols(game.world.corridors, predators, candidates)
 	for candidate in candidates:
 		if predators.size() >= ROAMERS: break
 		predators[candidate.cave_id] = candidate
@@ -201,7 +244,14 @@ func blocks_gallery_route(game, waypoint: Vector2) -> bool:
 func _remains_label(game, point: Vector2) -> Rect2:
 	var font := preload("res://scripts/interface_theme.gd").body_font()
 	var width := font.get_string_size(game.tr("RECULL RESTES"),HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+12
-	return Rect2(game._world_to_screen(point)-Vector2(width*0.5,18*game.zoom_level+15),Vector2(width,21))
+	var label := Rect2(game._world_to_screen(point)-Vector2(width*0.5,18*game.zoom_level+15),Vector2(width,21))
+	for item in game.world.get("martian_relics_v1", []):
+		if game.collected_martian_relics.get(item.id, false): continue
+		var relic: Rect2 = game._relic_hit_box(item.position).grow(4)
+		if label.intersects(relic):
+			var top := relic.position.y - label.size.y
+			label.position.y = top if top >= 0 else relic.end.y
+	return label
 
 func remains_hit(game, enemy: Dictionary, screen: Vector2) -> bool:
 	var body := sprite_rect(game,enemy.position)
@@ -548,6 +598,9 @@ func _move_between_rooms(game, predators: Dictionary, enemy: Dictionary, delta: 
 		game.fauna_species_by_room.erase(origin)
 	else:
 		game.fauna_species_by_room[origin] = displaced
+	# A patrol scan must not mark the returning resident as analysed.
+	if not game.world.get("fauna_records_v1",{}).get(origin,{}).has(displaced):
+		game.analyzed_fauna.erase(origin)
 	enemy.displaced_species = game.fauna_species_by_room.get(destination, "")
 	_finish_travel(enemy)
 	enemy.cave_id = destination
@@ -802,7 +855,7 @@ func tick(game, delta: float) -> void:
 						attack_from=enemy.position
 						attack_to=game.unit_position
 						attack_left=0.35
-						damage(game,float(config.damage) * float(enemy.get("strike_power", 1.0)))
+						damage(game,strike_damage(config.damage, enemy.get("strike_power", 1.0)))
 					enemy.cooldown=config.cooldown
 			elif distance<=31 and float(enemy.cooldown)<=0 and game._segment_is_walkable(enemy.position, game.unit_position, true):
 				enemy.windup=config.windup
@@ -853,6 +906,7 @@ func reload_weapon(game, automatic: bool = false, notify: bool = true) -> bool:
 		return false
 	var state: Dictionary = game.defence_state
 	state.weapon_batteries = int(state.weapon_batteries) - 1
+	if is_instance_valid(game.game_audio): game.game_audio.action("pulse_cell")
 	state.energy = weapon_capacity(int(state.weapon_tier))
 	if automatic:
 		game._notify_auto_supply("weapon")
@@ -1217,6 +1271,7 @@ func repair_weapon(game) -> void:
 	game._spend_mineral_for_base_action(0, COST)
 	state.weapon_integrity = 100.0
 	game.status_label.text = "PROJECTOR REPARAT"
+	if is_instance_valid(game.game_audio): game.game_audio.action("repair")
 	game._update_research_panel()
 	game._save_active_profile()
 
@@ -1228,6 +1283,7 @@ func repair_shield(game) -> void:
 	game._spend_mineral_for_base_action(0, cost)
 	game.defence_state.shield = capacity
 	game.status_label.text = "ESCUT REPARAT"
+	if is_instance_valid(game.game_audio): game.game_audio.action("repair")
 	game._update_research_panel()
 	game._save_active_profile()
 

@@ -15,6 +15,15 @@ const PRESETS := [
 
 var mode := OptionButton.new()
 var resolution := OptionButton.new()
+const FRAME_LIMITS := [30, 60, 120, 0]
+var frame_limit := OptionButton.new()
+const SAVE_INTERVALS := [15,30,60,120]
+const DEFAULT_SAVE_SECONDS := 30
+var autosave := OptionButton.new()
+var vsync := OptionButton.new()
+var quality := OptionButton.new()
+enum Quality { MAXIMUM, MEDIUM, LOW, ECONOMY }
+const SCALES := [1.0, 0.75, 0.5, 0.5]
 var selected := Vector2i.ZERO
 var screen_window: Window
 var design_size: Vector2i
@@ -29,7 +38,9 @@ func setup(game, parent: VBoxContainer, restore: bool) -> void:
 	screen_window = game.get_window()
 	design_size = Vector2i(ProjectSettings.get_setting("display/window/size/viewport_width"),
 		ProjectSettings.get_setting("display/window/size/viewport_height"))
-	for pair in [["MONITOR", monitor_picker], ["PANTALLA", mode], ["RESOLUCIÓ", resolution]]:
+	for pair in [["MONITOR", monitor_picker], ["PANTALLA", mode], ["RESOLUCIÓ", resolution],
+			["QUALITAT 3D", quality], ["LÍMIT DE FPS", frame_limit], ["VSYNC", vsync],
+			["DESAMENT", autosave]]:
 		var row := HBoxContainer.new()
 		add_child(row)
 		var label: Label = game._add_equipment_label(row, pair[0], 14, game.CYAN)
@@ -42,8 +53,34 @@ func setup(game, parent: VBoxContainer, restore: bool) -> void:
 	mode.select(maxi(0, MODES.find(screen_window.mode)))
 	monitor = screen_window.current_screen
 	_screens()
+	for caption in ["Màxima · 100%", "Mitjana · 75%", "Baixa · 50%", "PC modest"]:
+		quality.add_item(caption)
+	quality.tooltip_text = "Ajusta la resolució interna del món 3D i la pols. PC modest simplifica les ombres i manté els textos a la resolució de la finestra."
+	var hint: Label = game._add_equipment_label(self,"PC modest · Recomanem 30 FPS",13,game.CYAN)
+	vsync.add_item("Desactivat")
+	vsync.add_item("Activat")
+	vsync.tooltip_text = "Sincronitza la imatge amb el monitor per evitar talls. Desactiva-ho si notes estrebades."
+	for fps in FRAME_LIMITS:
+		frame_limit.add_item("%d FPS" % fps if fps else "Sense límit",fps)
+	frame_limit.tooltip_text = "Límit del joc. Amb el VSync activat, la freqüència del monitor també limita els FPS."
 	var config := ConfigFile.new()
-	if restore and DisplayServer.get_name() != "headless" and config.load(PATH) == OK:
+	var live := restore and DisplayServer.get_name() != "headless"
+	var loaded := live and config.load(PATH) == OK
+	for seconds in SAVE_INTERVALS:
+		autosave.add_item("Cada %d s" % seconds,seconds)
+	autosave.tooltip_text = "Desament automàtic durant la partida. Les relíquies, les millores i els canvis d’estrat es desen al moment."
+	var interval = config.get_value("gameplay","autosave_seconds",DEFAULT_SAVE_SECONDS)
+	autosave.select(SAVE_INTERVALS.find(interval if interval is int and interval in SAVE_INTERVALS else DEFAULT_SAVE_SECONDS))
+	autosave.item_selected.connect(func(_index: int) -> void: _save_settings())
+	var limit = config.get_value("video","fps",60) if live else Engine.max_fps
+	frame_limit.select(FRAME_LIMITS.find(limit if limit in FRAME_LIMITS else 60))
+	# Legacy automatic mode used display sync, while fixed caps did not.
+	var previous_sync = config.get_value("video","vsync",live and frame_limit.get_selected_id() == 0)
+	vsync.select(1 if previous_sync is bool and previous_sync else 0)
+	var preset = config.get_value("video","quality",Quality.MAXIMUM)
+	quality.select(preset if preset is int and preset >= 0 and preset < SCALES.size() else Quality.MAXIMUM)
+	hint.visible = economy()
+	if loaded:
 		var index := MODES.find(config.get_value("video", "mode", Window.MODE_MAXIMIZED))
 		var saved = config.get_value("video", "resolution", Vector2i.ZERO)
 		mode.select(maxi(0, index))
@@ -56,6 +93,15 @@ func setup(game, parent: VBoxContainer, restore: bool) -> void:
 		_apply()
 	else:
 		_refresh()
+	if live: _apply_frame_limit()
+	for picker in [frame_limit, vsync]:
+		picker.item_selected.connect(func(_index: int) -> void:
+			_apply_frame_limit()
+			_save_settings())
+	quality.item_selected.connect(func(_index: int) -> void:
+		hint.visible = economy()
+		settings_changed.emit()
+		_save_settings())
 	monitor_picker.item_selected.connect(func(index: int) -> void:
 		monitor = index
 		_refresh()
@@ -90,7 +136,7 @@ func _screens() -> void:
 	if monitor < 0 or monitor >= count: monitor = DisplayServer.get_primary_screen()
 	mode.set_item_disabled(WIDE_32, (count > 1 and not supported) or _wide_rect().size.y < 540)
 	if mode.is_item_disabled(mode.selected): mode.select(0)
-	monitor_picker.select(monitor)
+	if count > 0: monitor_picker.select(monitor)
 
 func _is_wide() -> bool:
 	return mode.selected == SPAN or mode.selected == WIDE_32
@@ -150,10 +196,39 @@ func world_render_size(logical: Vector2) -> Vector2i:
 	var ratio := minf(selected.x / logical.x, selected.y / logical.y)
 	return Vector2i((logical * ratio).round())
 
+func economy() -> bool:
+	return quality.selected == Quality.ECONOMY
+
+func game_render_size(logical: Vector2) -> Vector2i:
+	# The HUD is drawn into the same canvas as the sprites. Downsampling
+	# this canvas also downsamples glyphs, even with linear font filtering.
+	if economy() or selected == Vector2i.ZERO: return screen_window.size
+	return world_render_size(logical)
+
+func cave_render_size(logical: Vector2) -> Vector2i:
+	var base := world_render_size(logical)
+	if base.x <= 0 or base.y <= 0: return Vector2i.ONE
+	var factor: float = SCALES[quality.selected]
+	if economy(): factor = minf(factor,minf(960.0/base.x,540.0/base.y))
+	return Vector2i((Vector2(base)*factor).round()).max(Vector2i.ONE)
+
 func _commit() -> void:
 	_apply()
+	_apply_frame_limit()
 	settings_changed.emit()
+	_save_settings()
+
+func _apply_frame_limit() -> void:
+	Engine.max_fps = frame_limit.get_selected_id()
+	var sync := DisplayServer.VSYNC_ENABLED if vsync.selected == 1 else DisplayServer.VSYNC_DISABLED
+	DisplayServer.window_set_vsync_mode(sync,screen_window.get_window_id())
+
+func _save_settings() -> void:
 	var config := ConfigFile.new()
+	config.set_value("gameplay","autosave_seconds",autosave.get_selected_id())
+	config.set_value("video", "fps", frame_limit.get_selected_id())
+	config.set_value("video", "quality", quality.selected)
+	config.set_value("video", "vsync", vsync.selected == 1)
 	config.set_value("video", "mode", Window.MODE_MAXIMIZED if _is_wide() else MODES[mode.selected])
 	config.set_value("video", "monitor", monitor)
 	config.set_value("video", "span", mode.selected == SPAN)

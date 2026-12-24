@@ -5,6 +5,9 @@ const Harness = preload("res://scripts/organism_preview.gd")
 const Preview = preload("res://scripts/campaign_3d_preview.gd")
 
 class VaultPreview extends Preview:
+	var fixed_mouth := false
+	func sync_painted_mouth_lights(game: Node, poses: Dictionary) -> void:
+		if not fixed_mouth: super.sync_painted_mouth_lights(game,poses)
 	var curve_control := false
 	var shoulder_count := 0
 	func _blend_gallery_shoulders(ring: PackedVector3Array, supports: Vector2, profile: Geology, fade: float) -> void:
@@ -32,6 +35,13 @@ class VaultPreview extends Preview:
 		return point
 
 class CrossingGame extends Harness.PreviewGame:
+	var spark_us := 0
+	var spark_draws := 0
+	func _draw_lamp_sparks(glass: Vector2, alpha: float) -> void:
+		var start := Time.get_ticks_usec()
+		super._draw_lamp_sparks(glass,alpha)
+		spark_us += Time.get_ticks_usec()-start
+		spark_draws += 1
 	var crystal_peak := 0.0
 	func _crystal_vibration(point: Vector2, width: float) -> float:
 		var shift := super._crystal_vibration(point,width)
@@ -60,7 +70,7 @@ class CrossingGame extends Harness.PreviewGame:
 		drawing_beam = true
 		super._draw_oxide_beam_dust(rooms,clock)
 		drawing_beam = false
-	func _draw_oxide_mote(point: Vector2, lift: float, room: int, colour: Color, scale_factor: float) -> void:
+	func _draw_oxide_mote(point: Vector2, lift: float, room: int, colour: Color, scale_factor: float, visible_pixel := Vector2.INF) -> void:
 		if drawing_vault and colour.a >= 0.02 and _p81_preview.dust_visible(room,point,lift):
 			assert(_is_revealed(point) and _point_inside_cave_id(point,room))
 			vault_grains += 1
@@ -68,7 +78,7 @@ class CrossingGame extends Harness.PreviewGame:
 			assert(_is_revealed(point) and _point_inside_cave_id(point,room))
 			assert(_p81_preview._prop_beam_light(point-unit_position) > 0.0)
 			if _p81_preview.dust_visible(room,point,lift): beam_grains += 1
-		super._draw_oxide_mote(point,lift,room,colour,scale_factor)
+		super._draw_oxide_mote(point,lift,room,colour,scale_factor,visible_pixel)
 	func _running_now() -> bool:
 		return sprinting
 
@@ -260,7 +270,7 @@ func _run() -> void:
 	if skin_test: versions = [208,212] if crown_test else [206,208]
 	if vault_test: versions = [212,214]
 	var formation_test := vault_test and not ("--vault" in OS.get_cmdline_user_args())
-	if formation_test: versions = [214,579]
+	if formation_test: versions = [214,634]
 	var lamp_control := {}
 	if geometry_test: versions = [186,189]
 	elif light_test: versions = [189,191]
@@ -507,7 +517,7 @@ func _run() -> void:
 				assert(checked>0)
 				print("LANTERN_GLASS_OK ",checked)
 			assert(shot.save_png(path.path_join("room_%02d.png" % (id + 1))) == OK)
-			if enabled and formation_test and "--air" in OS.get_cmdline_user_args() and id in [1,3,14]:
+			if enabled and formation_test and (("--air" in OS.get_cmdline_user_args() and id in [1,3,14]) or ("--lamps" in OS.get_cmdline_user_args() and id == 1)):
 				if id == 1:
 					var audio = game.game_audio.wall_audio
 					audio.tick(game,0.01,false)
@@ -517,7 +527,46 @@ func _run() -> void:
 						audio.tick(game,0.01,false)
 						assert(audio.playing and audio._wait > 18.0)
 						assert(audio.stream == (audio._rumble if (event+audio._level_key)%2 == 0 else audio._creak))
+						if audio.stream == audio._rumble:
+							assert(game._tremor_room == id)
+							var peak := 0.0
+							var anchor: Vector2 = game.camera_offset
+							for sample in 80:
+								game._tick_oxide_tremor(1.0/60)
+								peak = maxf(peak,game._tremor_offset.length())
+								var pixel: Vector2 = game._world_to_screen(game.unit_position)
+								assert(game._screen_to_world(pixel).distance_to(game.unit_position) < .001)
+								assert(game.camera_offset == anchor)
+								if sample in [11,34,60]:
+									preview.sync(game)
+									game.queue_redraw()
+									game._cave_lighting.queue_redraw()
+									await process_frame
+									await RenderingServer.frame_post_draw
+									_check_tremor_lamps(game,preview,room,sample,path)
+							assert(peak > .5 and peak < 1.9 and game._tremor_offset == Vector2.ZERO)
+							print("TREMOR_OK peak=",peak)
+							if "--sparks" in OS.get_cmdline_user_args():
+								await _benchmark_sparks(game,preview)
+							assert(game._tremor_site >= 0)
+							var source: Vector3 = preview.vault_dust_sites[id][game._tremor_site]
+							var fall := sqrt(source.y*helper.COS_ELEVATION/36.0)
+							for stage in [0.6*fall,fall+0.06,1.9792*fall+0.14,1.9792*fall+0.81]:
+								game._tremor_age = 0.12+stage
+								game._last_tremor_draw = game._tremor_age-0.045
+								preview.sync(game)
+								game.queue_redraw()
+								await process_frame
+								await RenderingServer.frame_post_draw
+								var shot_chip := root.get_texture().get_image()
+								var ratio: Vector2 = Vector2(shot_chip.get_size())/game.get_viewport_rect().size
+								var foot: Vector2 = game._world_to_screen(Vector2(source.x,source.z))*ratio
+								var region := Rect2i(Vector2i(foot)-Vector2i(300,360),Vector2i(600,680))
+								assert(shot_chip.get_region(region).save_png(path.path_join("tremor_%03d.png"%roundi(stage*100))) == OK)
+							print("TREMOR_STONES_OK ",source," fall=",fall)
 						game.analysis_mode = false
+						game._tick_oxide_tremor(.01)
+						assert(game._tremor_room == -1)
 						audio.tick(game,0.01,false)
 						assert(not audio.playing and AudioServer.get_bus_index(audio._bus_name) < 0)
 						game.analysis_mode = true
@@ -606,11 +655,15 @@ func _run() -> void:
 			print("FRONT_LIGHT_OK room=",unlit+1)
 			if formation_test and "--ore" in OS.get_cmdline_user_args():
 				await _review_ore(game,preview,folder,ids)
+			if formation_test and "--mined" in OS.get_cmdline_user_args():
+				await _review_mined(game,preview,folder)
 	if formation_test and "--crossing" in OS.get_cmdline_user_args():
 		if world_seed == 134027:
 			await _review_traveller(game,preview,tunnel,folder)
 		await _review_crossing(game, preview, tunnel, folder, world_seed == 134028)
 		await _review_strip(game,preview,tunnel,folder)
+		if "--collapse" in OS.get_cmdline_user_args():
+			_check_collapse_audio(game,tunnel)
 	game.hide()
 	var cached: ArrayMesh = ResourceLoader.load(preview.mesh_cache_dir.path_join(preview.signature + ".res"), "ArrayMesh", ResourceLoader.CACHE_MODE_IGNORE)
 	# Tight curves change which tiny triangles get culled. Use the same
@@ -765,6 +818,137 @@ func _run() -> void:
 	game.queue_free()
 	await process_frame
 	quit()
+
+func _benchmark_sparks(game,preview) -> void:
+	var anchor: Vector2 = game._arc_anchor
+	assert(anchor.is_finite() and game._arc_sounds == 3)
+	var age: float = game._tremor_age
+	var timings := [[],[]]
+	game.spark_us = 0
+	game.spark_draws = 0
+	# Replay identical frames in alternating order, holding all other effects fixed.
+	for enabled in [0,1,1,0,1,0,0,1]:
+		game._arc_anchor = anchor if enabled else Vector2.INF
+		var start := Time.get_ticks_usec()
+		for i in 10:
+			game._tremor_age = 0.09+posmod(hash([game._tremor_seed,anchor]),76)*0.001+i*0.015
+			preview.sync(game)
+			game.queue_redraw()
+			await process_frame
+			await RenderingServer.frame_post_draw
+			var now := Time.get_ticks_usec()
+			if i > 0: timings[enabled].append((now-start)*0.001)
+			start = now
+	for group in timings: group.sort()
+	assert(game.spark_draws == 40)
+	print("SPARK_BENCH median_ms off=",timings[0][18]," on=",timings[1][18]," draw_cpu_us=",float(game.spark_us)/game.spark_draws," frames_per_group=",timings[0].size())
+	game._tremor_age = age
+	game._arc_anchor = anchor
+
+func _check_tremor_lamps(game,preview,room: Dictionary,sample: int,path: String) -> void:
+	var overlay: ShaderMaterial = game._cave_lighting.material
+	var lights: PackedVector2Array = overlay.get_shader_parameter("lamps")
+	var inks: PackedColorArray = overlay.get_shader_parameter("inks")
+	var checked := 0
+	for anchor in game._room_3d_installed_lamps(room):
+		var power: float = game._tremor_lamp_power(room.id,anchor)
+		assert(game._tremor_lamp_power(room.id+1,anchor) == 1.0)
+		assert(power == 1.0 if sample == 60 else power >= 0.679 and power < 0.94)
+		var wall: bool = preview.is_wall_fixture(game,room,anchor)
+		var rect: Rect2 = game._room_lantern_rect(game._world_to_screen(anchor),anchor,wall)
+		var center: Vector2 = rect.position+Vector2(2.25,3.05)*game.zoom_level
+		var matched := false
+		for i in lights.size():
+			if lights[i].distance_to(center) < 0.1:
+				assert(absf(inks[i].a-0.68*power) < 0.001,"Glass %f, expected %f" % [inks[i].a,0.68*power])
+				matched = true
+		assert(matched)
+		for i in preview.lamp_sent:
+			var pool: Vector4 = preview.lamp_pools[i]
+			if Vector2(pool.x,pool.y).distance_to(anchor) > 0.1: continue
+			assert(absf(pool.w-power) < 0.03)
+			checked += 1
+		if anchor == game._arc_anchor:
+			var image := root.get_texture().get_image()
+			var scale: Vector2 = Vector2(image.get_size())/game.get_viewport_rect().size
+			var crop := Rect2i(Vector2i(center*scale)-Vector2i(160,88),Vector2i(320,300))
+			assert(image.get_region(crop).save_png(path.path_join("lamp_dip_%d.png"%sample)) == OK)
+	assert(checked > 0)
+	print("TREMOR_LAMPS_OK sample=",sample," fixtures=",checked)
+
+func _review_mined(game,preview,folder: String) -> void:
+	var saved := [game.current_cave_id,game.selected_cave,game.unit_position,game.zoom_level,game.camera_offset,game.flashlight_on]
+	for id in game.material_sites:
+		var site: Vector2 = game.material_sites[id]
+		if game.collected_materials.has(id) or game._access_overlaps_object(site,id,22.0) or game._cave_at_position(site) != id: continue
+		game.current_cave_id = id
+		game.selected_cave = id
+		game.unit_position = site - Vector2(26,0)
+		game.flashlight_on = false
+		game.zoom_level = 9.0
+		game._focus_world_position(site,9.0)
+		var ore: Array[Dictionary] = [{"kind":"mineral","point":site,"data":id}]
+		game._collect_scenery_occlusion_targets(ore,true)
+		assert(not game._scenery_occlusion_targets[0].light_from_scene)
+		game.collected_materials[id] = true
+		assert(not game._material_is_visible(id) and game._material_rock_is_visible(id))
+		for frame in 4:
+			preview.sync(game)
+			game.queue_redraw()
+			await process_frame
+		await RenderingServer.frame_post_draw
+		game._collect_scenery_occlusion_targets(ore,true)
+		assert(game._scenery_occlusion_targets[0].light_from_scene)
+		# Isolate each source on the same sprite with a fixed camera and floor.
+		var area: Rect2 = game._mineral_sprite_rect(id)
+		var mode: int = preview.portal_glow_mode
+		var profile: Vector3 = preview.foreground_profiles[id]
+		preview.foreground_profiles[id] = Vector3(profile.x,profile.y,0)
+		var dark: Image
+		var torch: Image
+		preview.fixed_mouth = true
+		preview.portal_glow_mode = 0
+		preview.lamp_sent = 0
+		preview.free_headlamp_strength = 0.0
+		preview.mouth_positions = PackedVector4Array([Vector4(site.x-20,site.y,24,1)])
+		preview.mouth_axes = PackedVector4Array([Vector4(1,0,site.x-20,site.y)])
+		for source in ["dark","torch","mouth"]:
+			preview.mouth_sent = 1 if source == "mouth" else 0
+			preview.prop_beam = Vector3(1,0,90) if source == "torch" else Vector3.ZERO
+			game.queue_redraw()
+			await process_frame
+			await RenderingServer.frame_post_draw
+			var mask: Image = preview.prop_clip_texture.get_image()
+			var pixel := mask.get_pixelv(Vector2i(area.get_center()*Vector2(mask.get_size())/game.get_viewport_rect().size))
+			print("MINED_LIGHT ",source," ",pixel)
+			assert(pixel.g > .95 and pixel.b < .05)
+			assert(pixel.a < .01 if source == "dark" else pixel.a > .85)
+			var frame := root.get_texture().get_image()
+			var scale: Vector2 = Vector2(frame.get_size())/game.get_viewport_rect().size
+			var shot := frame.get_region(Rect2i(Rect2(area.position*scale,area.size*scale).grow(20)))
+			assert(shot.save_png(folder.path_join("mined_"+source+".png")) == OK)
+			if source == "dark":
+				dark = shot
+			else:
+				var diff := shot.compute_image_metrics(dark,false)
+				print("MINED_PIXELS ",source," ",diff)
+				assert(diff.mean > 0.005)
+				if source == "torch": torch = shot
+				else: assert(shot.compute_image_metrics(torch,false).mean > 0.5)
+		preview.fixed_mouth = false
+		preview.foreground_profiles[id] = profile
+		preview.portal_glow_mode = mode
+		game.collected_materials.erase(id)
+		game.current_cave_id = saved[0]
+		game.selected_cave = saved[1]
+		game.unit_position = saved[2]
+		game.zoom_level = saved[3]
+		game.camera_offset = saved[4]
+		game.flashlight_on = saved[5]
+		preview.sync(game)
+		print("MINED_LIGHT_OK room=",id+1)
+		return
+	assert(false,"Missing test ore")
 
 func _review_ore(game,preview,folder: String,ids: Array) -> void:
 	var original := [game.current_cave_id,game.selected_cave,game.unit_position,game.explorer_facing,game.flashlight_on,game.zoom_level,game.camera_offset]
@@ -1005,6 +1189,22 @@ func _check_patrol_discovery(game) -> void:
 	assert(game._depth_discovery_counts(state)[3] == Vector2i(3,3))
 	assert(not state.analyzed_fauna.has(14))
 	print("PATROL_DISCOVERY_OK")
+
+func _check_collapse_audio(game, tunnel: Dictionary) -> void:
+	game.game_audio.set_enabled(true)
+	game.rockfall_cooldown = 0.0
+	game.unit_position = tunnel.points[tunnel.points.size()/2]
+	var player: AudioStreamPlayer = game.game_audio.collapse_player
+	assert(not player.playing)
+	assert(game._warn_of_rockfall(tunnel.id,true))
+	assert(player.playing and player.stream.get_length() >= 5.0)
+	assert(game.rockfall_corridor_id == tunnel.id)
+	assert(not game._warn_of_rockfall(tunnel.id,true))
+	game.game_audio.set_enabled(false)
+	assert(not player.playing)
+	game.game_audio.play_tunnel_collapse(0.0)
+	assert(not player.playing)
+	print("TUNNEL_COLLAPSE_AUDIO_OK")
 
 func _review_chips(game,preview,folder: String) -> void:
 	for id in preview.room_scree:

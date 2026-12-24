@@ -7,6 +7,23 @@ var _target := Vector2.ZERO
 var _sample_in := 0.0
 var _mineral := AudioStreamPlayer.new()
 var _ring_wait := 0.0
+var _profile := 1
+# Six octave bands from sub-bass to air. Keep the unfiltered original for oxide.
+const WIND_EQ := {
+	4: [-5,-4,-1,2,4,0], # crystal whistle
+	7: [-3,1,-2,3,1,3], # ice
+	10: [-3,-1,2,-2,-4,-6], # damp moss
+	13: [2,0,-3,-1,3,5], # vents
+	16: [0,3,-2,-5,-7,-9], # membranes
+	19: [3,-2,2,-3,-5,-8], # threshold
+	20: [4,2,-5,-1,2,-6], # core
+}
+
+func set_profile(id: int) -> void:
+	if id == _profile: return
+	silence()
+	_profile = id
+	_ring_wait = 0.0
 
 func _ready() -> void:
 	_bus_name = "GalleryWind_%d" % get_instance_id()
@@ -131,17 +148,22 @@ func mix_wind(target: Vector2, delta: float) -> void:
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(index,_bus_name)
 		AudioServer.add_bus_effect(index,_pan)
+		if WIND_EQ.has(_profile):
+			var eq := AudioEffectEQ6.new()
+			for i in eq.get_band_count(): eq.set_band_gain_db(i,WIND_EQ[_profile][i])
+			AudioServer.add_bus_effect(index,eq)
 		bus = _bus_name
 		play()
 
 func tick(game, delta: float, quiet: bool) -> void:
-	if quiet or not game._p81_active() or game._biome_at_depth(game.current_level) != 1 or game.taking_field_photo or game._wall_editor_active:
+	if quiet or not game._p81_active() or game.taking_field_photo or game._wall_editor_active:
 		silence()
 		return
 	var preview = game._p81_preview
 	if not is_instance_valid(preview) or preview.helmet_mode or preview.diagnostic or not preview.formations_active:
 		silence()
 		return
+	set_profile(game._biome_at_depth(game.current_level))
 	_sample_in -= delta
 	if _sample_in <= 0.0:
 		_target = sample_wind(game)

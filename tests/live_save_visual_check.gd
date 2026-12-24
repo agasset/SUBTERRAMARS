@@ -37,4 +37,12 @@ func check() -> void:
 			if child.get_script()==preload("res://scripts/cave_lighting.gd"): child.hide()
 	assert(not scene._save_active_profile())
 	print("LIVE_SAVE_VISUAL_OK read-only snapshot; room/route/discovery unchanged; profile writes blocked")
-	if not OS.get_cmdline_user_args().has("--visual"): quit()
+	if not OS.get_cmdline_user_args().has("--visual"):
+		scene.game_audio.set_process(false)
+		for player in scene.find_children("*","AudioStreamPlayer",true,false):
+			player.stop()
+			player.stream = null
+		await create_timer(0.3).timeout
+		scene.queue_free()
+		await create_timer(0.3).timeout
+		quit()

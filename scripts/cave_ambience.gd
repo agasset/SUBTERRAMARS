@@ -225,7 +225,7 @@ static func draw(game, detail: Dictionary, force_hole: bool = false) -> void:
 	var choice: int = posmod(hash([game.world.seed, game.current_level, detail.get("cave_id", -1), px, kind, detail.get("variant", 0)]), 10) + 1
 	var sprite: Texture2D = null
 	var diagnostic_path: String = ""
-	if biome == "crystalline":
+	if biome == "crystalline" and not game._uses_room_art_variants():
 		sprite = game._crystalline_object_texture(kind_name,choice-1)
 	elif biome == "oxidized":
 		var original_path := "res://assets/sprites/environment_hd/oxidized/gem_%02d.png" % choice
@@ -236,10 +236,14 @@ static func draw(game, detail: Dictionary, force_hole: bool = false) -> void:
 		sprite = game._environment_verified_texture(unique_path)
 		if sprite == null: return
 		kind = 2 if "/pit_" in unique_path else (0 if "/gem_" in unique_path else 1)
-	elif biome == "glacial":
+	elif biome == "glacial" and not game._uses_room_art_variants():
 		# Glacial uses the complete approved Oxidized-derived mirror set.
 		# Do not fall back to the older parallel Glacial/Crystalline art.
 		sprite = game._glacial_ambient_texture(kind_name, choice - 1)
+	elif biome in ["crystalline","glacial","gardens","geothermal","biological","threshold","core"] and game._uses_room_art_variants():
+		var source: String = game._unique_room_prop_path(detail,"ambience_v1","")
+		sprite = preload("res://scripts/biome_art.gd").object_for_source(game._biome_at_depth(game.current_level),source)
+		if sprite == null: sprite = game._hd_environment_sprite(kind_name,choice-1)
 	elif biome == "gardens" and kind == 1:
 		sprite = game._hd_environment_sprite("spike", choice - 1)
 	elif biome == "gardens" and kind == 0:
@@ -259,7 +263,7 @@ static func draw(game, detail: Dictionary, force_hole: bool = false) -> void:
 	# La variant escull un sprite diferent, no un factor d'escala addicional.
 	var width: float = base_widths[kind] * game.zoom_level
 	# Only small rocky formations, not gems, pits, or landmark sprites.
-	if biome == "oxidized" and kind in [0,1]:
+	if (biome == "oxidized" or (biome in ["crystalline","glacial","gardens","geothermal","biological","threshold","core"] and game._uses_room_art_variants())) and kind in [0,1]:
 		var visible_width: float = float(detail.get("rock_visible_width_v3", 0.0))
 		var actual_width: float = visible_width if visible_width > 0.0 else base_widths[kind] * float(detail.get("rock_visual_scale_v1", 1.0))
 		game._draw_oxidized_rock_visible(sprite, px, actual_width, 0.93, diagnostic_path, "ambient" if visible_width > 0.0 else "ambient fallback")

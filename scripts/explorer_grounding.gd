@@ -5,12 +5,14 @@ static var _texture_id := 0
 static var _poses := {}
 
 static func pose(texture: Texture2D, column: int, frame: int) -> Dictionary:
-	if _texture_id!=texture.get_instance_id():
-		_texture_id=texture.get_instance_id()
-		_image=texture.get_image()
-		_poses.clear()
+	var id := texture.get_instance_id()
+	if not _poses.has(id): _poses[id] = {}
+	var sheet: Dictionary = _poses[id]
 	var key := Vector2i(column,frame)
-	if _poses.has(key): return _poses[key]
+	if sheet.has(key): return sheet[key]
+	if _texture_id!=id:
+		_texture_id=id
+		_image=texture.get_image()
 	var cell := Vector2i(texture.get_size()/Vector2(4,2))
 	var origin := Vector2i(column*cell.x,frame*cell.y)
 	var bottom := int(cell.y*0.90)
@@ -32,7 +34,7 @@ static func pose(texture: Texture2D, column: int, frame: int) -> Dictionary:
 		left=int(cell.x*0.40)
 		right=int(cell.x*0.60)
 	var result := {"anchor":float(bottom+1)/cell.y,"toe_x":float(left+right+1)*0.5/cell.x-0.5,"toe_width":float(right-left+1)/cell.x}
-	_poses[key]=result
+	sheet[key]=result
 	return result
 
 static func shadow(canvas: CanvasItem, feet: Vector2, scale: float, pose_data: Dictionary, opacity: float) -> void:

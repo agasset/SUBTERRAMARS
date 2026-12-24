@@ -32,11 +32,40 @@ const GARDEN_FAUNA_B := ["granota_jade","isopode_pruna","ratoli_llavors","insect
 const GARDEN_PREDATORS := ["depredador_jardi","depredador_mantis_orquidia","depredador_rapinyaire_falguera","depredador_jaguar_enfiladis","depredador_escorpi_espines","depredador_centpeus_espores","depredador_cocodril_jade","depredador_gerra_mimetica","depredador_escurco_orquidia","depredador_urpa_arrel"]
 const GARDEN_ATLAS_GROUPS := {"flora_a": GARDEN_FLORA_A, "flora_b": GARDEN_FLORA_B, "fauna_a": GARDEN_FAUNA_A, "fauna_b": GARDEN_FAUNA_B, "predators": GARDEN_PREDATORS}
 const GARDEN_WALK_GROUPS := {"fauna_a": GARDEN_FAUNA_A, "fauna_b": GARDEN_FAUNA_B, "predators": GARDEN_PREDATORS}
+const GEOTERMIQUES_FLORA_A := ["coral_termic","card_de_sofre_geo","lliri_del_volca_geo","cua_de_brasa_geo","molsa_de_carbo_geo","bolet_de_fumarola_geo","arrels_de_lava_geo","aloe_de_basalt_geo","orquidia_de_foc_geo","falguera_de_sutge_geo"]
+const GEOTERMIQUES_FLORA_B := ["copa_de_magma_geo","espiga_de_coure_geo","coixi_de_silice_geo","roseta_de_caldera_geo","jonc_roent_geo","campanes_de_sofre_geo","arbre_de_cendra_geo","espines_de_vidre_negre_geo","beina_de_carbo_geo","ventall_de_brasa_geo"]
+const GEOTERMIQUES_FAUNA_A := ["escarabat_termic","geco_de_lava_geo","tortuga_de_sofre_geo","arna_de_brasa_geo","cargol_de_pedra_tosca_geo","armadillo_del_forn_geo","gamba_de_foc_geo","gripau_de_banyes_de_coure_geo","ratoli_de_cendra_geo","milpeus_d_obsidiana_geo"]
+const GEOTERMIQUES_FAUNA_B := ["cranc_de_fumarola_geo","salamandra_de_caldera_geo","llebre_de_sutge_geo","grill_de_basalt_geo","erico_de_sofre_geo","llimac_de_magma_geo","talp_de_silice_geo","llangardaix_de_vela_roja_geo","eruga_de_carbo_geo","ocell_de_la_xemeneia_geo"]
+const GEOTERMIQUES_PREDATORS := ["depredador_termic","depredador_escorpi_de_lava_geo","depredador_llop_de_sutge_geo","depredador_aranya_de_sofre_geo","depredador_serp_de_magma_geo","depredador_bestia_de_la_caldera_geo","depredador_centpeus_del_forn_geo","depredador_cocodril_de_basalt_geo","depredador_drac_de_fumarola_geo","depredador_rapinyaire_de_cendra_geo"]
+const BIOLOGIQUES_FLORA_A := ["molsa_abissal","anemone_de_vel_bio","fong_de_llanterna_bio","falguera_de_nervis_bio","gerra_de_dents_bio","corall_de_pols_bio","raim_de_llum_bio","lliri_de_sang_bio","ventall_d_arteries_bio","roseta_d_ulls_bio"]
+const BIOLOGIQUES_FLORA_B := ["capsules_de_tinta_bio","liana_d_espores_bio","cupula_de_mucosa_bio","campanes_de_nacre_bio","joncs_de_ploma_bio","flor_de_tentacles_bio","esponges_violetes_bio","bulb_de_venes_bio","arbre_de_sinapsis_bio","orquidia_d_aletes_bio"]
+const BIOLOGIQUES_FAUNA_A := ["isopode_abissal","medusa_caminant_bio","granota_de_fanals_bio","llimac_de_neo_bio","arna_de_vel_bio","gamba_de_filaments_bio","cargol_de_nacre_bio","axolot_de_l_abisme_bio","cranc_de_corall_viu_bio","eruga_de_perles_bio"]
+const BIOLOGIQUES_FAUNA_B := ["ratpenat_de_membrana_bio","talp_de_tentacles_bio","escarabat_d_ulls_falsos_bio","tortuga_d_anemones_bio","gecko_de_ventoses_bio","cuc_de_plomall_bio","llebre_d_orelles_de_vel_bio","erico_de_bulbs_bio","salamandra_de_cresta_rosa_bio","gambeta_d_ales_fines_bio"]
+const BIOLOGIQUES_PREDATORS := ["depredador_abissal","depredador_mantis_de_vel_bio","depredador_aranya_de_tentacles_bio","depredador_serp_d_esquer_bio","depredador_centpeus_de_veri_bio","depredador_gripau_de_boca_fonda_bio","depredador_quimera_d_ulls_blaus_bio","depredador_cranc_de_dalla_bio","depredador_felid_de_membranes_bio","depredador_escorpi_de_glandules_bio"]
+const LLINDAR_FLORA_A := ["coral_llindar","palma_de_segells_lli","lotus_d_ambre_lli","gerra_de_basalt_lli","molsa_de_monedes_lli","arbre_de_l_eclipsi_lli","ventall_daurat_lli","falguera_de_baules_lli","roseta_de_bronze_lli","jonc_de_la_porta_lli"]
+const LLINDAR_FLORA_B := ["fong_de_marbre_lli","arc_d_arrels_lli","orquidia_de_mascara_lli","cactus_de_merlets_lli","flors_de_pendol_lli","card_de_la_clau_lli","heura_de_filigrana_lli","lliri_de_corona_lli","pomes_de_pedra_lli","canya_de_rellotge_lli"]
+const LLINDAR_FAUNA_A := ["escarabat_llindar","tortuga_de_segells_lli","geco_d_ambre_lli","cargol_de_voluta_lli","llebre_de_la_porta_lli","isopode_de_plaques_d_or_lli","fennec_de_basalt_lli","cranc_de_la_clau_lli","arna_de_l_eclipsi_lli","milpeus_de_baules_lli"]
+const LLINDAR_FAUNA_B := ["sauri_de_corona_lli","esquirol_de_bronze_lli","erico_d_agulles_d_or_lli","gamba_de_l_arc_lli","escarabat_de_falc_lli","ocell_de_mascara_lli","llimac_de_veta_negra_lli","ratoli_de_lluna_lli","gripau_de_cuirassa_lli","talp_de_guants_daurats_lli"]
+const LLINDAR_PREDATORS := ["depredador_llindar","depredador_xacal_de_la_porta_lli","depredador_esguard_de_sis_ulls_lli","depredador_cobra_de_corona_lli","depredador_mantis_daurada_lli","depredador_centpeus_de_ferralla_lli","depredador_lleo_de_pedra_negra_lli","depredador_aranya_d_ambre_lli","depredador_guardia_de_banyes_lli","depredador_voltor_del_pas_lli"]
+const NUCLI_FLORA_A := ["falguera_nucli","lotus_d_orbita_nuc","arbre_de_plasma_nuc","fong_de_nacre_nuc","corall_de_pols_blava_nuc","ventall_magnetic_nuc","lliri_d_aurora_nuc","molsa_de_perles_nuc","roseta_d_eclipsi_nuc","cua_de_cometa_nuc"]
+const NUCLI_FLORA_B := ["campanes_de_lluna_nuc","card_de_cristall_blanc_nuc","anell_d_arrels_nuc","brot_de_gravetat_nuc","orquidia_de_llum_freda_nuc","espiga_de_plata_nuc","cactus_de_dipol_nuc","liana_orbital_nuc","flor_de_prisma_nuc","copa_d_estels_nuc"]
+const NUCLI_FAUNA_A := ["isopode_nucli","ratoli_de_cometa_nuc","geco_de_nacre_nuc","tortuga_d_orbita_nuc","medusa_de_plasma_nuc","arna_de_pols_estel_lar_nuc","cargol_de_galaxia_nuc","cranc_magnetic_nuc","granota_de_cristall_blanc_nuc","eruga_de_llunes_nuc"]
+const NUCLI_FAUNA_B := ["llebre_de_quars_blanc_nuc","salamandra_de_flux_nuc","escarabat_de_dipol_nuc","cuc_d_anelles_nuc","talp_de_diamant_nuc","gamba_de_prisma_nuc","erico_de_llum_freda_nuc","sauri_d_aletes_dobles_nuc","gall_de_cresta_cosmica_nuc","llimac_d_aurora_nuc"]
+const NUCLI_PREDATORS := ["depredador_nucli","depredador_aranya_magnetica_nuc","depredador_cobra_de_plasma_nuc","depredador_mantis_de_quars_blanc_nuc","depredador_escorpi_d_eclipsi_nuc","depredador_llop_d_aurora_nuc","depredador_drac_de_flux_nuc","depredador_cranc_orbital_nuc","depredador_fera_de_quatre_ullals_nuc","depredador_centpeus_de_gravitacio_nuc"]
+const DEEP_PREDATORS := {13: GEOTERMIQUES_PREDATORS, 16: BIOLOGIQUES_PREDATORS, 19: LLINDAR_PREDATORS, 20: NUCLI_PREDATORS}
 const BIOME_ATLASES := {
+	"geotermiques": {"flora_a": GEOTERMIQUES_FLORA_A, "flora_b": GEOTERMIQUES_FLORA_B, "fauna_a": GEOTERMIQUES_FAUNA_A, "fauna_b": GEOTERMIQUES_FAUNA_B, "predators": GEOTERMIQUES_PREDATORS},
+	"biologiques": {"flora_a": BIOLOGIQUES_FLORA_A, "flora_b": BIOLOGIQUES_FLORA_B, "fauna_a": BIOLOGIQUES_FAUNA_A, "fauna_b": BIOLOGIQUES_FAUNA_B, "predators": BIOLOGIQUES_PREDATORS},
+	"llindar": {"flora_a": LLINDAR_FLORA_A, "flora_b": LLINDAR_FLORA_B, "fauna_a": LLINDAR_FAUNA_A, "fauna_b": LLINDAR_FAUNA_B, "predators": LLINDAR_PREDATORS},
+	"nucli": {"flora_a": NUCLI_FLORA_A, "flora_b": NUCLI_FLORA_B, "fauna_a": NUCLI_FAUNA_A, "fauna_b": NUCLI_FAUNA_B, "predators": NUCLI_PREDATORS},
 	"oxidades": ATLAS_GROUPS, "cristallines": CRYSTAL_ATLAS_GROUPS,
 	"glacials": GLACIAL_ATLAS_GROUPS, "jardins": GARDEN_ATLAS_GROUPS,
 }
 const BIOME_WALKS := {
+	"geotermiques": {"fauna_a": GEOTERMIQUES_FAUNA_A, "fauna_b": GEOTERMIQUES_FAUNA_B, "predators": GEOTERMIQUES_PREDATORS},
+	"biologiques": {"fauna_a": BIOLOGIQUES_FAUNA_A, "fauna_b": BIOLOGIQUES_FAUNA_B, "predators": BIOLOGIQUES_PREDATORS},
+	"llindar": {"fauna_a": LLINDAR_FAUNA_A, "fauna_b": LLINDAR_FAUNA_B, "predators": LLINDAR_PREDATORS},
+	"nucli": {"fauna_a": NUCLI_FAUNA_A, "fauna_b": NUCLI_FAUNA_B, "predators": NUCLI_PREDATORS},
 	"oxidades": WALK_GROUPS, "cristallines": CRYSTAL_WALK_GROUPS,
 	"glacials": GLACIAL_WALK_GROUPS, "jardins": GARDEN_WALK_GROUPS,
 }

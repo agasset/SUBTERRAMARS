@@ -10,7 +10,12 @@ uniform vec3 glow = vec3(0.0);
 uniform bool floor_surface = false;
 uniform bool cool_material = false;
 uniform bool preserve_floor_colour = false;
+uniform bool thermal_rock = false;
+uniform bool organic_rock = false;
+uniform bool amber_rock = false;
+uniform bool core_rock = false;
 uniform bool vary_floor_pattern = false;
+uniform bool garden_growth = false;
 uniform vec4 fault_plane = vec4(0.0);
 uniform float fault_strength = 0.0;
 uniform sampler2D foot_texture : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
@@ -492,6 +497,13 @@ void fragment() {
         float shelter = max(root, smoothstep(0.55,0.98,weather.a));
         float scatter = smoothstep(0.08,0.56,chips + stone.r * 0.42);
         vec3 rubble = stone * vec3(0.83,0.58,0.45);
+        if (garden_growth) {
+            // Grow out from the contour, leaving the gallery breaks clear.
+            float moss = smoothstep(0.0,0.09,stone.g-stone.r);
+            float spread = smoothstep(0.025,0.34,weather.a*(0.7+chips*2.0));
+            weight = max(weight,spread*moss);
+            rubble = stone * vec3(0.81,0.95,0.76);
+        }
         ALBEDO = mix(ALBEDO, rubble, max(root * 0.88, weight * (0.42 + scatter * 0.30)));
         ALBEDO *= 1.0 - shelter * (0.39 - 0.12 * scatter);
     }
@@ -652,6 +664,13 @@ void fragment() {
         vec2 chips = large*pocket + fines*(1.0-large.y*pocket)*(1.0-smoothstep(0.42,0.82,grain_size));
         float cover = apron_mask*(0.64+0.36*sediment)*(1.0-smoothstep(0.58,1.0,grain_size));
         ALBEDO *= vec3(1.0)+cover*(vec3(1.12,1.02,0.96)*chips.x-vec3(0.83*chips.y)+vec3(0.08,0.04,0.01)*pocket);
+    }
+    if ((thermal_rock || organic_rock || amber_rock || core_rock) && headlamp > 0.0) {
+        // The beam can land on the room side of a lit socket.
+        float peak = max(ALBEDO.r,max(ALBEDO.g,ALBEDO.b));
+        float excess = max(0.0,peak-0.44);
+        float shoulder = (peak-excess+excess/(1.0+2.6*excess))/max(peak,0.0001);
+        ALBEDO *= mix(1.0,shoulder,smoothstep(0.0,0.45,headlamp));
     }
     ALBEDO *= fog_visibility*(1.0-shade_at_foot);
     EMISSION *= fog_visibility;

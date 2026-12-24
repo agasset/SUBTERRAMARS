@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## Twenty unique artifacts from a vanished Martian civilization.
-## One on each depth 1..18, two on depth 19. Depth 20 holds the final chamber.
+## One per depth, including depth 20 which also holds the final chamber.
 const ATLAS: Texture2D = preload("res://assets/sprites/reliquies_marcianes_atlas.png")
 const ROOM_ATLAS_PATH := "res://assets/sprites/reliquies_marcianes_isometric.png"
 static var _room_textures: Array[Texture2D] = []
@@ -273,6 +273,8 @@ static func _load_room_textures() -> void:
 static func relic_texture(id: int) -> Texture2D:
 	return _texture(id)
 
+const WORLD_SIZE := 18.0
+
 static func draw_world(game, item: Dictionary) -> Rect2:
 	var id: int = int(item.id)
 	# Pixel-art pedestal is INCLUDED in each transparent relic sprite; no flat box underneath.
@@ -280,7 +282,7 @@ static func draw_world(game, item: Dictionary) -> Rect2:
 	var anchor: Vector2 = game._world_to_screen(item.position)
 	var texture := _texture(id)
 	var native_size := texture.get_size()
-	var size := native_size * (18.0 * scale / maxf(native_size.x, native_size.y))
+	var size := native_size * (WORLD_SIZE * scale / maxf(native_size.x, native_size.y))
 	var brightness: float = 1.16 + 0.15 * sin(game.fauna_time * 1.8 + float(id))
 	var tint := Color(brightness, brightness, brightness, 1.0)
 	var box := Rect2((anchor - size * Vector2(0.5, 0.94)).round(), size)

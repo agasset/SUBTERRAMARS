@@ -10,11 +10,23 @@ var _wait := 0.0
 var _level_key := 0
 var _event := 0
 var _tail := 0.0
+var _profile := 1
+var _sounds := {}
+
+func set_profile(id: int) -> void:
+	if id == _profile: return
+	silence()
+	_profile = id
+	if not _sounds.has(id):
+		_sounds[id] = [_rock_sound(false),_rock_sound(true)]
+	_creak = _sounds[id][0]
+	_rumble = _sounds[id][1]
 
 func _ready() -> void:
 	_bus_name = "OxidizedWalls_%d" % get_instance_id()
 	_creak = _rock_sound(false)
 	_rumble = _rock_sound(true)
+	_sounds[1] = [_creak,_rumble]
 
 func _rock_sound(distant: bool) -> AudioStreamWAV:
 	# Irregular slips under tension excite a pair of damped rock resonances.
@@ -29,6 +41,7 @@ func _rock_sound(distant: bool) -> AudioStreamWAV:
 	var low := 0.0
 	var body := Vector2.ZERO
 	var edge := Vector2.ZERO
+	var overtone := Vector2.ZERO
 	var peak := 0.001
 	var samples := PackedFloat32Array()
 	samples.resize(frames)
@@ -44,7 +57,29 @@ func _rock_sound(distant: bool) -> AudioStreamWAV:
 		edge = edge.rotated(TAU*(176.0 if distant else 541.0+89.0*t)/rate)*0.976
 		body.x += low
 		edge.x += low
-		samples[i] = (body.y+0.58*edge.y+low*1.6)*smoothstep(0.0,0.008,t)*(1.0-smoothstep(0.78,1.0,t))
+		var rock := body.y+0.58*edge.y+low*1.6
+		var seconds := float(i)/rate
+		var air := grit-low
+		match _profile:
+			4: # Long ringing facets excited by the actual impacts.
+				overtone = overtone.rotated(TAU*(677 if distant else 1371)/rate)*0.9988
+				overtone.x += air
+				rock = rock*0.52+overtone.y*1.6
+			7: # A short brittle crack, then a lower settling plate.
+				overtone = overtone.rotated(TAU*(870+790*pressure)/rate)*0.978
+				overtone.x += grit
+				rock = rock*0.86+overtone.y*1.3+air*5.2
+			10: # Damped, clustered rustles.
+				rock = body.y*0.52+(air*5.0+edge.y)*pow(sin(29.0*t),2)
+			13: # Hissing gas released between the slips.
+				rock = body.y+air*8.0+sin(seconds*TAU*81.0)*pressure
+			16: # A pair of soft, flexing pulses.
+				rock = body.y*0.45+sin(TAU*(116.0-29.0*t)*seconds)*3.0*pow(maxf(0.0,sin(TAU*2*t)),3)
+			19: # Hollow return from the opposite wall.
+				if i>=2540: rock += 0.52*samples[i-2540]
+			20: # Two close low modes beat against each other.
+				rock = rock*0.48+2.4*(sin(TAU*84*seconds)+sin(TAU*88*seconds))*sin(PI*t)
+		samples[i] = rock*smoothstep(0.0,0.008,t)*(1.0-smoothstep(0.78,1.0,t))
 		peak = maxf(peak,absf(samples[i]))
 	for i in frames: data.encode_s16(i*2,roundi(samples[i]*29000.0/peak))
 	var clip := AudioStreamWAV.new()
@@ -90,8 +125,8 @@ func play_rock(offset: Vector2, radius: float, distant: bool, pitch: float) -> v
 	_tail = 3.6
 	play()
 
-func tick(game, delta: float, quiet: bool) -> void:
-	if quiet or not game._p81_active() or game._biome_at_depth(game.current_level) != 1 or game.taking_field_photo or game._wall_editor_active:
+func tick(game, delta: float, quiet: bool, audible := true) -> void:
+	if quiet or not game._p81_active() or game.taking_field_photo or game._wall_editor_active:
 		silence()
 		return
 	var preview = game._p81_preview
@@ -102,6 +137,7 @@ func tick(game, delta: float, quiet: bool) -> void:
 	var key := hash([game.world.seed,game.current_level,"wall_audio"])
 	if key != _level_key:
 		silence()
+		set_profile(game._biome_at_depth(game.current_level))
 		_level_key = key
 		_event = 0
 		_wait = 8.0+posmod(key,90)*0.1
@@ -124,4 +160,7 @@ func tick(game, delta: float, quiet: bool) -> void:
 			sources.append(Vector2(site.x,site.z))
 	if sources.is_empty(): return
 	var offset: Vector2 = sources[posmod(bits >> 8,sources.size())]-game.unit_position
-	play_rock(offset,game.world.caves[room].radius,distant,0.84+posmod(bits >> 16,33)*0.01)
+	if distant:
+		game._start_oxide_tremor(room,bits)
+	if audible:
+		play_rock(offset,game.world.caves[room].radius,distant,0.84+posmod(bits >> 16,33)*0.01)

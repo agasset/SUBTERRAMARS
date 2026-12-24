@@ -81,6 +81,15 @@ uniform vec4 mineral_pools[16];
 uniform vec4 mineral_colours[16];
 uniform float texture_scale = 0.035;
 uniform float stone_grade = 0.0;
+uniform bool local_stone = false;
+uniform bool garden_growth = false;
+uniform bool glacial_ice = false;
+uniform bool crystal_facets = false;
+uniform bool thermal_rock = false;
+uniform bool organic_rock = false;
+uniform bool amber_rock = false;
+uniform bool core_rock = false;
+uniform sampler2D garden_layer : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
 uniform float rock_detail = 0.0;
 uniform sampler2D strata_map : filter_linear, repeat_enable;
 uniform sampler2D wall_grain : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -100,6 +109,10 @@ uniform int gallery_type = 0;
 uniform sampler2D talus_mask : filter_linear, repeat_disable;
 uniform vec4 talus_bounds = vec4(0.0);
 uniform vec4 floor_strip = vec4(0.0);
+uniform vec4 nearby_strips = vec4(100000.0);
+uniform bool front_lip_clearance = false;
+uniform int throat_count = 0;
+uniform vec4 side_throats[12];
 uniform vec3 joint_offset = vec3(0.0);
 uniform float strata_strength = 0.0;
 uniform vec4 bedding = vec4(0.0);
@@ -433,6 +446,17 @@ void fragment() {
     if (use_texture) {
         if (floor_surface) {
             rock = texture(rock_texture, world_xz * texture_scale).rgb;
+            if (garden_growth && gallery_mist) {
+                // Follow the banks even through a bend. Keep the centre worn
+                // and let the chamber material take over at each socket.
+                float shore = abs(UV2.x)/max(1.0,UV2.y);
+                vec3 matting = texture(garden_layer,world_xz*0.012).rgb;
+                float moss = smoothstep(-0.02,0.07,matting.g-matting.r);
+                float margin = smoothstep(0.35,0.90,shore+0.20*moss);
+                float grain = texture(rock_texture,world_xz.yx*texture_scale*2.7).g;
+                rock *= 0.69+0.46*smoothstep(0.045,0.34,grain);
+                rock = mix(rock,matting,margin*(0.26+0.55*moss));
+            }
         } else {
             vec3 w = pow(abs(normalize(world_normal)), vec3(mix(12.0, 6.0, min(1.0, rock_detail * 5.0))));
             w /= max(dot(w, vec3(1.0)), 0.0001);
@@ -446,6 +470,12 @@ void fragment() {
             vec3 painted = mix(world_pos, snapped, ink);
             vec3 p = world_pos * texture_scale;
             vec3 texel = painted * texture_scale;
+            // Image rows run downwards. Anchor the painted hanging vines
+            // above the floor, without flipping the horizontal ledge UVs.
+            if (garden_growth) {
+                p.y = 0.66 - world_pos.y * 0.015;
+                texel.y = 0.66 - painted.y * 0.015;
+            }
             vec3 dx = dFdx(p);
             vec3 dy = dFdy(p);
             if (pixel_wall) {
@@ -455,6 +485,17 @@ void fragment() {
             } else {
                 rock = texture(rock_texture, p.zy).rgb * w.x + texture(rock_texture, p.xz).rgb * w.y + texture(rock_texture, p.xy).rgb * w.z;
             }
+            if ((garden_growth || glacial_ice || crystal_facets || thermal_rock || organic_rock || amber_rock || core_rock) && oxide_gallery) {
+                // Use the same projected roof texture across triangle strips.
+                // The socket blend avoids a hard seam against the room wall.
+                float end_dist = min(distance(world_xz,threshold_ends[0].xy),distance(world_xz,threshold_ends[1].xy));
+                float crown = smoothstep(5.5,15.0,world_pos.y)*smoothstep(2.0,17.0,end_dist);
+                vec2 roof_uv = (painted.xz+painted.y*vec2(0.23,-0.52))*0.013;
+                vec3 cover = texture(garden_layer,roof_uv).rgb;
+                float green = smoothstep(-0.01,0.06,rock.g-rock.r);
+                rock = mix(rock,cover*1.16,crown*(garden_growth ? 0.76-0.42*green : 0.62));
+            }
+            vec3 native_paint = rock;
             bool ledge = (faceted_wall || oxide_gallery) && UV.y < 0.0;
             vec3 normal_world = normalize(world_normal);
             float tilt = dot(normal_world,vec3(-0.45,0.84,0.30));
@@ -644,6 +685,13 @@ void fragment() {
                     rock += vec3(0.23,0.18,0.13) * lip * top * ink;
                 }
             }
+            if (local_stone) {
+                // Preserve local mineral colours while keeping the modelling of the facets.
+                vec3 weights = vec3(0.30,0.55,0.15);
+                float pigment_value = max(0.025,dot(native_paint,weights));
+                float modelled = dot(rock,weights);
+                rock = native_paint * mix(1.0,clamp(modelled/pigment_value,0.32,2.1),0.74);
+            }
             if (ink > 0.0) {
                 float value = max(0.002, dot(rock, vec3(0.30,0.55,0.15)));
                 float band = log2(value) * 2.5;
@@ -671,6 +719,23 @@ void fragment() {
         coverage = 1.0 - 0.62 * texture(object_cutaway_mask, SCREEN_UV).r;
     }
     bool passage_edge = false;
+    // Reveal the floor between the painted sill and the room, preserving
+    // the far wall and both jambs when the gallery roof is closed.
+    if (throat_count > 0 && world_pos.y > 0.5) {
+        vec2 ground = world_xz - vec2(0.0,world_pos.y*1.44);
+        for (int j=0; j<throat_count; j++) {
+            vec4 door = side_throats[j];
+            vec2 rel = ground-door.xy;
+            float reach = length(door.zw);
+            vec2 axis = door.zw / reach;
+            float run = clamp(-dot(rel,axis),min(4.0,reach),reach);
+            float gap = length(rel+axis*run);
+            float width = mix(9.0,19.0,smoothstep(5.0,60.0,run));
+            if (gap < width+8.0) {
+                coverage = min(coverage,rock_cut(smoothstep(width,width+8.0,gap),world_pos));
+            }
+        }
+    }
     if (passage.z > 0.0 && !gallery_mist) {
         vec2 screen_ground = world_xz - vec2(0.0,world_pos.y*1.44);
         // Close from the jambs inward rather than fading the whole wall.
@@ -685,6 +750,13 @@ void fragment() {
         float foreground = smoothstep(0.0,4.0,world_xz.y-explorer_contact.y);
         float clear_path = lane*foreground*smoothstep(0.0,0.34,passage.z);
         float opening = max(smoothstep(0.0,0.12,passage.z)*arch*near_side,clear_path);
+        if (front_lip_clearance) {
+            // Clear thin overhangs projected just above the helmet at the threshold.
+            vec2 head = screen_ground-explorer_contact;
+            head.y += clamp(-head.y,10.0,22.0);
+            opening = max(opening,(1.0-smoothstep(10.0,17.0,length(head)))
+                *smoothstep(2.0,6.0,world_pos.y)*smoothstep(0.05,0.85,passage.z));
+        }
         if (opening > 0.0) {
             float remaining = rock_cut(1.0-opening,world_pos);
             passage_edge = remaining < coverage;
@@ -757,6 +829,13 @@ void fragment() {
             // Break the cut along fixed rock faces. Keep a narrow transition
             // so the roof opens continuously instead of dissolving into dots.
             cut = rock_cut(cut,world_pos);
+        }
+        if (front_lip_clearance && passage.z > 0.0 && world_pos.y > 1.0) {
+            vec2 head_delta = delta - vec2(0.0,world_pos.y*1.44);
+            head_delta.y += clamp(-head_delta.y,10.0,22.0);
+            float clearance = (1.0-smoothstep(10.0,17.0,length(head_delta)))
+                *smoothstep(0.05,0.85,passage.z)*smoothstep(1.0,3.0,world_pos.y);
+            cut = min(cut,1.0-clearance);
         }
         coverage = min(coverage, mix(unified_rock ? 0.0 : 0.035, 1.0, cut));
     }
@@ -1025,7 +1104,8 @@ void fragment() {
             float chips = texture(rock_texture,world_xz.yx*0.057).r;
             deposit *= 1.0 - smoothstep(0.45,2.1+chips*2.7,world_pos.y)*0.73;
         }
-        ALBEDO = mix(ALBEDO, stone * vec3(0.83,0.58,0.45), deposit * 0.78);
+        vec3 foot_grade = garden_growth ? vec3(0.81,0.95,0.76) : vec3(0.83,0.58,0.45);
+        ALBEDO = mix(ALBEDO, stone * foot_grade, deposit * 0.78);
         ALBEDO *= 1.0 - 0.30 * deposit;
         if (formation != 0 && unified_rock) {
             // Catch light on exposed shelves while keeping recessed roots dark.
@@ -1084,6 +1164,82 @@ void fragment() {
             strip_ray = offset-axis*clamp(along,-5.7,5.7);
             strip_fill = exposure*(1.0-smoothstep(3.0,20.0,length(strip_ray)));
         }
+        if (thermal_rock || organic_rock || amber_rock || core_rock) {
+            vec3 basalt = texture(garden_layer,world_xz*0.016).rgb;
+            float margin = edge*(1.0-blend);
+            if (core_rock) {
+                // Expose the blue plates at the banks, retaining the worn centre.
+                float plate = smoothstep(0.03,0.17,basalt.b-basalt.r);
+                ALBEDO = mix(ALBEDO,basalt*1.14,margin*(0.30+0.54*plate));
+            } else if (amber_rock) {
+                // Continue the painted amber seams onto the broken banks.
+                float seam = smoothstep(0.06,0.22,basalt.g-basalt.b);
+                ALBEDO = mix(ALBEDO,basalt,margin*(0.38+0.52*seam));
+            } else if (organic_rock) {
+                // Follow the branching red fibres painted in the native wall.
+                float veins = smoothstep(0.035,0.17,basalt.r-basalt.b);
+                ALBEDO = mix(ALBEDO,basalt,margin*(0.39+0.52*veins));
+            } else {
+                ALBEDO = mix(ALBEDO,basalt*1.35,margin*0.48);
+            }
+            float spill = max(strip_fill,smoothstep(0.10,0.65,EMISSION.r))*(1.0-blend);
+            ALBEDO *= 1.0-0.45*spill;
+            EMISSION *= 1.0-0.55*spill;
+            float gap = min(distance(world_xz,nearby_strips.xy),distance(world_xz,nearby_strips.zw));
+            float bounce = (1.0-smoothstep(26.0,76.0,gap))*(1.0-spill)*(1.0-blend);
+            vec3 reflected = organic_rock ? vec3(0.37,0.32,0.40) : vec3(0.53,0.30,0.16);
+            if (amber_rock) { reflected = vec3(0.45,0.34,0.17); }
+            if (core_rock) { reflected = vec3(0.22,0.45,0.50); }
+            EMISSION += min(ALBEDO,vec3(0.31))*reflected*bounce;
+            // A strip, headlamp and portal can overlap right on the sill.
+            // Compress only the bright end, also where the bank blend ends.
+            vec3 total = ALBEDO + EMISSION;
+            float peak = max(total.r,max(total.g,total.b));
+            float excess = max(0.0,peak-0.44);
+            float shoulder = (peak-excess+excess/(1.0+2.6*excess))/max(peak,0.0001);
+            ALBEDO *= shoulder;
+            EMISSION *= shoulder;
+        }
+        if (crystal_facets) {
+            // Fractured pockets follow the banks, away from the socket blend.
+            vec3 vein = texture(garden_layer,world_xz*0.018).rgb;
+            float chips = smoothstep(0.06,0.30,vein.b)*edge*(1.0-blend);
+            ALBEDO = mix(ALBEDO,vein*vec3(1.25,0.88,1.42),chips*0.72);
+            float spill = max(strip_fill,smoothstep(0.08,0.57,EMISSION.b))*(1.0-blend);
+            ALBEDO *= 1.0-0.54*spill;
+            EMISSION *= 1.0-0.60*spill;
+            float gap = min(distance(world_xz,nearby_strips.xy),distance(world_xz,nearby_strips.zw));
+            float bounce = (1.0-smoothstep(26.0,76.0,gap))*(1.0-spill)*(1.0-blend);
+            EMISSION += min(ALBEDO,vec3(0.30))*vec3(0.34,0.29,0.42)*bounce;
+        }
+        if (glacial_ice) {
+            // Blue ice is exposed in the worn track. Broken frost gathers at the banks.
+            vec3 frost = texture(garden_layer,world_xz*0.016).rgb;
+            float margin = edge*(1.0-blend);
+            ALBEDO = mix(ALBEDO,frost*0.70,margin*0.36);
+            float spill = max(strip_fill,smoothstep(0.10,0.64,EMISSION.b))*(1.0-blend);
+            ALBEDO *= 1.0-0.51*spill;
+            EMISSION *= 1.0-0.58*spill;
+            float gap = min(distance(world_xz,nearby_strips.xy),distance(world_xz,nearby_strips.zw));
+            float bounce = (1.0-smoothstep(26.0,72.0,gap))*(1.0-spill)*(1.0-blend);
+            EMISSION += min(ALBEDO,vec3(0.34))*vec3(0.22,0.26,0.30)*bounce;
+        }
+        if (garden_growth) {
+            // Return the sediment grain to the lit band without adding
+            // another light source over the installed strip.
+            float value = dot(rock,vec3(0.28,0.60,0.12));
+            float relief = smoothstep(0.035,0.22,value);
+            float lit = max(strip_fill,smoothstep(0.06,0.50,EMISSION.g));
+            EMISSION *= mix(1.0,0.44+0.38*relief,lit*(1.0-blend));
+            // The physical lamp also illuminates the albedo. Reduce its
+            // peak on the exposed rail without dimming distant floor.
+            ALBEDO *= 1.0-strip_fill*(0.47-0.14*relief)*(1.0-blend);
+            ALBEDO *= mix(vec3(1.0),vec3(0.76,1.22,0.88),edge*(1.0-blend));
+            float gap = min(distance(world_xz,nearby_strips.xy),distance(world_xz,nearby_strips.zw));
+            float bounce = (1.0-smoothstep(30.0,76.0,gap))*(1.0-blend)*(1.0-lit);
+            vec3 reflected = ALBEDO*vec3(0.96,0.82,0.52);
+            EMISSION += reflected/(1.0+4.0*reflected.r)*bounce*(1.0-0.55*edge);
+        }
         float scree = smoothstep(0.33,0.78,bank+0.16*(deposit-0.5));
         if (talus_bounds.z > 0.0) {
             vec2 uv = (world_xz-talus_bounds.xy)/talus_bounds.zw;
@@ -1133,6 +1289,112 @@ void fragment() {
             ALBEDO *= mix(1.0,0.28,depth);
             EMISSION *= mix(0.80,0.10,depth);
         }
+    }
+    if (garden_growth && !floor_surface) {
+        // Project a continuous curtain across the facets of the back wall.
+        // Sample only the vegetation of the original painting, not its rock.
+        vec2 drape = vec2(world_pos.x+0.27*world_pos.z, -world_pos.y+0.32*world_pos.z);
+        vec3 plant = texture(rock_texture,drape*vec2(0.0075,0.0085)).rgb;
+        float leaves = smoothstep(0.004,0.052,plant.g-plant.r*0.93);
+        float flower = smoothstep(0.04,0.16,plant.b-plant.g);
+        vec3 face_normal = normalize(world_normal);
+        float facing = smoothstep(0.10,0.64,abs(face_normal.z));
+        if (oxide_gallery) {
+            // Cross-lit lips on the broken vault. Leave recessed joints dark.
+            float sky = smoothstep(-0.38,0.84,dot(face_normal,vec3(-0.42,0.80,0.42)));
+            float lip = smoothstep(-0.62,0.02,UV2.y);
+            float top = smoothstep(1.0,13.0,world_pos.y);
+            float highlight = smoothstep(0.08,0.32,max(ALBEDO.r,ALBEDO.g));
+            ALBEDO *= 1.0+top*lip*(0.28+0.80*sky)*(1.0-0.85*highlight);
+            facing = max(facing,0.65*abs(face_normal.x));
+            float peak = max(EMISSION.r,max(EMISSION.g,EMISSION.b));
+            float extra = max(0.0,peak-0.42);
+            EMISSION *= (peak-extra+extra/(1.0+extra*1.75))/max(peak,0.0001);
+        } else if (!gallery_mist) {
+            // Catch the chamber light on the upper shelves and hanging leaves.
+            // Keep recessed stone dark and retain the original lamp falloff.
+            float shelf = smoothstep(-0.15,0.88,dot(face_normal,vec3(-0.35,0.78,0.51)));
+            float crown = smoothstep(2.0,12.0,world_pos.y);
+            float exposed = 1.0-smoothstep(0.10,0.45,max(EMISSION.r,ALBEDO.r));
+            ALBEDO *= 1.0+crown*exposed*(0.25+0.95*shelf);
+            facing = max(facing,0.76*abs(face_normal.x));
+            plant *= vec3(1.22,1.52,1.19);
+        }
+        float growth = max(leaves,flower)*smoothstep(2.0,10.0,world_pos.y)*facing;
+        float shade = smoothstep(0.003,0.065,dot(ALBEDO,vec3(0.3,0.55,0.15)));
+        ALBEDO = mix(ALBEDO,plant*(0.36+1.12*shade),growth*0.92);
+    }
+    if (core_rock && !floor_surface) {
+        // Pick up the copper and turquoise seams from the original wall.
+        // Keep their highlights dependent on the exposed facet and local light.
+        vec2 face = vec2(world_xz.x+0.62*world_xz.y,0.25*world_xz.y-world_pos.y);
+        vec3 layer = texture(rock_texture,face*vec2(0.010,0.016)).rgb;
+        float rise = smoothstep(1.5,9.0,world_pos.y);
+        float copper = smoothstep(0.018,0.14,layer.r-layer.b);
+        float turquoise = smoothstep(0.018,0.12,layer.g-max(layer.r,0.76*layer.b));
+        float seam = max(copper,turquoise);
+        float lit = smoothstep(0.06,0.85,dot(normalize(world_normal),vec3(-0.54,0.76,0.36)));
+        ALBEDO = mix(ALBEDO,layer,rise*(0.14+0.65*seam));
+        ALBEDO *= 1.0+rise*(0.22+0.64*lit+0.62*lit*seam);
+    }
+    if (amber_rock && !floor_surface) {
+        // Keep the vertical fluting continuous across the wall facets.
+        vec2 face = vec2(world_xz.x+0.61*world_xz.y,-world_pos.y+0.12*world_xz.y);
+        vec3 layer = texture(rock_texture,face*vec2(0.011,0.014)).rgb;
+        float rise = smoothstep(1.5,9.0,world_pos.y);
+        float seam = smoothstep(0.05,0.20,layer.g-layer.b);
+        float lit = smoothstep(0.09,0.86,dot(normalize(world_normal),vec3(-0.54,0.76,0.36)));
+        ALBEDO = mix(ALBEDO,layer,rise*(0.16+0.56*seam));
+        ALBEDO *= 1.0+rise*(0.15+0.48*lit+0.42*lit*seam);
+    }
+    if (organic_rock && !floor_surface) {
+        vec3 n = normalize(world_normal);
+        vec2 face = vec2(world_xz.x+0.58*world_xz.y,0.24*world_xz.y-world_pos.y);
+        vec3 tissue = texture(rock_texture,face*vec2(0.009,0.014)).rgb;
+        float rise = smoothstep(1.5,9.0,world_pos.y);
+        float fibres = smoothstep(0.028,0.14,tissue.r-tissue.b);
+        float spores = smoothstep(0.01,0.15,tissue.g-tissue.r);
+        float exposed = smoothstep(0.04,0.87,dot(n,vec3(-0.54,0.76,0.36)));
+        ALBEDO = mix(ALBEDO,tissue,rise*(0.48* fibres+0.8*spores));
+        ALBEDO *= 1.0+rise*(0.16+0.52*exposed);
+    }
+    if (thermal_rock && !floor_surface) {
+        // Bring out the raised basalt strata where they face the passage.
+        vec2 face = vec2(world_xz.x+0.54*world_xz.y,0.22*world_xz.y-world_pos.y);
+        vec3 layer = texture(rock_texture,face*vec2(0.012,0.019)).rgb;
+        float rise = smoothstep(1.5,9.0,world_pos.y);
+        float ridge = smoothstep(0.015,0.09,layer.r)*rise;
+        float facing = smoothstep(0.08,0.85,dot(normalize(world_normal),vec3(-0.54,0.76,0.36)));
+        ALBEDO *= 1.0+rise*0.25+ridge*vec3(0.95,0.56,0.32)*(0.4+facing);
+    }
+    if (crystal_facets && !floor_surface) {
+        // The native wall has pale crystal seams. Pick out their exposed
+        // planes from the rock normal and keep the cavities in shadow.
+        vec3 n = normalize(world_normal);
+        vec2 face = vec2(world_xz.x+0.54*world_xz.y,0.22*world_xz.y-world_pos.y);
+        vec3 seam = texture(rock_texture,face*vec2(0.011,0.016)).rgb;
+        float rise = smoothstep(1.5,9.0,world_pos.y);
+        float band = smoothstep(0.07,0.31,seam.b)*rise;
+        float facet = smoothstep(0.15,0.88,dot(n,vec3(-0.54,0.76,0.36)));
+        vec3 grade = mix(vec3(1.16,0.81,1.29),vec3(0.88,1.23,1.36),facet);
+        ALBEDO = mix(ALBEDO,seam*grade,band*(0.24+0.43*facet));
+        ALBEDO *= 1.0+rise*(0.14+0.45*facet);
+        float peak = max(EMISSION.r,max(EMISSION.g,EMISSION.b));
+        EMISSION /= 1.0+max(0.0,peak-0.42)*0.90;
+    }
+    if (glacial_ice && !floor_surface) {
+        // Keep the painted icicles vertical across the facets of a single wall.
+        vec3 n = normalize(world_normal);
+        float rise = smoothstep(2.0,13.0,world_pos.y);
+        vec2 face = vec2(world_xz.x+0.62*world_xz.y,-world_pos.y+0.16*world_xz.y);
+        vec3 ice = texture(rock_texture,face*vec2(0.010,0.012)).rgb;
+        float lip = smoothstep(0.08,0.77,dot(n,vec3(-0.31,0.84,0.44)));
+        float frost = smoothstep(0.10,0.75,ice.g);
+        float relief = rise*(0.15+0.42*lip+0.30*frost);
+        ALBEDO = mix(ALBEDO,ice,relief*0.54);
+        ALBEDO *= 1.0+relief*0.47;
+        float peak = max(EMISSION.r,max(EMISSION.g,EMISSION.b));
+        EMISSION /= 1.0+max(0.0,peak-0.40)*0.90;
     }
     ALBEDO *= fog_visibility;
     EMISSION *= fog_visibility;

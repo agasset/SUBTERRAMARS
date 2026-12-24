@@ -31,7 +31,13 @@ static func draw(game,item: Dictionary) -> void:
 	var art := preload("res://scripts/biome_art.gd").object_for_source(unified_profile,unified_source)
 	if art != null:
 		var dimensions := art.get_size()
-		var extent: Vector2 = Vector2(38.0,38.0*dimensions.y/maxf(1.0,dimensions.x))*float(game.zoom_level)
+		var width: float = game._landmark_screen_width(item,38.0)
+		if unified_profile in [4,7,10,13,16,19,20] and game._uses_room_art_variants():
+			game._draw_object_sand(item.position,width)
+			game._draw_oxidized_rock_visible(art,item.position,width,0.90,"","special")
+			game._draw_object_sand(item.position,width,true)
+			return
+		var extent: Vector2 = Vector2(width,width*dimensions.y/maxf(1.0,dimensions.x))*float(game.zoom_level)
 		game.draw_texture_rect(art,Rect2((game._world_to_screen(item.position)-extent*Vector2(0.5,0.90)).round(),extent),false)
 		return
 	if atlas==null: atlas=load("res://assets/sprites/singularitats_biomes.png")

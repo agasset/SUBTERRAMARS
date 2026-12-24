@@ -6,6 +6,12 @@ var surface_vertex_counts: Array[int] = [0,0,0,0]
 var vp: SubViewport
 var cam: Camera3D
 var mesh_node: MeshInstance3D
+var sector_nodes: Array[MeshInstance3D] = []
+var gallery_span_keys := {}
+var gallery_image_key := []
+var gallery_background := PackedByteArray()
+var gallery_background_key := []
+var changing_gallery := -1
 var track_batch: MultiMesh
 var track_floors := {}
 var _step_strata: Image
@@ -16,6 +22,7 @@ var tools: Array[SurfaceTool] = []
 var cut: float = 0.83
 var diagnostic: bool = false
 const CACHE_VERSION: int = 130
+const LARGE_HELMET_VERSION := 161
 const CACHE_DIR: String = "user://subterra_mesh_cache/v130"
 const Geology = preload("res://scripts/room_geology.gd")
 const GEOLOGY_VERSION := 131
@@ -62,6 +69,8 @@ var foreground_enabled := true
 var wall_detail_enabled := true
 var chipped_edges_enabled := true
 var wall_detail_texture: Texture2D
+var _stone_biome := -1
+var _strata: Texture2D = OXIDE_STRATA
 var foreground_materials: Dictionary = {}
 var foreground_profiles: Dictionary = {}
 var blocks_enabled := true
@@ -92,6 +101,7 @@ var fog_texture: ImageTexture
 var gallery_fog_texture: ImageTexture
 var gallery_fog_materials: Array[ShaderMaterial] = []
 var fog_key: int = 0
+var room_fog_key: int = 0
 var fog_valid: bool = false
 var fog_applied_state: Array = []
 var fog_size: Vector2i = Vector2i.ZERO
@@ -109,6 +119,9 @@ var geometry_mode_key: Array = []
 var prop_clip_material: ShaderMaterial
 var prop_clip_texture: ImageTexture
 var prop_clip_key: int = -1
+var _clip_geometry := -1
+var _clip_pixels := PackedByteArray()
+var _clip_lights := PackedByteArray()
 var wall_fog_shader: Shader
 var object_occlusion_texture: ImageTexture
 var classic_floor_materials: Dictionary = {}
@@ -143,6 +156,7 @@ var room_lamp_clearance_cache: Dictionary = {}
 var room_fog_cells: Dictionary = {}
 var base_lights: Array[OmniLight3D] = []
 var lift_light: OmniLight3D
+var core_light: OmniLight3D
 var lighting_test: int = 0
 var portal_glow_mode: int = 0
 
@@ -159,16 +173,31 @@ var lamp_sent: int = 0
 var mouth_positions := PackedVector4Array()
 var mouth_axes := PackedVector4Array()
 var lamp_pools := PackedVector4Array()
+var _lamp_mode := -1
+var _base_uniforms := []
+var _mineral_uniforms := []
+var _beam_uniforms := []
+var _mouth_strength := -1.0
+var _closed_gallery_state := {}
+var _floor_trail_state := {}
+var _floor_tints := {}
+var _gallery_exposures := {}
+var _wall_passage_state := []
+var _cutaway_binding: ImageTexture
+var _cutaway_initialized := false
 var mouth_beam_debug: Dictionary = {}
 var general_view_center := Vector2.ZERO
 var mouth_lights: Array[OmniLight3D] = []
 const LOCAL_LIGHT_LIMIT: int = 16
 const MOUTH_LIGHT_LIMIT: int = 20
 var _last_game: Node
+var _next_draw_usec := 0.0
+var _pace_this_draw := false
 const HELMET_EYE_HEIGHT: float = 5.4
 const HELMET_LOOK_AHEAD: float = 18.0
 
 func _ready() -> void:
+	RenderingServer.frame_pre_draw.connect(_pace_oxide_draw)
 	wall_fog_shader = Shader.new()
 	wall_fog_shader.code = FOG_SHADER.code.replace("shader_type spatial;", "shader_type spatial;\n#define WALL_CUTAWAY")
 	vp = SubViewport.new()
@@ -218,6 +247,10 @@ func _ready() -> void:
 	lift_light.omni_range = 33.0
 	lift_light.visible = false
 	vp.add_child(lift_light)
+	core_light = OmniLight3D.new()
+	core_light.light_color = Color("54ffdf")
+	core_light.visible = false
+	vp.add_child(core_light)
 	for i in range(MOUTH_LIGHT_LIMIT):
 		var mouth := OmniLight3D.new()
 		mouth.light_color = Color(1.0,0.82,0.60)
@@ -382,7 +415,7 @@ func _create_track_batch(game: Node) -> MultiMesh:
 			tool.add_vertex(Vector3(outline[i].x,0.0,outline[i].y))
 	var ink := ShaderMaterial.new()
 	ink.shader = preload("res://scripts/oxidized_tracks.gdshader")
-	ink.set_shader_parameter("strata_map",OXIDE_STRATA)
+	ink.set_shader_parameter("strata_map",_strata)
 	tool.set_material(ink)
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
@@ -397,6 +430,12 @@ func _create_track_batch(game: Node) -> MultiMesh:
 	vp.add_child(prints)
 	return batch
 
+func _prepare_track_floor(room: int) -> void:
+	if track_floors.has(room): return
+	var surface: int = mesh_node.mesh.surface_find_by_name("room:%d:0" % room)
+	if surface >= 0:
+		track_floors[room] = mesh_node.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+
 func _track_origin(track: Dictionary, axis: Vector2, across: Vector2) -> Vector3:
 	# Follow the camera ray so the print stays aligned with the 2D boot
 	# even on raised ground. Sample only the floor, never the arch above it.
@@ -405,10 +444,8 @@ func _track_origin(track: Dictionary, axis: Vector2, across: Vector2) -> Vector3
 	var origin := v(p)
 	var room: int = track.room
 	if room < 0: return origin + ray*0.06
-	if not track_floors.has(room):
-		var surface: int = mesh_node.mesh.surface_find_by_name("room:%d:0" % room)
-		if surface < 0: return origin + ray*0.06
-		track_floors[room] = mesh_node.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+	_prepare_track_floor(room)
+	if not track_floors.has(room): return origin + ray*0.06
 	var floor_points: PackedVector3Array = track_floors[room]
 	var samples := [origin,origin+v(axis)*1.7,origin-v(axis)*1.7,origin+v(across)*0.9,origin-v(across)*0.9]
 	var lift := 0.0
@@ -456,10 +493,30 @@ func _sync_tracks(game: Node) -> void:
 		count += 1
 	track_batch.visible_instance_count = count
 
+# The engine caps frame starts. With variable CPU work, two submissions can
+# still bunch up before a room opens. Spend part of the idle time before
+# submission, keeping the deadline anchored rather than accumulating sleeps.
+func _pace_oxide_draw() -> void:
+	var enabled := _pace_this_draw
+	_pace_this_draw = false
+	if not enabled or Engine.max_fps != 60 or not screen.visible:
+		_next_draw_usec = 0.0
+		return
+	const PERIOD := 1000000.0/60.0
+	var now := Time.get_ticks_usec()
+	var spare := _next_draw_usec-now
+	if spare < -PERIOD or spare > 6500.0:
+		_next_draw_usec = now+PERIOD
+		return
+	if spare > 300.0:
+		OS.delay_usec(int(spare-250.0))
+	_next_draw_usec += PERIOD
+
 func sync(game: Node) -> void:
 	_last_game = game
+	_pace_this_draw = Engine.max_fps == 60 and formations_active and not helmet_mode and not diagnostic and not game._p81_preparing and not game._shaft_loading and game._biome_at_depth(game.current_level) == 1 and game.display_options.vsync.selected == 0
 	var size: Vector2 = game.get_viewport_rect().size
-	vp.size = game.display_options.world_render_size(size) if is_instance_valid(game.display_options) else Vector2i(size)
+	vp.size = game.display_options.cave_render_size(size) if is_instance_valid(game.display_options) else Vector2i(size)
 	vp.scaling_3d_scale = 1.0
 	screen.size = size
 	if helmet_mode: screen.queue_redraw()
@@ -470,6 +527,9 @@ func sync(game: Node) -> void:
 	var ratio: float = 0.57
 	var center := (size*0.5-zero)/z
 	var target := Vector3(center.x,0,center.y/ratio)
+	# Snow and polished ice clip under the visor spotlight. Compensate only
+	# in that camera, leaving the room, the lamp ranges and fog unchanged.
+	world_env.tonemap_exposure = 0.55 if helmet_mode and game._biome_at_depth(game.current_level) == 7 else 1.0
 	if helmet_mode:
 		world_env.ambient_light_energy = 1.35
 		main_light.light_energy = 1.25
@@ -503,7 +563,7 @@ func sync(game: Node) -> void:
 	# Room materials and the classic weather map depend on the active world.
 	# Rebuild them when a new seed, stratum, or generated room layout replaces
 	# the mesh; the diagnostic/helmet flags alone are not a complete cache key.
-	var material_mode: String = str(diagnostic)+":"+key
+	var material_mode: String = str(diagnostic)+":"+str(_stone_biome)+":"+key
 	if material_mode != last_material_mode:
 		_apply_materials()
 		last_material_mode = material_mode
@@ -513,12 +573,13 @@ func sync(game: Node) -> void:
 	_sync_3d_fog(game)
 	_sync_local_lights(game,Vector2(target.x,target.z))
 	_sync_base_lights(game)
+	_sync_helmet_landmarks(game)
 	general_view_center = Vector2(target.x, target.z)
 	if helmet_mode:
 		_sync_mouth_lights(game, general_view_center)
 	_sync_mineral_glow(game,Vector2(target.x,target.z))
 	if helmet_mode or diagnostic: _restore_sprite_light()
-	legend.text = "OXIDAT_579 · 3D %s\n%d sales · %d galeries\nRetall: %d%%\nCache: %s (%d ms)\nRAM: %d/%d\nF7 Boira 3D: %s\nF9 Original / 3D\nF11 General / casc\nJ/K Retall -/+\nT Materials\nF10 Llegenda\nWASD: caminar (casc)\nRatoli: mirar (casc)\nEsc: cursor / clic: capturar" % ["CASC" if helmet_mode else "GENERAL",game.world.caves.size(),game.world.corridors.size(),roundi(cut*100),cache_status,cache_ms,memory_meshes.size(),RAM_CACHE_LIMIT,"OFF" if (fog_test_off or game.dev_mode) else "ON"]
+	legend.text = "OXIDAT_792 · 3D %s\n%d sales · %d galeries\nRetall: %d%%\nCache: %s (%d ms)\nRAM: %d/%d\nF7 Boira 3D: %s\nF9 Original / 3D\nF11 General / casc\nJ/K Retall -/+\nT Materials\nF10 Llegenda\nWASD: caminar (casc)\nRatoli: mirar (casc)\nEsc: cursor / clic: capturar" % ["CASC" if helmet_mode else "GENERAL",game.world.caves.size(),game.world.corridors.size(),roundi(cut*100),cache_status,cache_ms,memory_meshes.size(),RAM_CACHE_LIMIT,"OFF" if (fog_test_off or game.dev_mode) else "ON"]
 
 	if not helmet_mode:
 		if game.REFERENCE_MOUTH_PALETTES.has(game._biome_at_depth(game.current_level)):
@@ -539,6 +600,15 @@ func prepare_stratum(game: Node, arrival_room: int, progress: Callable = Callabl
 	if helmet_mode: return
 	_last_game = game
 	var prepared_signature: String = signature
+	if formations_active:
+		if progress.is_valid(): progress.call(64.0,"Preparant recorreguts i boira de les galeries")
+		game._prepare_oxide_routes()
+	# Jamb rubble and loose stones share these sprites. Both source bounds
+	# and foot anchors read pixels back from the GPU on first use.
+	if formations_active and painted_scree_active:
+		for slot in game.OXIDE_SCREE_ART.size():
+			var art: Texture2D = game._biome_scree(slot)
+			game._oxide49_foot_uv(art,game._oxidized_visible_source(art),0.91)
 	var rooms: Array[int] = []
 	if arrival_room >= 0 and arrival_room < game.world.caves.size():
 		rooms.append(arrival_room)
@@ -549,11 +619,22 @@ func prepare_stratum(game: Node, arrival_room: int, progress: Callable = Callabl
 		if progress.is_valid():
 			progress.call(65.0 + 27.0 * float(i) / rooms.size(), "Preparant sala %02d · %d/%d · boques i objectes" % [rooms[i] + 1, i + 1, rooms.size()])
 		_prop_wall_index(rooms[i])
+		# Read back one floor per loading frame, never at the doorway.
+		if formations_active: _prepare_track_floor(rooms[i])
 		var room: Dictionary = game.world.caves[rooms[i]]
+		if formations_active:
+			game._room_scan_cells(room)
+			if is_instance_valid(game._cave_lighting):
+				game._cave_lighting.room_mask_cells(game,room)
 		wall_lamp_anchor(game, room)
-		await game._prepare_3d_room_props(room, room_mouths(game, rooms[i]))
+		var arch_style: int = room_profiles[room.id].formation if formations_active and room_profiles.has(room.id) else -1
+		await game._prepare_3d_room_props(room, room_mouths(game, rooms[i]), arch_style)
 		_room_fog_cells(room, game.world.grid_size, float(game.world.cell_size))
-		room_lamp_layout(game, room)
+		var anchors := room_lamp_layout(game, room)
+		if formations_active:
+			for anchor in anchors: game._lamp_grain_layout(anchor)
+		if formations_active and painted_scree_active:
+			scree_groups(rooms[i])
 		await get_tree().process_frame
 	if signature != prepared_signature or not is_same(geometry_world, game.world): return
 	if progress.is_valid(): progress.call(95.0, "Carregant les últimes textures")
@@ -563,10 +644,73 @@ func prepare_stratum(game: Node, arrival_room: int, progress: Callable = Callabl
 		if signature != prepared_signature or not is_same(geometry_world, game.world): return
 	await _apply_materials(true)
 	if signature != prepared_signature or not is_same(geometry_world, game.world): return
-	last_material_mode = str(diagnostic) + ":" + signature
+	last_material_mode = str(diagnostic) + ":" + str(_stone_biome) + ":" + signature
+	if formations_active:
+		for id in rooms: wall_fall_sites(id)
 	_sync_gallery_cutaway(game)
 	_sync_3d_fog(game)
+	if formations_active and not diagnostic:
+		await _prepare_gallery_lighting(game)
 	if progress.is_valid(): progress.call(100.0, "Preparant l’arribada" if game._shaft_transition_active else "Estrat 3D preparat")
+
+var gallery_lighting_prepared := false
+
+func _prepare_gallery_lighting(game: Node) -> void:
+	if gallery_lighting_prepared or DisplayServer.get_name() == "headless": return
+	game._gallery_lamp_d_glow_texture()
+	if game._oxidized_strip == null:
+		game._oxidized_strip = game._load_gallery_lamp_d_texture("res://assets/gallery_lights/oxidized_strip.png")
+	# Compatibility compiles different lighting variants on the first frame
+	# with one and two shadowed lights. Prime both offscreen during descent.
+	for sector in sector_nodes:
+		if not sector.mesh.surface_get_name(0).begins_with("gallery:"): continue
+		var staging := SubViewport.new()
+		staging.size = Vector2i(64,64)
+		staging.own_world_3d = true
+		add_child(staging)
+		var sample := MeshInstance3D.new()
+		sample.mesh = sector.mesh
+		for i in sample.mesh.get_surface_count():
+			sample.set_surface_override_material(i,sector.get_surface_override_material(i))
+		staging.add_child(sample)
+		var center := sample.get_aabb().get_center()
+		# A lamp near a threshold also lights the adjoining room's wall and
+		# floor materials, sometimes without a shadow pass.
+		for room in sector_nodes:
+			if not room.mesh.surface_get_name(0).begins_with("room:"): continue
+			var neighbor := MeshInstance3D.new()
+			neighbor.mesh = room.mesh
+			for i in neighbor.mesh.get_surface_count():
+				neighbor.set_surface_override_material(i,room.get_surface_override_material(i))
+			neighbor.position = center-neighbor.get_aabb().get_center()
+			staging.add_child(neighbor)
+			break
+		var camera := Camera3D.new()
+		staging.add_child(camera)
+		camera.position = center + Vector3(0,100,100)
+		camera.look_at(center)
+		# Prime the instanced sole shader in the staging viewport. Use a
+		# separate instance buffer so loading cannot overwrite live tracks.
+		if track_batch == null: track_batch = _create_track_batch(game)
+		var sole := MultiMeshInstance3D.new()
+		sole.multimesh = track_batch.duplicate()
+		sole.multimesh.set_instance_transform(0,Transform3D(Basis.IDENTITY,center))
+		sole.multimesh.set_instance_color(0,Color.WHITE)
+		sole.multimesh.visible_instance_count = 1
+		sole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		staging.add_child(sole)
+		staging.add_child(DirectionalLight3D.new())
+		for i in 3:
+			var lamp := OmniLight3D.new()
+			lamp.position = center + Vector3(i*10,5,0)
+			lamp.omni_range = 48.0
+			lamp.shadow_enabled = i < 2
+			staging.add_child(lamp)
+			staging.render_target_update_mode = SubViewport.UPDATE_ONCE
+			await RenderingServer.frame_post_draw
+		staging.queue_free()
+		gallery_lighting_prepared = true
+		break
 
 func _prepare_mesh(game: Node) -> void:
 	var key := _configure_mesh(game)
@@ -576,7 +720,10 @@ func _prepare_mesh(game: Node) -> void:
 func _configure_mesh(game: Node) -> String:
 	# Only geometry fields contribute to the key; discovery and other mutable
 	# gameplay data must not invalidate meshes.
-	geology_active = geology_enabled and not helmet_mode and game._biome_at_depth(game.current_level) == 1
+	var biome: int = game._biome_at_depth(game.current_level)
+	geology_active = geology_enabled and not helmet_mode and BIOME_ART.PROFILES.has(biome)
+	if _stone_biome != biome:
+		_select_stone(biome)
 	var version := GEOLOGY_VERSION if geology_active else CACHE_VERSION
 	blocks_active = geology_active and blocks_enabled
 	if blocks_active: version = BLOCK_VERSION
@@ -594,9 +741,10 @@ func _configure_mesh(game: Node) -> String:
 	if crown_active: version = CROWN_VERSION
 	formations_active = crown_active and formations_enabled
 	if formations_active and not helmet_mode and _step_strata == null:
-		_step_strata = OXIDE_STRATA.get_image()
+		_step_strata = _strata.get_image()
 		if _step_strata != null: _step_strata.convert(Image.FORMAT_R8)
 	if formations_active: version = FORMATION_VERSION
+	if helmet_mode and _needs_gallery_batches(game.world): version = LARGE_HELMET_VERSION
 	var mode_key: Array = [game.world.get("seed",0),game.current_level,helmet_mode,0 if helmet_mode else roundi(cut*100),version]
 	var now: int = Time.get_ticks_msec()
 	if not is_same(geometry_world,game.world) or mode_key != geometry_mode_key or now-geometry_checked_ms >= 500:
@@ -678,10 +826,59 @@ func wall_lamp_anchor(game: Node, room: Dictionary) -> Vector2:
 	wall_lamp_anchors[room.id] = chosen
 	return chosen
 
+var helmet_landmarks: Array[Sprite3D] = []
+
+func _helmet_landmark(index: int, art: Texture2D, point: Vector2, width: float, contact: float) -> void:
+	if index == helmet_landmarks.size():
+		var sprite := Sprite3D.new()
+		sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		sprite.shaded = true
+		vp.add_child(sprite)
+		helmet_landmarks.append(sprite)
+	var node := helmet_landmarks[index]
+	node.texture = art
+	node.pixel_size = width / art.get_width()
+	node.position = Vector3(point.x, (contact - 0.5) * art.get_height() * node.pixel_size, point.y)
+	node.visible = true
+
+func _sync_helmet_landmarks(game: Node) -> void:
+	for sprite in helmet_landmarks: sprite.visible = false
+	if not helmet_mode or diagnostic: return
+	var entry: int = game.world.entry
+	if game._has_field_module(entry) and _room_visible(game,entry) and not game._is_final_room(game.current_cave_id):
+		var room: Dictionary = game.world.caves[entry]
+		var fp: PackedVector2Array = game._biome_base_footprint(room)
+		if fp.size() != 4: return
+		var tex: Texture2D = game._biome_module_texture(game._biome_at_depth(game.current_level))
+		var span := fp[0].distance_to(fp[1])
+		var width := minf(span * 1.7, 55.0)
+		_helmet_landmark(0,tex,(fp[0]+fp[2])*0.5,width,0.88)
+	elif game._is_final_room(game.world.objective) and _room_visible(game,game.world.objective):
+		var room: Dictionary = game.world.caves[game.world.objective]
+		var radius: float = game.CoreAltar.radius(game,room)
+		_helmet_landmark(0,game._sanctuary_texture(),room.position,radius*1.05,0.88)
+		for i in game.CoreAltar.COUNT:
+			var placed: bool = game.placed_relics.has(i)
+			var tex: Texture2D = game.CoreAltar.Relics.relic_texture(i) if placed else game.CoreAltar.STONE
+			_helmet_landmark(i+1,tex,room.position+game.CoreAltar.offset(i,radius),radius*(0.25 if placed else 0.175),0.97)
+
+func _overview_base_lights() -> bool:
+	return not helmet_mode
+
 func _sync_base_lights(game: Node) -> void:
+	var final_id:=int(game.world.get("objective",-1))
+	core_light.visible = not diagnostic and not helmet_mode and game._is_final_room(final_id) and game.explored_caves.has(final_id) and not game.placed_relics.is_empty()
+	if core_light.visible:
+		var center:Vector2=game.world.caves[final_id].position
+		var power:=float(game.placed_relics.size())/20.0
+		core_light.position=Vector3(center.x,9.0,center.y)
+		core_light.omni_range=24.0+power*43.0
+		core_light.light_energy=power*4.0+(1.6 if power==1.0 else 0.0)
 	for light in base_lights: light.visible = false
 	var entry: int = int(game.world.entry)
-	var enabled: bool = not diagnostic and _room_visible(game,entry) and game._is_biome_workshop(entry)
+	var enabled: bool = not diagnostic and _room_visible(game,entry) and (game._has_field_module(entry) if _overview_base_lights() else game._is_biome_workshop(entry))
 	var footprint := PackedVector2Array()
 	if enabled:
 		footprint = game._biome_base_footprint(game.world.caves[entry])
@@ -693,6 +890,12 @@ func _sync_base_lights(game: Node) -> void:
 		var front: Vector2 = (footprint[2]+footprint[3])*0.5
 		access = front+(front-center).normalized()*4.0
 		equipment = (footprint[1]+footprint[2])*0.5
+		if _overview_base_lights():
+			# The painted stairs are at u=0.34 and the windows at u=0.68.
+			var room: Dictionary = game.world.caves[entry]
+			var width: float = game._base_view_width(room,footprint)
+			access = center + Vector2(-width*0.16, 3.0)
+			equipment = center + Vector2(width*0.18, -width*0.12)
 		base_lights[0].position = Vector3(access.x,6.0,access.y)
 		base_lights[1].position = Vector3(equipment.x,12.0,equipment.y)
 		for light in base_lights: light.visible = true
@@ -700,6 +903,9 @@ func _sync_base_lights(game: Node) -> void:
 	var lift_position: Vector2 = game._level_access_position(entry) if lift_enabled else Vector2.ZERO
 	lift_light.visible = lift_enabled
 	lift_light.position = Vector3(lift_position.x,5.0,lift_position.y)
+	var state := [enabled,access,equipment,lift_enabled,lift_position]
+	if formations_active and not helmet_mode and state == _base_uniforms: return
+	_base_uniforms = state
 	for mat in fog_materials:
 		mat.set_shader_parameter("base_lights_enabled",enabled)
 		mat.set_shader_parameter("base_access_light",access)
@@ -727,6 +933,8 @@ func _sync_local_lights(game: Node, view_center: Vector2) -> void:
 			var p: Vector2 = anchor
 			if not game._room_lamp_delivered(room_id,p): continue
 			var strength: float = game._room_drone_light_ramp(room_id,p)
+			if formations_active and not helmet_mode and not diagnostic:
+				strength *= game._tremor_lamp_power(room_id,p)
 			if foreground_profiles.has(room_id):
 				room_energy[room_id] = float(room_energy.get(room_id,0.0)) + clampf(strength,0.0,1.0) / anchors.size()
 			# Slightly stronger than the raw 3D version so the room reads like the original 2D lighting.
@@ -766,6 +974,9 @@ func _sync_local_lights(game: Node, view_center: Vector2) -> void:
 		var p: Vector2 = item.p
 		var radius: float = 26.0 * [2.2,2.55,2.9][lighting_test] if not helmet_mode else float(item.get("range",24.0)) * 0.94
 		pools[i] = Vector4(p.x,p.y,radius,clampf(float(item.energy)/1.15,0.0,1.0))
+	var mode := lighting_test if formations_active and not helmet_mode else -1
+	var send_lamps := mode < 0 or mode != _lamp_mode or count != lamp_sent or pools != lamp_pools
+	_lamp_mode = mode
 	lamp_sent = count
 	lamp_pools = pools
 	# Only delivered lamps in this room contribute to its indirect light.
@@ -778,11 +989,12 @@ func _sync_local_lights(game: Node, view_center: Vector2) -> void:
 		foreground_profiles[room_id] = profile
 		for material in foreground_materials[room_id]:
 			material.set_shader_parameter("foreground_light",profile)
-	for mat in fog_materials:
-		mat.set_shader_parameter("lighting_test",lighting_test)
-		mat.set_shader_parameter("helmet_view",helmet_mode)
-		mat.set_shader_parameter("lamp_count",count)
-		mat.set_shader_parameter("lamp_pools",pools)
+	if send_lamps:
+		for mat in fog_materials:
+			mat.set_shader_parameter("lighting_test",lighting_test)
+			mat.set_shader_parameter("helmet_view",helmet_mode)
+			mat.set_shader_parameter("lamp_count",count)
+			mat.set_shader_parameter("lamp_pools",pools)
 	# Free local helmet fill: explored rooms can still have dark corners.
 	# This is visual only; do not activate the battery-powered exploration beam.
 	var local_exposure: float = 0.0
@@ -802,14 +1014,26 @@ func _sync_local_lights(game: Node, view_center: Vector2) -> void:
 	explorer_light.visible = headlamp_strength > 0.0
 	explorer_light.light_energy = 2.0 * headlamp_strength
 	explorer_light.position = Vector3(player.x,7.0,player.y)
-	for mat in fog_materials:
-		mat.set_shader_parameter("contact_enabled",not helmet_mode and not diagnostic)
-		mat.set_shader_parameter("explorer_contact",player)
-	for mat in fog_materials:
-		mat.set_shader_parameter("headlamp_origin",player)
-		mat.set_shader_parameter("headlamp_axis",facing)
-		mat.set_shader_parameter("headlamp_strength",headlamp_strength)
-		mat.set_shader_parameter("headlamp_range",beam_range)
+	# During a lamp installation the camera and beam can stay still for many frames.
+	var beam := [not helmet_mode and not diagnostic,facing,headlamp_strength,beam_range]
+	var full := not formations_active or helmet_mode
+	var moved: bool = full or _beam_uniforms.is_empty() or _beam_uniforms[0] != player
+	var changed: bool = full or _beam_uniforms.is_empty() or _beam_uniforms[1] != beam
+	if moved:
+		for mat in fog_materials:
+			mat.set_shader_parameter("explorer_contact",player)
+			mat.set_shader_parameter("headlamp_origin",player)
+	if changed:
+		for mat in fog_materials:
+			mat.set_shader_parameter("contact_enabled",beam[0])
+			mat.set_shader_parameter("headlamp_axis",facing)
+			mat.set_shader_parameter("headlamp_strength",headlamp_strength)
+			mat.set_shader_parameter("headlamp_range",beam_range)
+	_beam_uniforms = [player,beam]
+
+func _outside_altar(delta:Vector2, clearance:float) -> bool:
+	delta.y = minf(delta.y,0.0) + maxf(delta.y-23.0,0.0)
+	return delta.length()>clearance
 
 func room_lamp_layout(game: Node, room: Dictionary) -> Array[Vector2]:
 	var id: int = int(room.id)
@@ -840,6 +1064,9 @@ func room_lamp_layout(game: Node, room: Dictionary) -> Array[Vector2]:
 			samples.append(point)
 			if room_lamp_is_clear(game, room, point, true): candidates.append(point)
 	var target: int = clampi(ceili(samples.size() * cell * cell / 5500.0), 1, 8)
+	if game._is_final_room(id):
+		var clearance:float=game.CoreAltar.radius(game,room)*1.28
+		candidates=candidates.filter(func(p:Vector2)->bool:return _outside_altar(p-center,clearance))
 	var uncovered: Array[Vector2] = samples.duplicate()
 	while result.size() < 8 and not candidates.is_empty():
 		if result.size() >= target and uncovered.size() <= samples.size() * 0.12: break
@@ -983,6 +1210,7 @@ func _clear_lamp_silhouettes(game: Node, room: Dictionary, anchors: Array[Vector
 				var sector := step if fine else ((step+1)/2 if step%2 == 1 else -step/2)
 				var candidate := old+inward.rotated(sector*TAU/rays)*distance
 				if candidate == wall_anchor: continue
+				if game._is_final_room(room.id) and not _outside_altar(candidate-room.position,game.CoreAltar.radius(game,room)*1.28): continue
 				var valid := true
 				for other in anchors:
 					if other != old and candidate.distance_squared_to(other) < 625.0:
@@ -1106,20 +1334,29 @@ func _sync_mouth_lights(game: Node, view_center: Vector2, poses: Dictionary = {}
 		for room_id in classic_floor_materials:
 			var mat: ShaderMaterial = classic_floor_materials[room_id]
 			var lanes: PackedVector4Array = trails.get(room_id,PackedVector4Array())
-			mat.set_shader_parameter("trail_count",mini(lanes.size(),8))
-			mat.set_shader_parameter("lit_entries",lit_entries.get(room_id,0))
-			if not lanes.is_empty():
+			var count_lanes := mini(lanes.size(),8)
+			var lit: int = lit_entries.get(room_id,0)
+			# Compare the final padded buffers, including the valid prefix length.
+			var state := [count_lanes, lit]
+			if count_lanes > 0:
 				lanes.resize(8)
-				mat.set_shader_parameter("trails",lanes)
 				var sockets_for_floor: PackedVector4Array = throats[room_id]
 				sockets_for_floor.resize(8)
-				mat.set_shader_parameter("throats",sockets_for_floor)
 				var beds: PackedVector4Array = trail_beds[room_id]
 				var traits: PackedVector2Array = trail_traits[room_id]
 				beds.resize(8)
 				traits.resize(8)
+				state.append_array([lanes, sockets_for_floor, beds, traits])
+				if _floor_trail_state.get(room_id) == state: continue
+				mat.set_shader_parameter("trails",lanes)
+				mat.set_shader_parameter("throats",sockets_for_floor)
 				mat.set_shader_parameter("trail_beds",beds)
 				mat.set_shader_parameter("trail_traits",traits)
+			elif _floor_trail_state.get(room_id) == state:
+				continue
+			_floor_trail_state[room_id] = state
+			mat.set_shader_parameter("trail_count",count_lanes)
+			mat.set_shader_parameter("lit_entries",lit)
 	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a.distance) < float(b.distance))
 	var positions := PackedVector4Array()
 	var axes := PackedVector4Array()
@@ -1139,14 +1376,17 @@ func _sync_mouth_lights(game: Node, view_center: Vector2, poses: Dictionary = {}
 		axes[i] = Vector4(axis.x,axis.y,threshold.x,threshold.y)
 		if game._show_mouth_art_directions:
 			mouth_beam_debug[item.key] = axes[i]
+	var glow := portal_glow_strength()
+	if not formations_active or helmet_mode or _mouth_strength != glow or mouth_sent != count or mouth_positions != positions or mouth_axes != axes:
+		for mat in fog_materials:
+			mat.set_shader_parameter("mouth_count",count)
+			mat.set_shader_parameter("portal_floor_strength",glow)
+			mat.set_shader_parameter("mouth_positions",positions)
+			mat.set_shader_parameter("mouth_axes",axes)
+	_mouth_strength = glow if formations_active and not helmet_mode else -1.0
 	mouth_sent = count
 	mouth_positions = positions
 	mouth_axes = axes
-	for mat in fog_materials:
-		mat.set_shader_parameter("mouth_count",count)
-		mat.set_shader_parameter("portal_floor_strength",portal_glow_strength())
-		mat.set_shader_parameter("mouth_positions",positions)
-		mat.set_shader_parameter("mouth_axes",axes)
 	for i in range(mouth_lights.size()):
 		var mouth: OmniLight3D = mouth_lights[i]
 		mouth.visible = i < candidates.size() and not diagnostic and (helmet_mode or portal_glow_strength() > 0.0)
@@ -1178,6 +1418,9 @@ func _sync_mineral_glow(game: Node, view_center: Vector2) -> void:
 		var colour: Vector3 = item.colour
 		pools[i] = Vector4(p.x,p.y,15.0 if helmet_mode else 23.0,0.22 if helmet_mode else 0.75)
 		colours[i] = Vector4(colour.x,colour.y,colour.z,0.0)
+	var state := [count,pools,colours]
+	if formations_active and not helmet_mode and state == _mineral_uniforms: return
+	_mineral_uniforms = state
 	for mat in fog_materials:
 		mat.set_shader_parameter("mineral_count",count)
 		mat.set_shader_parameter("mineral_pools",pools)
@@ -1215,6 +1458,8 @@ var _mesh_lock := Mutex.new()
 var _mesh_groups := 0
 
 func _exit_tree() -> void:
+	if RenderingServer.frame_pre_draw.is_connected(_pace_oxide_draw):
+		RenderingServer.frame_pre_draw.disconnect(_pace_oxide_draw)
 	if _mesh_thread != null:
 		_mesh_thread.wait_to_finish()
 		_mesh_thread = null
@@ -1238,6 +1483,7 @@ func _prepare_mesh_async(world: Dictionary,key: String,progress: Callable) -> vo
 			"painted_scree_active","facets_active","foot_blocks_active","ledges_active",
 			"crown_active","formations_active","room_profiles","tunnel_profiles","mesh_cache_dir"]:
 		_mesh_builder.set(field,get(field))
+	_mesh_builder.geometry_mode_key = geometry_mode_key.duplicate()
 	var snapshot := {"seed":world.seed,"caves":world.caves.duplicate(true),"corridors":world.corridors.duplicate(true)}
 	var thread := Thread.new()
 	if thread.start(_mesh_builder._prepare_geometry.bind(snapshot,key)) != OK:
@@ -1299,7 +1545,7 @@ func _read_or_generate(world: Dictionary,key: String) -> ArrayMesh:
 		cache_status = "MISS / generat"
 		var dir_error: int = DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(mesh_cache_dir))
 		if dir_error == OK or dir_error == ERR_ALREADY_EXISTS:
-			var temp_path: String = mesh_cache_dir.path_join(key+".tmp.res")
+			var temp_path: String = mesh_cache_dir.path_join("%s.%d.%d.tmp.res"%[key,OS.get_process_id(),get_instance_id()])
 			var save_error: int = ResourceSaver.save(mesh,temp_path,ResourceSaver.FLAG_COMPRESS)
 			if save_error == OK:
 				var rename_error: int = DirAccess.rename_absolute(ProjectSettings.globalize_path(temp_path),ProjectSettings.globalize_path(path))
@@ -1309,6 +1555,15 @@ func _read_or_generate(world: Dictionary,key: String) -> ArrayMesh:
 	return mesh
 
 func _install_mesh(mesh: ArrayMesh,key: String,started: int) -> void:
+	for sector in sector_nodes:
+		sector.free()
+	sector_nodes.clear()
+	gallery_span_keys.clear()
+	gallery_image_key.clear()
+	gallery_background.clear()
+	gallery_background_key.clear()
+	changing_gallery = -1
+	mesh_node.show()
 	mouth_sent = 0
 	lamp_sent = 0
 	mouth_positions.clear()
@@ -1603,34 +1858,32 @@ func _prop_beam_light(delta: Vector2) -> float:
 	return core*smoothstep(0.0,8.0,reach)*(1.0-smoothstep(0.36,1.0,reach/prop_beam.z))
 
 func sync_prop_clip(game: CanvasItem, targets: Array[Dictionary], zoom: float) -> void:
-	if helmet_mode or diagnostic or mesh_node.mesh == null: return
+	finish_prop_clip(begin_prop_clip(game, targets, zoom))
+
+func begin_prop_clip(game: CanvasItem, targets: Array[Dictionary], zoom: float) -> Dictionary:
+	if helmet_mode or diagnostic or mesh_node.mesh == null: return {}
 	var view_size: Vector2 = game.get_viewport_rect().size
 	var dims := Vector2i((view_size / 3.0).ceil())
 	var mouth_count := mouth_sent
 	var lamp_count := lamp_sent
 	var beam_strength: float = portal_glow_strength()
-	var key: int = hash([signature,dims,zoom,targets,mouth_count,mouth_positions,mouth_axes,lamp_count,lamp_pools,beam_strength,free_headlamp_strength,game.unit_position,prop_beam])
+	var zero: Vector2 = game._world_to_screen(Vector2.ZERO)
+	var geometry := hash([signature,dims,zoom,targets,zero,formations_active])
+	var key: int = hash([geometry,mouth_count,mouth_positions,mouth_axes,lamp_count,lamp_pools,beam_strength,free_headlamp_strength,game.unit_position,prop_beam])
 	if prop_clip_material == null:
 		prop_clip_material = ShaderMaterial.new()
 		prop_clip_material.shader = preload("res://scripts/campaign_prop_occlusion.gdshader")
-	prop_clip_material.set_shader_parameter("cool_material", game._biome_at_depth(game.current_level) in [4, 7])
+	var profile_id: int = game._biome_at_depth(game.current_level)
+	prop_clip_material.set_shader_parameter("cool_material", profile_id in [4, 7])
 	if sprite_material_owner != game:
 		_restore_sprite_light()
 		sprite_material_owner = game
 		previous_game_material = game.material
 		game.material = prop_clip_material
-	if key == prop_clip_key and prop_clip_texture != null: return
-	var pixels := PackedByteArray()
-	pixels.resize(dims.x*dims.y*4)
-	var cutaway := PackedByteArray()
-	cutaway.resize(dims.x * dims.y)
-	var affected := PackedInt32Array()
-	var foreground := PackedByteArray()
-	foreground.resize(dims.x * dims.y)
-	var protected_pixels := PackedInt32Array()
-	var helper = preload("res://scripts/scenery_occlusion.gd")
+	if key == prop_clip_key and prop_clip_texture != null: return {}
 	var screen_to_grid: Vector2 = Vector2(dims)/view_size
-	var pixel_to_world: Vector2 = Vector2.ONE/(screen_to_grid*zoom)
+	var prepared: Array[Dictionary] = []
+	var lights := PackedByteArray()
 	# Resolve mouth depth last and feather its influence in sprite space.
 	var ordered_targets: Array[Dictionary] = []
 	for target in targets:
@@ -1640,20 +1893,12 @@ func sync_prop_clip(game: CanvasItem, targets: Array[Dictionary], zoom: float) -
 	for target in ordered_targets:
 		var room_id: int = target.get("room_id",-1)
 		if room_id < 0: continue
-		var raster := _prop_wall_index(room_id)
-		var raster_origin: Vector2i = raster.origin
-		var raster_size: Vector2i = raster.size
-		var raster_values: PackedFloat32Array = raster.values
+		var rect: Rect2 = target.screen_rect
+		var low := Vector2i((rect.position*screen_to_grid).floor()).max(Vector2i.ZERO)
+		var high := Vector2i((rect.end*screen_to_grid).ceil()).min(dims)
+		if high.x <= low.x or high.y <= low.y: continue
 		var on_floor: bool = target.get("on_floor",false)
-		var can_reveal: bool = target.get("reveal_behind_wall", false)
-		var protect_foreground: bool = target.get("protect_mouth_foreground", false)
-		var upright: bool = target.get("upright", false)
-		var lamp_post: bool = target.get("lamp_post", false)
-		var mounted: bool = target.get("mounted_lamp", false)
-		# A stationary post should not punch a stippled hole through solid rock.
-		if lamp_post and formations_active and not diagnostic: can_reveal = false
 		var mouth_sprite: bool = target.get("mouth_sprite",false)
-		var lateral_mouth: bool = target.get("mouth_lateral_fit", false)
 		var foot: Vector2 = target.get("flat",Vector2.ZERO)
 		var beam_light: float = 0.0
 		var lantern_light: float = 0.0
@@ -1662,6 +1907,9 @@ func sync_prop_clip(game: CanvasItem, targets: Array[Dictionary], zoom: float) -
 				var lamp: Vector4 = lamp_pools[i]
 				var distance: float = foot.distance_to(Vector2(lamp.x,lamp.y))/maxf(lamp.z,1.0)
 				lantern_light = maxf(lantern_light,(1.0-smoothstep(0.05,0.72,distance))*lamp.w)
+				if profile_id in [4,7,10,13,16,19,20] and room_id >= 0:
+					# Diffuse spill on foliage and stone near the edge of a lit pool.
+					lantern_light = maxf(lantern_light,0.32*(1.0-smoothstep(0.45,1.08,distance))*lamp.w)
 			if foreground_profiles.has(room_id) and not mouth_sprite:
 				var profile: Vector3 = foreground_profiles[room_id]
 				var front := smoothstep(0.0,0.58,(foot.y-profile.x)*profile.y)
@@ -1681,13 +1929,156 @@ func sync_prop_clip(game: CanvasItem, targets: Array[Dictionary], zoom: float) -
 		var helmet_near: float = (1.0 - smoothstep(3.0, 29.0, foot.distance_to(game.unit_position))) * free_headlamp_strength
 		var direct := _prop_beam_light(foot-game.unit_position) if target.get("light_from_scene",false) else 0.0
 		var sprite_light: int = roundi(255.0*clampf(lantern_light*1.35+beam_light*beam_strength*1.7+maxf(helmet_near*0.72,direct),0.0,1.0))
+		if not on_floor and not mouth_sprite and target.get("light_from_scene",false) and not target.get("mounted_lamp",false):
+			lights.append(sprite_light)
+		prepared.append({"target":target, "low":low, "high":high, "light":sprite_light,
+			"raster":_prop_wall_index(room_id)})
+	if formations_active and geometry == _clip_geometry and not _clip_pixels.is_empty():
+		if lights != _clip_lights:
+			_refresh_clip_light(prepared, dims)
+			_clip_lights = lights
+		prop_clip_key = key
+		return {}
+	# Independent horizontal bands keep the original draw order within every
+	# texel. Workers only read the snapshot and own their pixel buffers.
+	# During a tremor most sprites can occupy just a few central rows.
+	# Distribute the projected work rather than giving each worker equal sky.
+	var workers := clampi(OS.get_processor_count()/2,1,6) if formations_active and dims.y >= 240 else 1
+	var boundaries := PackedInt32Array([0])
+	if workers > 1:
+		var costs := PackedInt32Array()
+		costs.resize(dims.y+1)
+		var total := dims.y * 8
+		for item in prepared:
+			var low: Vector2i = item.low
+			var high: Vector2i = item.high
+			var width := high.x-low.x
+			costs[low.y] += width
+			costs[high.y] -= width
+			total += width*(high.y-low.y)
+		var cost := 8
+		var accumulated := 0
+		for y in range(dims.y-1):
+			cost += costs[y]
+			accumulated += cost
+			if accumulated*workers*2 >= total*boundaries.size():
+				boundaries.append(y+1)
+	boundaries.append(dims.y)
+	var bands := boundaries.size()-1
+	var results: Array[Dictionary] = []
+	for i in bands: results.append({})
+	var draw_band := _raster_clip_band.bind(prepared,results,dims,screen_to_grid,zoom,zero,formations_active,boundaries)
+	var task := -1
+	if bands > 1:
+		task = WorkerThreadPool.add_group_task(draw_band,bands,workers,true,"Cave visibility")
+	else:
+		draw_band.call(0)
+	return {"task":task, "results":results, "dims":dims, "key":key, "geometry":geometry, "lights":lights}
+
+func _refresh_clip_light(prepared: Array[Dictionary], dims: Vector2i) -> void:
+	# Only lit rectangles write alpha. Painting dimmest first reproduces the
+	# per-texel maximum, even where overlapping lights fade or switch off.
+	var lit: Array[Dictionary] = []
+	for item in prepared:
+		var target: Dictionary = item.target
+		if target.get("light_from_scene",false) and not target.get("on_floor",false) and not target.get("mouth_sprite",false) and not target.get("mounted_lamp",false):
+			lit.append(item)
+	lit.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return a.light < b.light)
+	for item in lit:
+		var low: Vector2i = item.low
+		var high: Vector2i = item.high
+		var light: int = item.light
+		for y in range(low.y,high.y):
+			var row := y*dims.x
+			for i in range((row+low.x)*4+3,(row+high.x)*4,4):
+				_clip_pixels[i] = light
+	prop_clip_texture.update(Image.create_from_data(dims.x,dims.y,false,Image.FORMAT_RGBA8,_clip_pixels))
+
+func finish_prop_clip(batch: Dictionary) -> void:
+	if batch.is_empty(): return
+	if batch.task >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(batch.task)
+	var results: Array[Dictionary] = batch.results
+	var dims: Vector2i = batch.dims
+	var bands := results.size()
+	var pixels: PackedByteArray = results[0].pixels
+	var has_cutaway: bool = results[0].active
+	for i in range(1,bands):
+		pixels.append_array(results[i].pixels)
+		has_cutaway = has_cutaway or results[i].active
+	if has_cutaway:
+		var cutaway: PackedByteArray = results[0].cutaway
+		for i in range(1,bands): cutaway.append_array(results[i].cutaway)
+		var cutaway_image := Image.create_from_data(dims.x, dims.y, false, Image.FORMAT_R8, cutaway)
+		if object_occlusion_texture == null or Vector2i(object_occlusion_texture.get_size()) != dims:
+			object_occlusion_texture = ImageTexture.create_from_image(cutaway_image)
+		else:
+			object_occlusion_texture.update(cutaway_image)
+	# Updating an ImageTexture in place preserves the shader binding.
+	var binding := object_occlusion_texture if has_cutaway else null
+	if not _cutaway_initialized or binding != _cutaway_binding:
+		for mat in wall_fog_materials:
+			mat.set_shader_parameter("object_cutaway_enabled", has_cutaway)
+			if has_cutaway: mat.set_shader_parameter("object_cutaway_mask", binding)
+		_cutaway_binding = binding
+		_cutaway_initialized = true
+	var image := Image.create_from_data(dims.x,dims.y,false,Image.FORMAT_RGBA8,pixels)
+	if prop_clip_texture != null and Vector2i(prop_clip_texture.get_size()) == dims:
+		prop_clip_texture.update(image)
+	else:
+		prop_clip_texture = ImageTexture.create_from_image(image)
+		prop_clip_material.set_shader_parameter("wall_mask",prop_clip_texture)
+	prop_clip_key = batch.key
+	if formations_active:
+		_clip_geometry = batch.geometry
+		_clip_lights = batch.lights
+		_clip_pixels = pixels
+	else:
+		_clip_pixels.clear()
+
+static func _raster_clip_band(band: int, prepared: Array[Dictionary], results: Array[Dictionary], dims: Vector2i,
+		screen_to_grid: Vector2, zoom: float, zero: Vector2, oxide: bool, boundaries: PackedInt32Array) -> void:
+	var start := boundaries[band]
+	var end := boundaries[band+1]
+	var count := dims.x*(end-start)
+	var pixels := PackedByteArray()
+	pixels.resize(count*4)
+	var cutaway := PackedByteArray()
+	cutaway.resize(count)
+	var affected := PackedInt32Array()
+	var foreground := PackedByteArray()
+	var protected_pixels := PackedInt32Array()
+	var helper = preload("res://scripts/scenery_occlusion.gd")
+	var pixel_to_world: Vector2 = Vector2.ONE/(screen_to_grid*zoom)
+	for item in prepared:
+		var low: Vector2i = item.low
+		var high: Vector2i = item.high
+		low.y = maxi(low.y,start)
+		high.y = mini(high.y,end)
+		if high.y <= low.y: continue
+		var target: Dictionary = item.target
+		var raster: Dictionary = item.raster
+		var sprite_light: int = item.light
+		var raster_origin: Vector2i = raster.origin
+		var raster_size: Vector2i = raster.size
+		var raster_values: PackedFloat32Array = raster.values
+		var on_floor: bool = target.get("on_floor",false)
+		var can_reveal: bool = target.get("reveal_behind_wall", false)
+		var protect_foreground: bool = target.get("protect_mouth_foreground", false)
+		if protect_foreground and foreground.is_empty(): foreground.resize(count)
+		var upright: bool = target.get("upright", false)
+		var lamp_post: bool = target.get("lamp_post", false)
+		var mounted: bool = target.get("mounted_lamp", false)
+		# A stationary post should not punch a stippled hole through solid rock.
+		if lamp_post and oxide: can_reveal = false
+		var mouth_sprite: bool = target.get("mouth_sprite",false)
+		var lateral_mouth: bool = target.get("mouth_lateral_fit", false)
+		var foot: Vector2 = target.get("flat",Vector2.ZERO)
 		var projected_foot: Vector2 = helper.project(Vector3(foot.x,0.0,foot.y))
-		var screen_foot: Vector2 = game._world_to_screen(Vector2.ZERO) if on_floor else target.screen_foot
+		var screen_foot: Vector2 = zero if on_floor else target.screen_foot
 		var rect: Rect2 = target.screen_rect
 		var grid_center := rect.get_center() * screen_to_grid
 		var grid_radius := (rect.size * screen_to_grid * 0.5).max(Vector2.ONE)
-		var low := Vector2i((rect.position*screen_to_grid).floor()).max(Vector2i.ZERO)
-		var high := Vector2i((rect.end*screen_to_grid).ceil()).min(dims)
 		var projection_origin: Vector2 = projected_foot-screen_foot/zoom+pixel_to_world*0.5
 		var depth_bias: float = target.get("mouth_depth_bias",0.0)
 		var crown_forward: float = target.get("mouth_crown_forward",0.0)
@@ -1699,7 +2090,6 @@ func sync_prop_clip(game: CanvasItem, targets: Array[Dictionary], zoom: float) -
 			mouth_uv = Transform2D(inverse.x / screen_to_grid.x / bounds.size,
 				inverse.y / screen_to_grid.y / bounds.size, (inverse.origin - bounds.get_center()) / bounds.size)
 			mouth_step = mouth_uv.x
-		if high.x <= low.x or high.y <= low.y: continue
 		# Projection is separable. Compute each column once, including the
 		# horizontal part of the rectangular feather masks.
 		var lit: bool = not on_floor and not mouth_sprite and target.get("light_from_scene",false)
@@ -1712,24 +2102,53 @@ func sync_prop_clip(game: CanvasItem, targets: Array[Dictionary], zoom: float) -
 		for x in range(low.x,high.x):
 			var rx := roundi((projection_origin.x + float(x) * pixel_to_world.x) * 2.0) - raster_origin.x
 			columns[x] = rx if rx >= 0 and rx < raster_size.x else -1
+			if not lit and not protect_foreground: continue
 			var edge := absf((x+0.5-grid_center.x)/grid_radius.x)
 			if lit: soft_x[x] = roundi(255.0*(1.0-smoothstep(0.72,1.0,edge)))
 			if protect_foreground: protect_x[x] = roundi(255.0*(1.0-smoothstep(0.88,1.12,edge)))
 		for y in range(low.y,high.y):
 			var projected_y: float = projection_origin.y+float(y)*pixel_to_world.y
 			var height: float = (projected_foot.y-projected_y)/helper.COS_ELEVATION
-			var depth: float = foot.y*helper.COS_ELEVATION+height*helper.SIN_ELEVATION
-			if on_floor: depth = projected_y*helper.COS_ELEVATION/helper.SIN_ELEVATION
-			var row_bias: float = depth_bias + 15.0*crown_forward*smoothstep(2.0,18.0,height)
 			var raster_y := roundi(projected_y * 2.0) - raster_origin.y
 			var raster_row := raster_y * raster_size.x
 			var row_in_raster := raster_y >= 0 and raster_y < raster_size.y
-			if not row_in_raster and on_floor and not protect_foreground and not mouth_sprite: continue
-			var row := y*dims.x
+			var row := (y-start)*dims.x
+			# Floor decals only write depth. Skip the sprite and arch work entirely.
+			if on_floor:
+				if not row_in_raster: continue
+				var threshold: float = projected_y*helper.COS_ELEVATION/helper.SIN_ELEVATION+0.35
+				for x in range(low.x,high.x):
+					var rx := columns[x]
+					if rx >= 0 and raster_values[raster_row+rx] > threshold:
+						pixels[(row+x)*4] = 255
+				continue
+			var depth: float = foot.y*helper.COS_ELEVATION+height*helper.SIN_ELEVATION
+			if mouth_sprite:
+				var row_bias: float = depth_bias + 15.0*crown_forward*smoothstep(2.0,18.0,height)
+				var local := mouth_uv * Vector2(float(low.x) + 0.5, float(y) + 0.5)
+				for x in range(low.x,high.x):
+					var radius := local.length()
+					local += mouth_step
+					if radius >= 0.62: continue
+					var rx := columns[x]
+					var wall_depth: float = raster_values[raster_row+rx] if row_in_raster and rx >= 0 else -INF
+					var index := (row+x)*4
+					# The arch blends only depth and light. In clear air both
+					# stay zero unless a previous sprite wrote to this texel.
+					var separation := wall_depth - depth - row_bias
+					if separation <= 0.35 and pixels[index] == 0 and pixels[index+1] == 0: continue
+					var influence := 1.0 - smoothstep(0.35, 0.62, radius)
+					var covered := smoothstep(0.35, 2.6, separation)
+					if lateral_mouth:
+						var rim := 1.0 - smoothstep(0.40, 0.59, radius)
+						covered *= 1.0 - rim * 0.90
+						influence = maxf(influence, rim)
+					pixels[index] = roundi(lerpf(float(pixels[index]), covered * 255.0, influence))
+					pixels[index + 1] = roundi(float(pixels[index + 1]) * (1.0 - influence))
+				continue
 			var edge_y := absf((y+0.5-grid_center.y)/grid_radius.y)
 			var soft_y := roundi(255.0*(1.0-smoothstep(0.72,1.0,edge_y))) if lit else 0
 			var protect_y := roundi(255.0*(1.0-smoothstep(0.88,1.12,edge_y))) if protect_foreground else 0
-			var local := mouth_uv * Vector2(float(low.x) + 0.5, float(y) + 0.5)
 			# Narrow the override between the lantern head and the pedestal.
 			var post_row := lamp_post and height > 2.5 and height < 8.0
 			var visible_width := maxf(0.9*zoom*screen_to_grid.x,1.5) if post_row else grid_radius.x
@@ -1743,7 +2162,7 @@ func sync_prop_clip(game: CanvasItem, targets: Array[Dictionary], zoom: float) -
 				if lit:
 					pixels[index+1] = maxi(pixels[index+1],mini(soft_x[x],soft_y))
 					pixels[index+3] = maxi(pixels[index+3],sprite_light)
-				elif not on_floor and not mouth_sprite:
+				else:
 					pixels[index+2] = 255
 				var raster_x := columns[x]
 				var wall_depth: float = raster_values[raster_row+raster_x] if row_in_raster and raster_x >= 0 else -INF
@@ -1758,26 +2177,12 @@ func sync_prop_clip(game: CanvasItem, targets: Array[Dictionary], zoom: float) -
 					var mask_index := row+x
 					if protection > 0 and foreground[mask_index] == 0: protected_pixels.append(mask_index)
 					foreground[mask_index] = maxi(foreground[mask_index], protection)
-				if mouth_sprite:
-					var radius := local.length()
-					local += mouth_step
-					if radius >= 0.62: continue
-					var influence := 1.0 - smoothstep(0.35, 0.62, radius)
-					var covered := smoothstep(0.35, 2.6, wall_depth - depth - row_bias)
-					if lateral_mouth:
-						# Let the rim stay in front of its own side wall. Fade
-						# the override near the edge where it meets the rock.
-						var rim := 1.0 - smoothstep(0.40, 0.59, radius)
-						covered *= 1.0 - rim * 0.90
-						influence = maxf(influence, rim)
-					pixels[index] = roundi(lerpf(float(pixels[index]), covered * 255.0, influence))
-					pixels[index + 1] = roundi(float(pixels[index + 1]) * (1.0 - influence))
-				elif wall_depth > depth + 0.35:
+				if wall_depth > depth + 0.35:
 					pixels[index] = 255
 					if can_reveal:
 						var distance := ((Vector2(x, y) + Vector2(0.5, 0.5) - grid_center) / grid_radius).length()
 						var reveal := roundi(255.0 * (1.0 - smoothstep(0.70, 1.20, distance)))
-						var mask_index := y * dims.x + x
+						var mask_index := row + x
 						if reveal > 0 and cutaway[mask_index] == 0: affected.append(mask_index)
 						cutaway[mask_index] = maxi(cutaway[mask_index], reveal)
 	# Preserve some rock over the recovered sprites so the foreground remains legible.
@@ -1786,26 +2191,14 @@ func sync_prop_clip(game: CanvasItem, targets: Array[Dictionary], zoom: float) -
 		for i in affected:
 			var index := i * 4
 			pixels[index] = mini(pixels[index], 255 - roundi(float(cutaway[i]) * 0.74))
-		var cutaway_image := Image.create_from_data(dims.x, dims.y, false, Image.FORMAT_R8, cutaway)
-		if object_occlusion_texture == null or Vector2i(object_occlusion_texture.get_size()) != dims:
-			object_occlusion_texture = ImageTexture.create_from_image(cutaway_image)
-		else:
-			object_occlusion_texture.update(cutaway_image)
 	# Floor and mouth targets share the canvas mask. They must not punch a
 	# horizontal hole through a foreground subject that is drawn after them.
 	for i in protected_pixels:
 		var index := i * 4
 		pixels[index] = mini(pixels[index], 255 - roundi(float(foreground[i]) * 0.95))
-	for mat in wall_fog_materials:
-		mat.set_shader_parameter("object_cutaway_enabled", has_cutaway)
-		if has_cutaway: mat.set_shader_parameter("object_cutaway_mask", object_occlusion_texture)
-	var image := Image.create_from_data(dims.x,dims.y,false,Image.FORMAT_RGBA8,pixels)
-	if prop_clip_texture != null and Vector2i(prop_clip_texture.get_size()) == dims:
-		prop_clip_texture.update(image)
-	else:
-		prop_clip_texture = ImageTexture.create_from_image(image)
-		prop_clip_material.set_shader_parameter("wall_mask",prop_clip_texture)
-	prop_clip_key = key
+	results[band].pixels = pixels
+	results[band].cutaway = cutaway
+	results[band].active = has_cutaway
 
 func _cover_texture(game: Node, profile: int, seed: int) -> Texture2D:
 	var variant: int = 1+posmod(seed,3)
@@ -1832,12 +2225,18 @@ func _classic_floor_map(game: Node, room_id: int) -> Dictionary:
 		for x in range(dims.x):
 			var wp: Vector2 = origin + Vector2(x,y) * step
 			var shade: Color = game._oxide_floor_sample(wp, room)
+			# Alpha stores wall contact, including cutouts at gallery thresholds.
+			var contact := shade.a
 			if biome in [4, 7]:
 				var value := shade.get_luminance()
 				shade = Color(value, value * 0.98, value * 1.035) if biome == 4 else Color(value * 0.96, value, value * 1.035)
 			elif biome == 10:
 				var value := shade.get_luminance()
 				shade = Color(value * 1.02, value * 1.02, value * 0.96)
+			elif biome != 1:
+				var value := shade.get_luminance()
+				shade = Color(value,value,value)
+			shade.a = contact
 			img.set_pixel(x,y,shade)
 	var data: Dictionary = {"texture":ImageTexture.create_from_image(img),"origin":origin - Vector2.ONE * step * 0.5,"extent":Vector2(dims)*step}
 	classic_floor_maps[room_id] = data
@@ -1859,6 +2258,9 @@ func _sync_classic_floor(game: Node) -> void:
 		10:
 			active_tint = Vector3(1.0, 1.04, 0.96)
 			distant_tint = Vector3(0.83, 0.89, 0.79)
+		13,16,19,20:
+			active_tint = Vector3.ONE
+			distant_tint = Vector3.ONE * 0.84
 	# Keep the entrance floor continuous as the explorer crosses the contour.
 	# Blend by distance so that pausing or reversing follows the same curve.
 	var approaches := {}
@@ -1875,13 +2277,39 @@ func _sync_classic_floor(game: Node) -> void:
 	for room_id in classic_floor_materials:
 		var mat: ShaderMaterial = classic_floor_materials[room_id]
 		var weight: float = 1.0 if int(room_id) == occupied else approaches.get(room_id, 0.0)
-		mat.set_shader_parameter("room_tint", distant_tint.lerp(active_tint, weight))
+		var tint := distant_tint.lerp(active_tint, weight)
+		if _floor_tints.get(room_id) == tint: continue
+		_floor_tints[room_id] = tint
+		mat.set_shader_parameter("room_tint", tint)
 
-func _oxide_wall_detail() -> Texture2D:
+func _select_stone(biome: int) -> void:
+	_stone_biome = biome
+	wall_detail_texture = null
+	_step_strata = null
+	classic_floor_maps.clear()
+	_strata = OXIDE_STRATA
+	# Derive relief from the local painting once per stratum. It affects
+	# shading and footprints only, so the geometry key stays independent.
+	if biome != 1:
+		var source := BIOME_ART.material_texture(biome,"paret",1)
+		if source != null:
+			var height := source.get_image()
+			if height != null and (not height.is_compressed() or height.decompress() == OK):
+				height.clear_mipmaps()
+				height.convert(Image.FORMAT_L8)
+				var bytes := height.get_data()
+				height.set_data(height.get_width(),height.get_height(),false,Image.FORMAT_R8,bytes)
+				_strata = ImageTexture.create_from_image(height)
+	if track_batch != null:
+		var ink := track_batch.mesh.surface_get_material(0) as ShaderMaterial
+		ink.set_shader_parameter("strata_map",_strata)
+
+func _wall_detail() -> Texture2D:
 	# Còpia compartida amb nivells de detall. La textura del mode original
 	# manté els seus paràmetres d'importació i de mostreig.
 	if wall_detail_texture == null:
-		var source := preload("res://assets/biomes/oxidized/textures/paret_01.png")
+		var source := BIOME_ART.material_texture(_stone_biome,"paret",1)
+		if source == null: return null
 		var pixels := source.get_image()
 		if pixels == null or pixels.is_empty(): return null
 		if pixels.is_compressed() and pixels.decompress() != OK: return null
@@ -1970,13 +2398,60 @@ func _bind_rock_deposits(mat: ShaderMaterial, room_id: int) -> void:
 	feet.resize(16)
 	mat.set_shader_parameter("deposit_feet",feet)
 
+func _sync_render_sectors() -> void:
+	# Keep the cached mesh intact for collision, wall indices and inspection.
+	# Give the renderer tight bounds per room/gallery for camera and light culling.
+	var source: ArrayMesh = mesh_node.mesh
+	if formations_active and sector_nodes.is_empty():
+		# Godot 4.8 serialized buffers preserve the original normals and UVs.
+		# Fall back to the source if a future version changes that layout.
+		var surfaces: Variant = source.get("_surfaces")
+		if not surfaces is Array or surfaces.size() != source.get_surface_count(): return
+		var first := 0
+		while first < surfaces.size():
+			var prefix := source.surface_get_name(first).rsplit(":",true,1)[0] + ":"
+			var end := first+1
+			while end < surfaces.size() and source.surface_get_name(end).begins_with(prefix):
+				end += 1
+			var part := ArrayMesh.new()
+			part.set("_surfaces",surfaces.slice(first,end))
+			if part.get_surface_count() != end-first:
+				for previous in sector_nodes: previous.free()
+				sector_nodes.clear()
+				return
+			var sector := MeshInstance3D.new()
+			sector.mesh = part
+			vp.add_child(sector)
+			sector_nodes.append(sector)
+			first = end
+	if sector_nodes.is_empty(): return
+	var index := 0
+	for sector in sector_nodes:
+		for local in sector.mesh.get_surface_count():
+			sector.set_surface_override_material(local,mesh_node.get_surface_override_material(index))
+			index += 1
+	mesh_node.hide()
+
 func _apply_materials(animated := false) -> void:
 	if mesh_node.mesh == null or not is_instance_valid(_last_game): return
 	fog_materials.clear()
+	_base_uniforms.clear()
+	_mineral_uniforms.clear()
+	_beam_uniforms.clear()
+	_lamp_mode = -1
+	_mouth_strength = -1.0
+	_closed_gallery_state.clear()
+	_floor_trail_state.clear()
+	_floor_tints.clear()
+	_gallery_exposures.clear()
+	_wall_passage_state.clear()
+	_cutaway_binding = null
+	_cutaway_initialized = false
 	fog_applied_state.clear()
 	gallery_fog_materials.clear()
 	wall_fog_materials.clear()
 	prop_clip_key = -1
+	_clip_pixels.clear()
 	gallery_shell_materials.clear()
 	gallery_opening_radii.clear()
 	gallery_floor_materials.clear()
@@ -1994,6 +2469,11 @@ func _apply_materials(animated := false) -> void:
 	var biome: int = _last_game._biome_at_depth(_last_game.current_level)
 	var cool := biome in [4, 7] and not diagnostic and not helmet_mode
 	var gardens := biome == 10 and not diagnostic and not helmet_mode
+	var core_stone := biome == 20 and not diagnostic and not helmet_mode
+	var amber := biome == 19 and not diagnostic and not helmet_mode
+	var organic := biome == 16 and not diagnostic and not helmet_mode
+	var thermal := biome == 13 and not diagnostic and not helmet_mode
+	var ice := biome == 7 and not diagnostic and not helmet_mode
 	var slice_start := Time.get_ticks_msec()
 	for i in range(mesh_node.mesh.get_surface_count()):
 		if animated and Time.get_ticks_msec()-slice_start >= 7:
@@ -2003,7 +2483,7 @@ func _apply_materials(animated := false) -> void:
 		if parts.size() != 3: continue
 		var surface: int = int(parts[2])
 		var tex: Texture2D = _surface_texture(_last_game,parts[0],int(parts[1]),surface)
-		var classic: bool = surface == 0 and parts[0] == "room" and not helmet_mode and not diagnostic and biome in [1, 4, 7, 10]
+		var classic: bool = surface == 0 and parts[0] == "room" and not helmet_mode and not diagnostic and BIOME_ART.PROFILES.has(biome)
 		if classic and biome == 1: tex = _last_game._oxide41_pixel_floor(tex)
 		var period: float = 1.0/0.035
 		if surface == 0 and tex != null:
@@ -2019,11 +2499,12 @@ func _apply_materials(animated := false) -> void:
 			mat = ShaderMaterial.new()
 			mat.shader = CLASSIC_FLOOR_SHADER if classic else (wall_fog_shader if surface != 0 else FOG_SHADER)
 			if formations_active and surface == 0 and not diagnostic:
-				var ground: Texture2D = _last_game._oxide41_pixel_floor(_last_game._get_cave_room_floor_texture(0))
+				var ground: Texture2D = _last_game._get_cave_room_floor_texture(0)
+				if biome == 1: ground = _last_game._oxide41_pixel_floor(ground)
 				mat.set_shader_parameter("threshold_ground",ground)
 				if classic:
 					mat.set_shader_parameter("gallery_background",world_env.background_color)
-					mat.set_shader_parameter("strata_map",OXIDE_STRATA)
+					mat.set_shader_parameter("strata_map",_strata)
 				mat.set_shader_parameter("threshold_scale",_last_game._floor_material_uv(Vector2.RIGHT,ground).x)
 			if gallery and formations_active and not diagnostic:
 				# Same geology on both sides, floor and crown, including cache hits.
@@ -2035,6 +2516,12 @@ func _apply_materials(animated := false) -> void:
 					mat.set_shader_parameter("talus_mask",ImageTexture.create_from_image(mask))
 					mat.set_shader_parameter("talus_bounds",data.bounds)
 				var link: Dictionary = _last_game.world.corridors[index]
+				if gardens or cool or thermal or organic or amber or core_stone:
+					# Keep the wall painting down at the banks and carry its detail
+					# onto the floor. The arch above uses the native roof painting.
+					var roof_seed := hash([_last_game.world.seed,_last_game.current_level,int(link.id),"roof"])
+					var detail_tex := _cover_texture(_last_game,biome,roof_seed) if gallery_shell else room_wall_texture(_last_game,int(link.a))
+					mat.set_shader_parameter("garden_layer",detail_tex)
 				if gallery_shell:
 					var beds := PackedVector4Array()
 					var traits := PackedVector4Array()
@@ -2057,7 +2544,7 @@ func _apply_materials(animated := false) -> void:
 				mat.set_shader_parameter("bedding",Vector4(stone.dip.x,stone.dip.y,stone.spacing,stone.phase))
 				mat.set_shader_parameter("bed_contrast",stone.bedding)
 				mat.set_shader_parameter("fracture",stone.fracture)
-				mat.set_shader_parameter("strata_map",OXIDE_STRATA)
+				mat.set_shader_parameter("strata_map",_strata)
 				mat.set_shader_parameter("gallery_mist", true)
 				mat.set_shader_parameter("gallery_background", world_env.background_color)
 			if classic:
@@ -2066,7 +2553,7 @@ func _apply_materials(animated := false) -> void:
 				mat.set_shader_parameter("weather_map",data.texture)
 				mat.set_shader_parameter("weather_origin",data.origin)
 				mat.set_shader_parameter("weather_extent",data.extent)
-				mat.set_shader_parameter("wall_contact", biome == 1)
+				mat.set_shader_parameter("wall_contact", biome == 1 or formations_active)
 				mat.set_shader_parameter("rock_apron", outcrops_active)
 				if formations_active:
 					_bind_rock_deposits(mat,room_id)
@@ -2087,11 +2574,25 @@ func _apply_materials(animated := false) -> void:
 						mat.set_shader_parameter("fault_plane",Vector4(profile.dip.normalized().x,profile.dip.normalized().y,profile.spacing,profile.phase))
 						mat.set_shader_parameter("fault_strength",profile.fracture)
 						mat.set_shader_parameter("trail_hub",_last_game.world.caves[room_id].position)
-				mat.set_shader_parameter("preserve_floor_colour", gardens or biome == 4)
-				mat.set_shader_parameter("vary_floor_pattern", biome in [1, 4])
+				mat.set_shader_parameter("preserve_floor_colour", biome != 1)
+				mat.set_shader_parameter("vary_floor_pattern", biome in [1, 4, 10])
 				classic_floor_materials[room_id] = mat
 			var tint: Color = [Color("77b891"),Color("b67b50"),Color("628dc2"),Color("ad8acb")][surface] if diagnostic else Color.WHITE
 			mat.set_shader_parameter("rock_texture",tex)
+			if ice and not classic:
+				mat.set_shader_parameter("glacial_ice",true)
+			elif cool and biome == 4 and not classic:
+				mat.set_shader_parameter("crystal_facets",true)
+			elif core_stone:
+				mat.set_shader_parameter("core_rock",true)
+			elif amber:
+				mat.set_shader_parameter("amber_rock",true)
+			elif organic:
+				mat.set_shader_parameter("organic_rock",true)
+			elif thermal:
+				mat.set_shader_parameter("thermal_rock",true)
+			if gardens and (classic or surface != 0 or gallery_floor):
+				mat.set_shader_parameter("garden_growth",true)
 			mat.set_shader_parameter("use_texture",not diagnostic and tex != null)
 			mat.set_shader_parameter("floor_surface",surface == 0)
 			if foreground_enabled and outcrops_active and profile != null:
@@ -2104,7 +2605,7 @@ func _apply_materials(animated := false) -> void:
 					foreground_materials[id] = []
 				foreground_materials[id].append(mat)
 			if surface != 0:
-				mat.set_shader_parameter("oxide_wall_lighting", biome == 1 and not diagnostic)
+				mat.set_shader_parameter("oxide_wall_lighting", (biome == 1 or formations_active) and not diagnostic)
 			mat.set_shader_parameter("cool_material", cool)
 			if cool:
 				mat.set_shader_parameter("cool_portal_colour", cool_portal_colour(biome))
@@ -2113,16 +2614,17 @@ func _apply_materials(animated := false) -> void:
 			if not helmet_mode and not diagnostic and not gallery and surface == 1:
 				mat.set_shader_parameter("wall_bounce",0.92)
 			mat.set_shader_parameter("texture_scale",1.0/period)
-			if not diagnostic and not helmet_mode and surface != 0 and biome == 1:
+			if not diagnostic and not helmet_mode and surface != 0 and (biome == 1 or geology_active):
+				mat.set_shader_parameter("local_stone",biome != 1)
 				if not gallery or blocks_active:
-					mat.set_shader_parameter("strata_map", OXIDE_STRATA)
+					mat.set_shader_parameter("strata_map", _strata)
 					mat.set_shader_parameter("strata_strength", 0.72 if surface == 1 else 0.42)
 					mat.set_shader_parameter("block_relief", blocks_active)
 					mat.set_shader_parameter("outcrops", outcrops_active)
 					mat.set_shader_parameter("faceted_wall", facets_active and not gallery and surface == 1)
 					mat.set_shader_parameter("blend_foot",foot_blocks_active and not gallery and surface == 1)
 					if outcrops_active and wall_detail_enabled:
-						var detail := _oxide_wall_detail()
+						var detail := _wall_detail()
 						if detail != null:
 							mat.set_shader_parameter("wall_grain", detail)
 							var pixel_wall := pixel_wall_enabled and foot_blocks_active and not gallery and surface in [1,2]
@@ -2160,16 +2662,14 @@ func _apply_materials(animated := false) -> void:
 						mat.set_shader_parameter("fracture", profile.fracture)
 				mat.set_shader_parameter("texture_scale",0.0115)
 				mat.set_shader_parameter("rock_detail",0.16)
-				mat.set_shader_parameter("stone_grade",0.28)
-				tint = Color(1.07,0.82,0.73)
+				if biome == 1:
+					mat.set_shader_parameter("stone_grade",0.28)
+					tint = Color(1.07,0.82,0.73)
 			elif cool and surface != 0:
 				mat.set_shader_parameter("texture_scale", 0.0105 if biome == 4 else 0.012)
 				if biome == 4:
 					mat.set_shader_parameter("rock_detail",0.20)
 				tint = Color(0.96, 0.94, 1.05) if biome == 4 else Color(0.88, 0.98, 1.08)
-			elif gardens and surface != 0:
-				mat.set_shader_parameter("texture_scale", 0.013)
-				tint = Color(1.02, 1.08, 0.94)
 			mat.set_shader_parameter("tint",tint)
 			mat.set_shader_parameter("glow",Vector3.ZERO)
 			material_pool[key] = mat
@@ -2178,6 +2678,23 @@ func _apply_materials(animated := false) -> void:
 			if gallery_floor: gallery_floor_materials[int(parts[1])] = mat
 			if surface != 0:
 				wall_fog_materials.append(mat)
+				if formations_active and not helmet_mode and not diagnostic and not gallery and profile != null:
+					var throats := PackedVector4Array()
+					for opening in room_mouths(_last_game,int(parts[1])):
+						var axis: Vector2 = opening.direction.normalized()
+						if absf(axis.x)<0.72: continue
+						var at: Vector2 = opening.position
+						var center: Vector2 = _last_game.world.caves[int(parts[1])].position
+						# Let the inner end follow the room instead of extending
+						# a straight notch along a tangent into another wall.
+						var approach := (at-center).limit_length(82.0)
+						if approach.length_squared()<1.0: continue
+						throats.append(Vector4(at.x,at.y,approach.x,approach.y))
+						if throats.size()==12: break
+					if not throats.is_empty():
+						mat.set_shader_parameter("throat_count",throats.size())
+						throats.resize(12)
+						mat.set_shader_parameter("side_throats",throats)
 				mat.set_shader_parameter("explorer_cutaway",formations_active and not gallery_floor)
 			if gallery_shell:
 				var corridor_index: int = int(parts[1])
@@ -2185,6 +2702,7 @@ func _apply_materials(animated := false) -> void:
 					gallery_shell_materials[corridor_index] = []
 				gallery_shell_materials[corridor_index].append(mat)
 		mesh_node.set_surface_override_material(i,mat)
+	_sync_render_sectors()
 
 func _entrance_exposure(game: Node, corridor_id: int) -> float:
 	if fog_test_off or game.dev_mode or diagnostic or open_gallery_floors.has(corridor_id): return 1.0
@@ -2193,11 +2711,13 @@ func _entrance_exposure(game: Node, corridor_id: int) -> float:
 func _sync_gallery_cutaway(game: Node) -> void:
 	gallery_opening_radii.clear()
 	if gallery_shell_materials.is_empty(): return
+	var local_spill: bool = not diagnostic and not helmet_mode and game._biome_at_depth(game.current_level) in [4,7,10,13,16,19,20]
 	var player: Vector2 = game.unit_position
 	var room_id: int = -1 if diagnostic else game._cave_at_position(player)
 	var outside_room: bool = not diagnostic and room_id < 0
 	var open_floors: Dictionary = {}
 	var passage := Vector3.ZERO
+	var front_lip := false
 	var lane := Vector4.ZERO
 	var ends := Vector4.ZERO
 	var nearest := INF
@@ -2245,6 +2765,16 @@ func _sync_gallery_cutaway(game: Node) -> void:
 					var weight := 1.0-smoothstep(12.0,27.0,player.distance_to(mouth))
 					if weight > passage.z:
 						passage = Vector3(mouth.x,mouth.y,weight)
+						var axis: Vector2 = corridor.direction_a if mouth == corridor.exit_a else corridor.direction_b
+						front_lip = local_spill and axis.y > 0.0
+		# With zero radius the shader ignores the player's coordinates.
+		# Always send the first closed frame to clear the previous opening.
+		if formations_active and not helmet_mode and radius == 0.0:
+			var hidden := not (show_all or explored)
+			if _closed_gallery_state.get(index) == hidden: continue
+			_closed_gallery_state[index] = hidden
+		else:
+			_closed_gallery_state.erase(index)
 		var fixture := Vector4.ZERO
 		if gallery_floor_materials.has(index):
 			var floor_mat: ShaderMaterial = gallery_floor_materials[index]
@@ -2252,13 +2782,25 @@ func _sync_gallery_cutaway(game: Node) -> void:
 			if formations_active:
 				# The strip axis carries the opening radius. A zero axis clears
 				# the contact shadow when the roof closes or the lamp is absent.
+				var first := Vector2(1e5,1e5)
+				var second := first
 				if radius > 0.0 and not diagnostic:
 					var closest := radius*0.88+10.0
 					for site in game._gallery_light_sites(corridor):
 						var distance := player.distance_to(site.position)
-						if distance >= closest or not game._gallery_lamp_installed(corridor,site.index): continue
+						if distance >= (110.0 if local_spill else closest) or not game._gallery_lamp_installed(corridor,site.index): continue
+						# Keep the indirect light anchored to installed lamps on either
+						# side of the bend, including those outside the roof opening.
+						if local_spill and distance < player.distance_to(second):
+							second = site.position
+							if distance < player.distance_to(first):
+								second = first
+								first = site.position
+						if distance >= closest: continue
 						closest = distance
 						fixture = Vector4(site.position.x,site.position.y,site.direction.x*radius,site.direction.y*radius)
+				if local_spill:
+					floor_mat.set_shader_parameter("nearby_strips",Vector4(first.x,first.y,second.x,second.y))
 				floor_mat.set_shader_parameter("floor_strip",fixture)
 		var cutaway := Vector3(player.x,player.y,radius)
 		for mat in gallery_shell_materials[index]:
@@ -2269,9 +2811,16 @@ func _sync_gallery_cutaway(game: Node) -> void:
 	if formations_active:
 		for index in gallery_floor_materials:
 			var id: int = game.world.corridors[index].id
-			gallery_floor_materials[index].set_shader_parameter("entrance_exposure",_entrance_exposure(game,id))
+			var exposure := _entrance_exposure(game,id)
+			if _gallery_exposures.get(index) == exposure: continue
+			_gallery_exposures[index] = exposure
+			gallery_floor_materials[index].set_shader_parameter("entrance_exposure",exposure)
+		var wall_state := [passage,lane,ends,front_lip]
+		if _wall_passage_state == wall_state: return
+		_wall_passage_state = wall_state
 		for mat in wall_fog_materials:
 			mat.set_shader_parameter("passage",passage)
+			if local_spill: mat.set_shader_parameter("front_lip_clearance",front_lip)
 			mat.set_shader_parameter("gallery_lane",lane)
 			mat.set_shader_parameter("lane_ends",ends)
 
@@ -2305,17 +2854,28 @@ func _sync_3d_fog(game: Node) -> void:
 			fog_applied_state = [false]
 		return
 	if enabled:
-		var key: int = hash([signature,helmet_mode,dims,cell,revealed,game.explored_caves.keys(),game.completed_gallery_traces,game.walked_gallery_spans,game.current_cave_id,game.selected_cave,open_gallery_floors])
-		if not fog_valid or key != fog_key:
+		# Walking along an already revealed passage changes the gallery trace
+		# independently of the room mask.
+		var rooms_key := hash([signature,helmet_mode,dims,cell,revealed,game.explored_caves.keys()])
+		var key: int = hash([rooms_key,game.completed_gallery_traces,game.walked_gallery_spans,game.current_cave_id,game.selected_cave,open_gallery_floors])
+		if not fog_valid or rooms_key != room_fog_key:
 			var pixels := PackedByteArray()
 			pixels.resize(dims.x*dims.y)
 			# One-cell margin prevents the grid edge cutting a revealed gallery.
-			for y in range(dims.y):
-				for x in range(dims.x):
-					if revealed[y*dims.x+x] == 0: continue
-					for yy in range(maxi(0,y-1),mini(dims.y,y+2)):
-						for xx in range(maxi(0,x-1),mini(dims.x,x+2)):
-							pixels[yy*dims.x+xx] = 255
+			# The discovery grid stores 0/1. Widen contiguous runs once, rather
+			# than visiting the same nine neighbours for each known cell.
+			var first := revealed.find(1)
+			while first >= 0:
+				var y := floori(float(first)/dims.x)
+				var row := y*dims.x
+				var end := revealed.find(0,first)
+				if end < 0 or end > row+dims.x: end = row+dims.x
+				var left := maxi(0,first-row-1)
+				var right := mini(dims.x,end-row+1)
+				for yy in range(maxi(0,y-1),mini(dims.y,y+2)):
+					var offset := yy*dims.x
+					for i in range(offset+left,offset+right): pixels[i] = 255
+				first = revealed.find(1,end) if end < revealed.size() else -1
 			# Fully discovered rooms include their outer rock thickness, not just floor.
 			for room in game.world.caves:
 				if not game.explored_caves.has(room.id): continue
@@ -2326,13 +2886,17 @@ func _sync_3d_fog(game: Node) -> void:
 				fog_texture = ImageTexture.create_from_image(image)
 			else:
 				fog_texture.update(image)
+			room_fog_key = rooms_key
+		if not fog_valid or key != fog_key:
 			if not helmet_mode:
 				gallery_fog_texture = _build_gallery_fog(game,dims,cell)
 			fog_size = dims
 			fog_cell = cell
 			fog_key = key
 			fog_valid = true
-	var applied_state: Array = [enabled and fog_valid, fog_key, helmet_mode]
+	# ImageTexture.update retains the GPU texture. Rebind only on a change
+	# of texture, extent or mode, not on every new step in the same tunnel.
+	var applied_state: Array = [enabled and fog_valid, fog_texture, gallery_fog_texture, fog_size, fog_cell, helmet_mode]
 	if applied_state == fog_applied_state: return
 	fog_applied_state = applied_state
 	if formations_active and enabled and fog_valid:
@@ -2371,11 +2935,59 @@ func _build_gallery_fog(game: Node, dims: Vector2i, cell: float) -> ImageTexture
 	# R retains the exact discovery mask. G only shades the last visible
 	# stretch in Oxidized Caves, independently of the edge discard.
 	var channels := 2 if formations_active else 1
-	pixels.resize(dims.x*dims.y*channels)
+	# Compose the active tunnel last. Both channels use max, so overlaps are
+	# order independent. Never accumulate old explored spans into a new mask.
+	var routes := {}
+	var stable: Array[Dictionary] = []
+	var active: Dictionary = {}
+	var keys := {}
 	for corridor in game.world.corridors:
+		var spans := _gallery_preview_spans(game,corridor)
+		routes[corridor.id] = spans
+		if formations_active:
+			var route_key := hash([spans,game.completed_gallery_traces.has(corridor.id)])
+			keys[corridor.id] = route_key
+			if gallery_span_keys.has(corridor.id) and route_key != gallery_span_keys[corridor.id]:
+				changing_gallery = corridor.id
+	# A discovery cell or a new walking sample can leave the clipped spans
+	# unchanged. Avoid both the raster pass and a redundant GPU upload.
+	var image_key := [signature,dims,cell,keys]
+	if formations_active and gallery_image_key == image_key and gallery_fog_texture != null:
+		return gallery_fog_texture
+	gallery_span_keys = keys
+	gallery_image_key = []
+	for corridor in game.world.corridors:
+		if formations_active and corridor.id == changing_gallery:
+			active = corridor
+		else:
+			stable.append(corridor)
+	if not active.is_empty():
+		keys = keys.duplicate()
+		keys.erase(changing_gallery)
+		var background_key := [signature,dims,cell,changing_gallery,keys]
+		if background_key != gallery_background_key:
+			gallery_background.resize(dims.x*dims.y*channels)
+			gallery_background.fill(0)
+			_raster_gallery_fog(game,dims,cell,channels,gallery_background,stable,routes)
+			gallery_background_key = background_key
+		pixels = gallery_background.duplicate()
+		_raster_gallery_fog(game,dims,cell,channels,pixels,[active],routes)
+	else:
+		pixels.resize(dims.x*dims.y*channels)
+		_raster_gallery_fog(game,dims,cell,channels,pixels,stable,routes)
+	var format := Image.FORMAT_RG8 if formations_active else Image.FORMAT_R8
+	var image := Image.create_from_data(dims.x,dims.y,false,format,pixels)
+	if gallery_fog_texture != null and Vector2i(gallery_fog_texture.get_size()) == dims and gallery_fog_texture.get_format() == format:
+		gallery_fog_texture.update(image)
+		if formations_active: gallery_image_key = image_key
+		return gallery_fog_texture
+	return ImageTexture.create_from_image(image)
+
+func _raster_gallery_fog(game: Node, dims: Vector2i, cell: float, channels: int, pixels: PackedByteArray, corridors: Array[Dictionary], routes: Dictionary) -> void:
+	for corridor in corridors:
 		var width: float = maxf(float(corridor.get("width_a",corridor.width)),float(corridor.get("width_b",corridor.width)))
 		var half_width: float = width*GALLERY_WIDTH_SCALE*0.5 + cell
-		for span in _gallery_preview_spans(game, corridor):
+		for span: PackedVector2Array in routes[corridor.id]:
 			if span.size() < 2: continue
 			# Fade only the unexplored ends, measured along the entire curved
 			# span. Never extend the mask beyond the existing discovery bounds.
@@ -2397,7 +3009,12 @@ func _build_gallery_fog(game: Node, dims: Vector2i, cell: float) -> ImageTexture
 				var length: float = a.distance_to(b)
 				var bounds: Rect2 = Rect2(a,Vector2.ZERO).expand(b).grow(half_width)
 				for y in range(maxi(0,floori(bounds.position.y/cell)),mini(dims.y,ceili(bounds.end.y/cell))):
+					var row := y*dims.x
 					for x in range(maxi(0,floori(bounds.position.x/cell)),mini(dims.x,ceili(bounds.end.x/cell))):
+						var index := (row+x)*channels
+						# Both channels compose by maximum. A fully visible cell
+						# cannot be changed by an overlapping bend or threshold.
+						if pixels[index] == 255 and (channels == 1 or pixels[index+1] == 255): continue
 						var delta := (Vector2(x,y)+Vector2(0.5,0.5))*cell-a
 						var along: float = delta.dot(axis)
 						var lateral := absf(delta.cross(axis))
@@ -2414,17 +3031,10 @@ func _build_gallery_fog(game: Node, dims: Vector2i, cell: float) -> ImageTexture
 								remaining -= flank * flank * falloff * 0.85 * (1.0 - smoothstep(0.0, falloff, remaining))
 								# The fog shader maps mask values 0.5..0.95 to visible light.
 								intensity = roundi(128.0 + 127.0 * clampf(remaining / falloff, 0.0, 1.0))
-							var index := (y*dims.x+x)*channels
 							pixels[index] = maxi(pixels[index], intensity)
 							if formations_active:
 								pixels[index+1] = maxi(pixels[index+1], depth)
 				travelled += length
-	var format := Image.FORMAT_RG8 if formations_active else Image.FORMAT_R8
-	var image := Image.create_from_data(dims.x,dims.y,false,format,pixels)
-	if gallery_fog_texture != null and Vector2i(gallery_fog_texture.get_size()) == dims and gallery_fog_texture.get_format() == format:
-		gallery_fog_texture.update(image)
-		return gallery_fog_texture
-	return ImageTexture.create_from_image(image)
 
 func tri(s: int,a: Vector3,b: Vector3,c: Vector3,n: Vector3) -> void:
 	var normal := (c-a).cross(b-a)
@@ -2452,6 +3062,9 @@ func v(p:Vector2,h:float=0.0)->Vector3:
 	return Vector3(p.x,h,p.y)
 func build(world: Dictionary) -> void:
 	mesh_node.mesh = _generate_mesh(world)
+
+func _needs_gallery_batches(world: Dictionary) -> bool:
+	return 4*world.caves.size()+3*world.corridors.size() > RenderingServer.MAX_MESH_SURFACES
 
 func _generate_mesh(world: Dictionary) -> ArrayMesh:
 	vault_blocks = 0
@@ -2496,13 +3109,34 @@ func _generate_mesh(world: Dictionary) -> ArrayMesh:
 		_commit_surface_group(mesh,"room",int(room.id))
 	if painted_scree_active: mesh.set_meta("room_scree",placements)
 	var contacts := {}
+	# Visor walls and roofs have no per-passage uniforms. Keep each floor
+	# separate and share only equal variants, as selected in _surface_texture.
+	var batch_shells := helmet_mode and _needs_gallery_batches(world)
+	var batches := {}
 	for corridor_index in range(world.corridors.size()):
 		_begin_surface_group()
+		if batch_shells:
+			var link: Dictionary = world.corridors[corridor_index]
+			for s in [2,3]:
+				var seed_data := [world.seed,geometry_mode_key[1],int(link.a),"wall"] if s == 2 else [world.seed,geometry_mode_key[1],int(link.id),"roof"]
+				var key := Vector2i(s,posmod(hash(seed_data),3))
+				if not batches.has(key):
+					batches[key] = {"tool":tools[s],"id":corridor_index,"vertices":0}
+				tools[s] = batches[key].tool
 		gallery_contacts.clear()
 		gallery_mesh(world.corridors[corridor_index],corridor_index)
+		if batch_shells:
+			for key in batches:
+				if batches[key].tool == tools[key.x]:
+					batches[key].vertices += surface_vertex_counts[key.x]
+					surface_vertex_counts[key.x] = 0
 		if not gallery_contacts.is_empty():
 			contacts[corridor_index] = _bake_contacts(gallery_contacts)
 		_commit_surface_group(mesh,"gallery",corridor_index)
+	for key in batches:
+		if batches[key].vertices > 0:
+			batches[key].tool.commit(mesh)
+			mesh.surface_set_name(mesh.get_surface_count()-1,"gallery:%d:%d" % [batches[key].id,key.x])
 	if formations_active: mesh.set_meta("gallery_contacts",contacts)
 	return mesh
 

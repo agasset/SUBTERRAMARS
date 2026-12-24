@@ -2,6 +2,7 @@ shader_type canvas_item;
 uniform bool preview_all_drawn_visible = false;
 // The spatial mesh already discards undiscovered geometry.
 uniform bool geometry_owns_fog = false;
+uniform vec4 spatial_background : source_color;
 uniform vec3 shadow_ink : source_color = vec3(0.188,0.157,0.220);
 render_mode unshaded;
 uniform sampler2D scene: hint_screen_texture, repeat_disable, filter_nearest;
@@ -68,7 +69,7 @@ void fragment() {
  float dim=preview_all_drawn_visible ? 0.0 : room_dim*room_area*(1.0-old_visibility);
  bool outside_mask=uv.x<0.0 || uv.y<0.0 || uv.x>1.0 || uv.y>1.0;
  float fog=outside_mask ? 0.0 : smoothstep(0.51,0.94,known);
- if(reveal_progress<1.0 && !outside_mask) {
+ if(!geometry_owns_fog && reveal_progress<1.0 && !outside_mask) {
   // Keep the visible floor and dissolve only the newly revealed area.
   float eased=reveal_progress*reveal_progress*(2.0-reveal_progress);
   float front=mix(4.5*cell_size,reveal_radius+24.0,eased);
@@ -112,6 +113,7 @@ void fragment() {
    }
   }
   vec2 d=(p-lamps[i])/vec2(radii[i],radii[i]*0.55);
+  if(dot(d,d)>=1.0) continue;
   float strength=pow(max(0.0,1.0-length(d)),preview_all_drawn_visible ? 1.5 : 1.30);
   strength*=inks[i].a;
   strength*=0.97+0.03*sin(TIME*2.1+float(i)*1.7);
@@ -153,13 +155,15 @@ void fragment() {
  fog=max(fog,smoothstep(0.02,0.60,beam));
  // A soft readability floor for already-rendered objects. This changes
  // exposure only, never fog/discovery or wall opacity.
- float object_fill=0.0;
+ // Smoothstep is monotone. Only the nearest normalized ellipse matters.
+ float nearest_fill_sq=1.0;
  for(int i=0;i<48;i++) {
   if(i>=object_fill_count) break;
   vec4 bounds=object_fill_bounds[i];
-  float d=length((p-bounds.xy)/max(bounds.zw,vec2(1.0)));
-  object_fill=max(object_fill,1.0-smoothstep(0.35,1.0,d));
+  vec2 relative=(p-bounds.xy)/max(bounds.zw,vec2(1.0));
+  nearest_fill_sq=min(nearest_fill_sq,dot(relative,relative));
  }
+ float object_fill=1.0-smoothstep(0.35,1.0,sqrt(nearest_fill_sq));
  illumination=mix(illumination,max(illumination,mix(0.90,0.35,dim)),object_fill*0.65);
  // Compress overlapping highlights instead of bleaching the sand white.
  float exposure=illumination<=1.0 ? illumination : 1.0+(preview_all_drawn_visible ? 0.36 : 0.30)*(1.0-exp(-(illumination-1.0)*1.7));
@@ -171,6 +175,20 @@ void fragment() {
  float pane=glass*smoothstep(0.48,0.85,col.g);
  lit=max(lit,col*pane);
  lit+=vec3(1.0,0.58,0.19)*bloom*0.24*smoothstep(0.04,0.24,col.r);
+ if (geometry_owns_fog) {
+  // The rectangular reveal bounds include empty space. Fade unlit
+  // silhouettes into the same exposed background as outside the bounds.
+  if (dim>0.0 && illumination<0.72) {
+   vec3 bg=spatial_background.rgb;
+   float bg_shade=1.0-smoothstep(0.45,1.05,0.72);
+   vec3 backdrop=mix(bg,bg*0.86+shadow_ink*0.14,bg_shade*0.52)*0.72;
+   // Raise only the missing ambient component, preserving low-contrast
+   // rock detail at the threshold instead of clipping it to a solid colour.
+   vec3 local_bg=mix(bg,bg*0.86+shadow_ink*0.14,shade*0.52)*exposure;
+   lit+=max(backdrop-local_bg,vec3(0.0))*(1.0-smoothstep(0.08,0.22,length(lit)));
+  }
+  COLOR=vec4(lit,1.0);
+ } else {
  // The explorer is already known: fog must not crop its elevated helmet.
  float explorer=1.0-smoothstep(0.75,1.0,length((p-helmet)/vec2(6.0*zoom,9.0*zoom)));
  fog=max(fog,explorer);
@@ -180,6 +198,6 @@ void fragment() {
  }
  float cloud=0.5+0.5*sin(world.x*0.095+sin(world.y*0.13)+TIME*0.18);
  vec3 mist=vec3(0.025,0.037,0.043)*(0.8+cloud*0.35);
- if (geometry_owns_fog) { fog = 1.0; }
  COLOR=vec4(mix(mist,lit,fog),1.0);
+ }
 }
