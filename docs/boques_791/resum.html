@@ -1,0 +1,27 @@
+<!doctype html><html lang="ca"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Comparativa de les dues llavors · SUBTERRA: MARS</title>
+<style>body{background:#071019;color:#e3f5ff;font:16px system-ui;margin:2vw;max-width:1600px}h2{font-size:18px;color:#7beddb}article{display:flex;flex-wrap:wrap;gap:14px}section{flex:1;min-width:min(100%,520px);background:#102433;padding:10px}div{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}img{width:100%}a{color:#c4e3ec;text-decoration:none}header{position:sticky;top:0;background:#071019;padding:8px 0}select{font:inherit;padding:5px}</style>
+<h1>SUBTERRA · MARS</h1>
+<p>Vista general · Les dues llavors poden generar biomes diferents. Primera fila de la sala a la galeria i segona fila de tornada. L’astronauta s’oculta sota l’arc a la columna central.</p>
+<header><select aria-label="Estrat" id="level"><option value="">Tots els estrats</option></select></header>
+<main></main>
+<script src="dades.js"></script>
+<script>
+const seeds=Object.keys(data),pick=document.querySelector('select')
+function show(){
+ document.querySelector('main').innerHTML=data[seeds[0]].map((v,n)=>{
+ if(pick.value && +pick.value!==n+1)return ''
+ const id=String(n+1).padStart(2,'0')
+ return '<h2>Estrat −'+id+'</h2><article>'+seeds.map(s=>{
+ const row=data[s][n]
+ if(!row)return ''
+ return '<section>'+s+' · '+row[0]+' · Sala '+row[1]+' · Galeria '+row[2]+'<div>'+['anada','tornada'].map(m=>[0,1,2].map(k=>{
+ const file=s+'/'+id+'_'+m+k+'_mini.jpg'
+ return '<a href="'+file+'"><img loading="lazy" src="'+file+'" alt="'+m+' '+k+'"></a>'
+ }).join('')).join('')+'</div></section>'
+ }).join('')+'</article>'
+ }).join('')
+}
+data[seeds[0]].forEach((_,n)=>pick.add(new Option('Estrat −'+(n+1),n+1)))
+pick.onchange=()=>{show();window.scrollTo(0,0)}
+show()
+</script></html>

@@ -1,0 +1,64 @@
+<!doctype html><html lang="ca"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Travesses · SUBTERRA: MARS</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;color:#e3eff7;background:#08121c}body{max-width:1700px;margin:auto;padding:2vw}h1{font-size:clamp(23px,3vw,42px);margin:.3em 0}h2{font-size:19px}small,a{color:#7beddb}p,span{color:#afc7d7}a{text-decoration:none}a:hover{text-decoration:underline}button,select{font:inherit;border:1px solid #40667d;border-radius:6px;padding:.5em;background:#142b3c;color:white;margin:.2em 0}button:hover{background:#187469}header{background:#08121cf7;position:sticky;top:0;padding:10px 0;border-bottom:1px solid #25465b}section{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}img{width:100%;height:auto;display:block;margin:6px 0 15px}#all{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(520px,100%),1fr));gap:14px}article{padding:10px;background:#102433;border-radius:8px}article div{display:flex;gap:6px;margin-top:8px}article a{flex:1;font-size:14px}article img{margin:0 0 4px}summary{cursor:pointer;color:#86e6fa;margin:10px 0} @media(max-width:680px){section{display:block}button,select{font-size:14px}header{position:static}}
+</style>
+<small>SUBTERRA · MARS &nbsp; / &nbsp; VISTA GENERAL &nbsp; / &nbsp; OXIDAT_791–792</small>
+<h1>Pas sota les boques</h1>
+<p>Recorregut continu dins de cada estrat. Cada imatge s’obre a mida completa. Les llavors poden generar sales i biomes diferents a la mateixa profunditat.</p>
+<header>
+<select id="seed" aria-label="Llavor"><option value="134029">Llavor 134029</option><option value="134030">Llavor 134030</option></select>
+<button id="prev" aria-label="Anterior">←</button>
+<select id="depth" aria-label="Estrat"></select>
+<button id="next" aria-label="Següent">→</button>
+<select id="room" aria-label="Sala"></select>
+</header>
+<p id="info"></p>
+<h2 id="featured"></h2>
+<h2>Sala → galeria</h2><section></section>
+<h2>Galeria → sala</h2><section></section>
+<details><summary>Com s’ha comprovat el recorregut</summary>
+<p>La primera galeria de cada estrat es mostra en tres moments per sentit. Les parelles de sota mostren el llindar de cada boca quan se surt de la sala i quan s’hi torna. A les dues imatges centrals l’astronauta ha de quedar ocult. Les boques posteriors poden quedar tapades per la roca de primer pla.</p>
+<p>Godot 4.8, mapa revelat, provisions reposades i despreniments desactivats per aïllar el pas. Cada canvi d’estrat s’activa des de la prova. La llavor 134029 es va capturar amb OXIDAT_791 i la 134030 amb la correcció d’OXIDAT_792.</p>
+</details>
+<h2>Totes les boques · <span id="count"></span></h2>
+<div id="all"></div>
+<script src="dades.js"></script><script>
+const q=s=>document.querySelector(s),seed=q('#seed'),level=q('#depth'),room=q('#room'),pad=n=>String(n).padStart(2,'0')
+function list(index=0){
+ level.innerHTML=''
+ data[seed.value].forEach((x,i)=>level.add(new Option('−'+(i+1)+' · '+x[0],i)))
+ change(index)
+}
+function change(i){
+ const levels=data[seed.value]
+ level.selectedIndex=(i+levels.length)%levels.length
+ const n=level.selectedIndex, [biome,src,cid,doors]=levels[n],folder=seed.value+'/',stem=folder+pad(n+1)+'_'
+ q('#info').innerHTML=doors.length+' boques · '+doors.length/2+' galeries · <a href="'+folder+'vistafinal.tsv">Registre de la llavor</a>'
+ q('#featured').textContent=biome+' · Sala '+pad(src)+' · Galeria '+pad(cid)
+ room.innerHTML='<option value="">Totes les sales</option>'
+ for(const s of new Set(doors.map(x=>x[1])))room.add(new Option('Sala '+pad(s),s))
+ document.querySelectorAll('section').forEach((el,j)=>{
+ el.innerHTML=[0,1,2].map(k=>{
+ const file=stem+(j?'tornada':'anada')+k+'.jpg',label=['Sala','Sota l’arc','Galeria'][j?2-k:k]
+ return '<a href="'+file+'">'+label+'<img width="1280" height="800" alt="'+label+'" src="'+file+'"></a>'
+ }).join('')
+ })
+ showDoors()
+ window.scrollTo(0,0)
+}
+function showDoors(){
+ const n=level.selectedIndex,doors=data[seed.value][n][3].filter(x=>!room.value||x[1]==room.value)
+ q('#count').textContent=doors.length
+ q('#all').innerHTML=doors.map(([c,s])=>{
+ const stem=seed.value+'/pas_'+pad(n+1)+'_'+pad(c)+'_'+pad(s)+'_'
+ return '<article>Sala '+pad(s)+' · Galeria '+pad(c)+'<div>'+['a','b'].map((m,j)=>'<a href="'+stem+m+'.jpg"><img width="384" height="240" loading="lazy" alt="Pas sota l’arc" src="'+stem+m+'.jpg">'+(j?'Galeria → sala':'Sala → galeria')+'</a>').join('')+'</div></article>'
+ }).join('')
+}
+seed.onchange=()=>list(level.selectedIndex)
+level.onchange=()=>change(level.selectedIndex)
+q('#next').onclick=()=>change(level.selectedIndex+1)
+q('#prev').onclick=()=>change(level.selectedIndex-1)
+room.onchange=()=>{showDoors();q('#all').scrollIntoView()}
+list()
+</script></html>
